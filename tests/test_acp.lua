@@ -658,7 +658,8 @@ T["file requests"]["a write reaches the plugin and is answered with an empty res
     :wait(1000)
 
   eq({ seen[1].path, seen[1].content }, { "/p/a.lua", "new" })
-  eq(answer_to(7).result, {})
+  -- The spec's result is an empty object, and `eq` can't tell {} from vim.empty_dict()
+  eq(vim.json.encode(answer_to(7).result), "{}")
   eq(answer_to(7).error, nil)
   eq(answer_to(8).error.message, "This plugin is read-only")
 end
