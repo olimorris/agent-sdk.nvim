@@ -114,8 +114,15 @@ function M.from_base(config)
   local adapter = vim.tbl_deep_extend("force", vim.deepcopy(base), overrides)
 
   -- Merging would leave the base's models in the list, e.g. GPT models for DeepSeek built on openai
+  -- The base's fetcher would replace that list with the base's endpoint's models, so it goes too
   if overrides.models ~= nil then
     adapter.models = overrides.models
+    local own = type(overrides.handlers) == "table"
+      and type(overrides.handlers.lifecycle) == "table"
+      and overrides.handlers.lifecycle.fetch_models
+    if not own and type(adapter.handlers) == "table" and type(adapter.handlers.lifecycle) == "table" then
+      adapter.handlers.lifecycle.fetch_models = nil
+    end
   end
 
   return adapter

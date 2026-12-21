@@ -286,4 +286,133 @@ T["a session without tools sends no tools field"] = function()
   eq(fake.calls[1].body.tools, nil)
 end
 
+T["models"] = MiniTest.new_set()
+
+local listed = '{"object":"list","data":[{"id":"b","object":"model"},{"id":"a","object":"model"}]}'
+
+-- Waits until the models request has been answered and its task has had a tick to finish
+local function settle(count)
+  vim.wait(1000, function()
+    return #fake.gets >= (count or 1)
+  end)
+  vim.wait(50)
+end
+
+T["models"]["the first prompt replaces the list with the endpoint's models"] = function()
+  fake.on_get = function(call)
+    fake_http.deliver(call, listed)
+  end
+  local session = make({ stub("openai_streaming.txt"), stub("openai_streaming.txt") })
+  local static = vim.tbl_keys(require("agent_sdk.adapters.http.openai").models)
+  table.sort(static)
+  eq(session.adapter.capabilities.models, static)
+
+  session:prompt("hi"):wait(1000)
+  settle()
+
+  eq(session.adapter.capabilities.models, { "a", "b" })
+  eq(session.adapter:has_model("gpt-4.1"), false)
+  eq(session.adapter:has_model("a"), true)
+
+  session:prompt("again"):wait(1000)
+  vim.wait(50)
+  eq(#fake.gets, 1)
+end
+
+T["models"]["the request goes to the base URL's /models with the adapter's auth"] = function()
+  fake.on_get = function(call)
+    fake_http.deliver(call, listed)
+  end
+  make({ stub("openai_streaming.txt") }):prompt("hi"):wait(1000)
+  settle()
+
+  local call = fake.gets[1]
+  eq(call.opts.url, "https://api.openai.com/v1/models")
+  eq(call.opts.method, "GET")
+  MiniTest.expect.no_equality(call.headers_text:find("Authorization: Bearer dummy-key", 1, true), nil)
+  eq(vim.tbl_contains(call.opts.raw, "dummy-key"), false)
+end
+
+T["models"]["an extension at another URL reports that endpoint's models"] = function()
+  fake.on_get = function(call)
+    fake_http.deliver(call, '{"data":[{"id":"deepseek-v4-pro"},{"id":"deepseek-v4-flash"}]}')
+  end
+  local session = make(
+    { stub("openai_streaming.txt") },
+    { adapter = extend("openai", { url = "https://api.deepseek.com/chat/completions" }) }
+  )
+  session:prompt("hi"):wait(1000)
+  settle()
+
+  eq(fake.gets[1].opts.url, "https://api.deepseek.com/models")
+  MiniTest.expect.no_equality(fake.gets[1].headers_text:find("Authorization: Bearer dummy-key", 1, true), nil)
+  eq(session.adapter.capabilities.models, { "deepseek-v4-flash", "deepseek-v4-pro" })
+end
+
+local function keeps_static(answer)
+  return function()
+    fake.on_get = answer
+    local log, on = recorder()
+    local session = make({ stub("openai_streaming.txt") }, { on = on })
+    local static = vim.deepcopy(session.adapter.capabilities.models)
+
+    local reply, err = session:prompt("hi"):wait(1000)
+    settle()
+
+    eq(err, nil)
+    MiniTest.expect.no_equality(reply, nil)
+    eq(count(log, "done"), 1)
+    eq(count(log, "error"), 0)
+    eq(session.adapter.capabilities.models, static)
+  end
+end
+
+T["models"]["a failed request keeps the static list and the prompt completes"] = keeps_static(function(call)
+  fake_http.fail(call, "Could not resolve host: api.openai.com")
+end)
+
+T["models"]["an HTTP error keeps the static list"] = keeps_static(function(call)
+  fake_http.deliver(call, '{"error":{"message":"nope"}}', 401)
+end)
+
+T["models"]["unreadable JSON keeps the static list"] = keeps_static(function(call)
+  fake_http.deliver(call, "<html>")
+end)
+
+T["models"]["an empty list keeps the static list"] = keeps_static(function(call)
+  fake_http.deliver(call, '{"data":[]}')
+end)
+
+T["models"]["setting models turns the fetcher off"] = function()
+  local session = make({ stub("openai_streaming.txt") }, { adapter = extend("openai", { models = { x = {} } }) })
+  eq(session.adapter.capabilities.models, { "x" })
+
+  session:prompt("hi"):wait(1000)
+  vim.wait(50)
+
+  eq(#fake.gets, 0)
+  eq(session.adapter.capabilities.models, { "x" })
+end
+
+T["models"]["setting models with an explicit fetcher keeps the fetcher"] = function()
+  local session = make({ stub("openai_streaming.txt") }, {
+    adapter = extend("openai", {
+      models = { x = {} },
+      handlers = {
+        lifecycle = {
+          fetch_models = function()
+            return { "z", "y" }
+          end,
+        },
+      },
+    }),
+  })
+  session:prompt("hi"):wait(1000)
+  vim.wait(1000, function()
+    return session.adapter.capabilities.models[1] == "y"
+  end)
+
+  eq(session.adapter.capabilities.models, { "y", "z" })
+end
+
 return T

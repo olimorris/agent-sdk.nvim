@@ -92,7 +92,7 @@ Tests should follow CodeCompanion's implementation, where actual output is captu
 | `adapter.capabilities` | Read-only. `tools`, `vision`, `reasoning` (booleans) and `models` (a list) |
 | `adapter:has_model(model)` | `false` only when the adapter knows its models and `model` isn't one of them |
 
-`capabilities.models` is empty until the SDK knows the models: for an ACP agent, until a session has started; for Ollama, until the SDK has asked the server.
+`capabilities.models` is empty until the SDK knows the models: for an ACP agent, until a session has started. An HTTP adapter lists the models in its config. `openai`, and adapters extending it without their own `models`, replace that list with the endpoint's models on a session's first prompt, and keep it if the request fails. The new list lands on the adapter object passed to `sdk.session()`.
 
 ### Sessions
 

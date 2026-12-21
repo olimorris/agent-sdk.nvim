@@ -16,11 +16,32 @@ M.read = function(path)
   return assert(read(path))
 end
 
----Swap curl for a fake that records each request and lets the test answer it
+---Swap curl for a fake that records each request and lets the test answer it.
+---POSTs land in `calls` and go to `on_call`; GETs land in `gets` and go to `on_get`, or fail when it's unset
 function M.install()
   local post = Client.static.methods.post
   local original = post.default
-  local fake = { calls = {} }
+  local get = Client.static.methods.get
+  local original_get = get.default
+  local fake = { calls = {}, gets = {} }
+
+  get.default = function(opts)
+    local job = {}
+    function job.shutdown()
+      job.killed = true
+    end
+    local headers_file = opts.raw[#opts.raw]:sub(2)
+    local call = { opts = opts, job = job, headers_text = read(headers_file), headers_file = headers_file }
+    fake.gets[#fake.gets + 1] = call
+    vim.schedule(function()
+      if fake.on_get then
+        fake.on_get(call, #fake.gets)
+      else
+        M.fail(call, "no models in tests")
+      end
+    end)
+    return job
+  end
 
   post.default = function(opts)
     local job = {}
@@ -48,6 +69,7 @@ function M.install()
 
   function fake.restore()
     post.default = original
+    get.default = original_get
   end
 
   return fake
