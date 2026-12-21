@@ -32,7 +32,7 @@ agent-sdk.nvim is a headless library that does this once. Users configure their 
 - Take the user's choice as one `adapter` option: a name, or `{ name = ..., model = ... }`
 - May override the model for a session
 - May read an adapter's `name`, `type` (`"http"` or `"acp"`) and capabilities (tools, vision, reasoning, models). Capabilities are read-only
-- `capabilities.models` is empty until the SDK knows the models: for an ACP agent, until a session has started; for Ollama, until the SDK has asked the server
+- `capabilities.models` is empty until the SDK knows the models: for an ACP agent, until a session has started. An HTTP adapter starts with the keys of its `models` map. `openai`'s `handlers.lifecycle.fetch_models` asks the endpoint's `/models` on a session's first prompt, without holding up the prompt, and replaces the session adapter's list with what it gets. A failure keeps the static list and goes only to the debug log. An extension through `base` inherits the fetcher, and setting `models` drops it unless the extension sets its own
 - `adapter:has_model(model)` returns `false` only when the adapter knows its models and `model` isn't one of them, so a plugin never warns about a model it can't check yet
 - May deep copy an adapter's config and change the copy. They can never change the user's config
 

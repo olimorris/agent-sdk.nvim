@@ -213,6 +213,35 @@ return {
 
         return true
       end,
+
+      ---Ask the endpoint which models it serves, e.g. https://api.openai.com/v1/models
+      ---@async
+      ---@param self agent_sdk.HTTPAdapter
+      ---@return string[]|nil ids, string|nil err
+      fetch_models = function(self)
+        local base = adapter_utils.set_env_vars(self, self.url):gsub("/+$", ""):gsub("/chat/completions$", "")
+        local response, err = require("agent_sdk.http").Client.new({ adapter = self }):get(base .. "/models")
+        if not response then
+          return nil, err
+        end
+        if type(response.status) ~= "number" or response.status < 200 or response.status >= 300 then
+          return nil, ("%s error"):format(tostring(response.status))
+        end
+        local ok, json = pcall(vim.json.decode, response.body or "")
+        if not ok or type(json) ~= "table" or type(json.data) ~= "table" then
+          return nil, "couldn't read the models response"
+        end
+        local ids = {}
+        for _, model in ipairs(json.data) do
+          if type(model) == "table" and type(model.id) == "string" and model.id ~= "" then
+            ids[#ids + 1] = model.id
+          end
+        end
+        if #ids == 0 then
+          return nil, "the endpoint listed no models"
+        end
+        return ids
+      end,
     },
 
     request = {

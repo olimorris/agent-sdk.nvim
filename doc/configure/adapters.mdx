@@ -105,6 +105,8 @@ require("agent_sdk").setup({
 
 Your table is merged into a copy of the `base` adapter. `models` is the exception: yours replaces the adapter's, so DeepSeek doesn't list OpenAI's models.
 
+An extension of `openai` also inherits its model fetching, so without `models` it asks the provider's own URL which models it serves. Setting `models` turns that off, and the adapter lists exactly your models. See [Models](#models).
+
 ### Models
 
 `parameters.model` is the model a session uses unless the plugin picks another. `models` lists the models the adapter knows, keyed by the provider's model ID:
@@ -118,6 +120,10 @@ Your table is merged into a copy of the `base` adapter. `models` is the exceptio
 | `opts.has_vision` | The model accepts images |
 
 Every field is optional, so `["deepseek-v4-flash"] = {}` is enough. A plugin can still pick a model that isn't listed. The adapter then treats it as unable to reason and without vision.
+
+The `openai` adapter, and any adapter that extends it without setting `models`, asks its endpoint which models it serves. On a session's first prompt it sends a `GET` to the `models` endpoint beside its `url`, like `https://api.openai.com/v1/models`, with the same key as a chat request. The IDs it gets back replace the adapter's list of models. Until then, and if the request fails, the list is the keys of `models`. The prompt doesn't wait for it, and a failure never reaches the plugin. The flags above still come from `models`, so a fetched model that isn't in `models` has none.
+
+Setting `models` turns the fetching off. To keep it, set your own fetcher too, in `handlers.lifecycle.fetch_models`: an async function that takes the adapter and returns a list of model IDs, or `nil` on failure.
 
 ### Overriding a handler
 

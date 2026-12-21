@@ -20,6 +20,7 @@ Client.static = {}
 
 Client.static.methods = {
   post = { default = Curl.post },
+  get = { default = Curl.request },
   encode = { default = vim.json.encode },
   schedule = { default = vim.schedule },
 }
@@ -241,6 +242,49 @@ function Client:request(payload, actions)
   end)
 end
 
+---Send a GET with the adapter's headers and wait for the whole response. Closing the task stops the request
+---@async
+---@param url string
+---@return { status: number, body: string }|nil response, string|nil err
+function Client:get(url)
+  local adapter = self.adapter
+  local raw, headers_file = Client.build_curl_args(adapter)
+  log.debug("http get", adapter.name, url)
+
+  return vim.async.await(function(finished)
+    local job = self.methods.get({
+      method = "GET",
+      url = url,
+      raw = raw,
+      proxy = Curl.settings.proxy,
+      insecure = Curl.settings.allow_insecure,
+      callback = function(response)
+        self.methods.schedule(function()
+          async.remove({ headers_file })
+          finished(response, nil)
+        end)
+      end,
+      on_error = function(err)
+        self.methods.schedule(function()
+          async.remove({ headers_file })
+          finished(nil, err and err.message or "the request failed")
+        end)
+      end,
+    })
+    return {
+      close = function(_, callback)
+        if job then
+          pcall(job.shutdown)
+        end
+        async.remove({ headers_file })
+        if callback then
+          callback()
+        end
+      end,
+    }
+  end)
+end
+
 --=============================================================================
 -- The SDK's side: turn the client into the events a session handles
 --=============================================================================
@@ -279,13 +323,45 @@ local function resolve(adapter, request)
   return resolved
 end
 
+---Ask the endpoint which models it serves and replace the adapter's list with them.
+---Any failure leaves the static list in place and only reaches the debug log
+---@param adapter agent_sdk.HTTPAdapter|agent_sdk.Adapter
+---@return table task
+local function fetch_models(adapter)
+  return vim.async.run(function()
+    local prepared, err = adapter_utils.get_env_vars(vim.deepcopy(adapter))
+    if not prepared then
+      return log.debug("models fetch skipped", adapter.name, err)
+    end
+    local ids, fetch_err = adapters.call_handler(prepared, "fetch_models")
+    if type(ids) ~= "table" or #ids == 0 then
+      return log.debug("models fetch failed", adapter.name, fetch_err or "no models")
+    end
+    ids = vim.deepcopy(ids)
+    table.sort(ids)
+    if type(adapter.capabilities) == "table" then
+      adapter.capabilities.models = ids
+    end
+  end)
+end
+
 ---@param adapter agent_sdk.HTTPAdapter
 ---@return agent_sdk.Connection
 function M.connect(adapter)
   local running = {}
   local connection = {}
+  local models_task
 
   function connection:request(request, emit)
+    if not models_task and adapters.get_handler(adapter, "fetch_models") then
+      models_task = fetch_models(adapter)
+      models_task:on_complete(function(err)
+        if err then
+          log.debug("models fetch failed", adapter.name, tostring(err))
+        end
+      end)
+    end
+
     local resolved = resolve(adapter, request)
     local messages = vim.deepcopy(request.messages or {})
     if request.system_prompt then
@@ -392,6 +468,9 @@ function M.connect(adapter)
   function connection:close()
     for _, cancel in pairs(running) do
       cancel()
+    end
+    if models_task then
+      pcall(models_task.close, models_task)
     end
   end
 

@@ -199,7 +199,7 @@ openai = {
 },
 ```
 
-Without a `model`, it uses `gpt-4.1`.
+Without a `model`, it uses `gpt-4.1`. On a session's first prompt it asks OpenAI which models your key can use, and lists those. Until then, or if that fails, it lists the models it ships with.
 
 ## OpenAI Responses
 
@@ -234,6 +234,8 @@ deepseek = {
   parameters = { model = "deepseek-v4-flash" },
 },
 ```
+
+Setting `models` gives the adapter exactly that list. Leave it out and the adapter asks the provider instead, at its `/models` endpoint, here `https://api.deepseek.com/models`. See [Models](/configure/adapters#models).
 
 When a provider's format differs from OpenAI's, override a handler. See [extending an adapter](/configure/adapters#extending-an-adapter).
 

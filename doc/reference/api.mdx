@@ -37,7 +37,7 @@ The `http` options apply only to HTTP adapters. ACP agents make their own reques
 | `adapter.capabilities` | Read-only. `tools`, `vision`, `reasoning` (booleans) and `models` (a list) |
 | `adapter:has_model(model)` | `false` only when the adapter knows its models and `model` isn't one of them |
 
-`capabilities.models` is empty until the SDK knows the models. For an ACP agent, that's once a session has started. `has_model()` never returns `false` for a model it can't check yet, so a plugin never warns the user wrongly.
+`capabilities.models` is empty until the SDK knows the models. For an ACP agent, that's once a session has started. An HTTP adapter lists the models in its config, and `openai`, or an adapter extending it without its own `models`, replaces that list with the endpoint's models on the session's first prompt. If that request fails, the list stays as it was. `has_model()` never returns `false` for a model it can't check yet, so a plugin never warns the user wrongly.
 
 ## Sessions
 

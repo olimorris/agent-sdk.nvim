@@ -21,7 +21,7 @@
 ---@field schema? table
 
 ---@class agent_sdk.HTTPAdapter.Handlers
----@field lifecycle? { setup?: (fun(self): boolean), on_exit?: fun(self, args: { data: table }) }
+---@field lifecycle? { setup?: (fun(self): boolean), on_exit?: fun(self, args: { data: table }), fetch_models?: async fun(self): string[]|nil, string|nil }
 ---@field request? { build_parameters?: function, build_messages?: function, build_tools?: function, build_reasoning?: function, build_body?: function }
 ---@field response? { parse_chat?: function, parse_meta?: function, parse_tokens?: function }
 ---@field tools? { format_calls?: function }
