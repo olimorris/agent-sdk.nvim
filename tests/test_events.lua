@@ -368,9 +368,15 @@ T["a throwing listener doesn't stop the reply or later events"] = function()
       },
     },
   })
-  local ok, result = pcall(function()
-    return session:prompt("go"):wait(1000)
-  end)
+  -- :silent! keeps the listener's expected error out of the test output
+  local ok, result
+  _G.agent_sdk_test_prompt = function()
+    ok, result = pcall(function()
+      return session:prompt("go"):wait(1000)
+    end)
+  end
+  vim.cmd("silent! lua _G.agent_sdk_test_prompt()")
+  _G.agent_sdk_test_prompt = nil
 
   eq(ok, true)
   eq(result.text, "aok")
