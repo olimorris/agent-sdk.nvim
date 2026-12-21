@@ -11,6 +11,7 @@ local log = require("agent_sdk.log")
 ---@class agent_sdk.HTTPPayload
 ---@field messages table
 ---@field tools? agent_sdk.Tool[]
+---@field session_id? string The connection's ID, the same for every request in one session
 
 ---@class agent_sdk.HTTPClient
 ---@field adapter agent_sdk.HTTPAdapter
@@ -345,9 +346,19 @@ local function fetch_models(adapter)
   end)
 end
 
+local connections = 0
+
+---Make an ID that no other connection in this or any other Neovim shares
+---@return string
+local function new_session_id()
+  connections = connections + 1
+  return ("%x-%x-%x-%x"):format(vim.uv.os_getpid(), vim.uv.hrtime(), connections, math.random(0, 0x7fffffff))
+end
+
 ---@param adapter agent_sdk.HTTPAdapter
 ---@return agent_sdk.Connection
 function M.connect(adapter)
+  local session_id = new_session_id()
   local running = {}
   local connection = {}
   local models_task
@@ -446,10 +457,11 @@ function M.connect(adapter)
     }
 
     local task = vim.async.run(function()
-      client:request(
-        { messages = messages, tools = request.tools and #request.tools > 0 and request.tools or nil },
-        actions
-      )
+      client:request({
+        messages = messages,
+        tools = request.tools and #request.tools > 0 and request.tools or nil,
+        session_id = session_id,
+      }, actions)
     end)
     -- A Lua error inside the request would otherwise end the task without a word to the plugin
     task:on_complete(function(err)

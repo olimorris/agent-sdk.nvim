@@ -135,15 +135,15 @@ local openai = require("agent_sdk.adapters.http.openai")
 
 require("agent_sdk").setup({
   adapters = {
-    openrouter = {
+    my_server = {
       base = "openai",
-      url = "https://openrouter.ai/api/v1/chat/completions",
-      env = { api_key = "OPENROUTER_API_KEY" },
+      url = "https://llm.example.com/v1/chat/completions",
+      env = { api_key = "MY_SERVER_API_KEY" },
       handlers = {
         request = {
           build_parameters = function(self, args)
             local params = openai.handlers.request.build_parameters(self, args)
-            params.provider = { sort = "throughput" }
+            params.stream_options = nil -- this server rejects it
             return params
           end,
         },
@@ -152,6 +152,8 @@ require("agent_sdk").setup({
   },
 })
 ```
+
+A handler can also add fields no base sets. [OpenRouter](/configure/providers#openrouter) overrides `build_body` to send the session's ID with every request.
 
 `openai`'s `parse_chat` keeps any field outside OpenAI's spec in `extra`. A `parse_meta` handler reads it, for example to show DeepSeek's `reasoning_content` as reasoning:
 
@@ -175,7 +177,7 @@ handlers = {
 | `request.build_parameters` | Building the body | The request's parameters |
 | `request.build_messages` | Building the body | `{ messages = ... }`, plus any other body fields |
 | `request.build_tools` | Building the body, when the session has tools | `{ tools = ... }`, in the provider's format |
-| `request.build_body` | Building the body | Extra body fields |
+| `request.build_body` | Building the body. `args.payload` holds `messages`, `tools` and `session_id`, an ID that stays the same for every request in one session | Extra body fields |
 | `response.parse_tokens` | For each chunk | The total token count, or `nil` |
 | `response.parse_chat` | For each chunk | `{ status = "success", output = { content, reasoning } }`. Adds tool calls to `args.tools` |
 | `response.parse_meta` | After `parse_chat`, when it returned `extra` | The same table, changed |
