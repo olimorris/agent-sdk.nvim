@@ -1,7 +1,7 @@
 local sdk = require("agent_sdk")
 local fake_http = dofile("tests/fake_http.lua")
-local models = require("agent_sdk.adapters.http.copilot.models")
-local token = require("agent_sdk.adapters.http.copilot.token")
+local models = require("agent_sdk.extensions.copilot.models")
+local token = require("agent_sdk.extensions.copilot.token")
 
 local eq = MiniTest.expect.equality
 local has = function(text, part)
@@ -85,7 +85,7 @@ end
 
 local function make(replies, opts)
   opts = opts or {}
-  sdk.setup({ adapters = { copilot = opts.adapter or "copilot" } })
+  sdk.setup({ adapters = { copilot = opts.adapter or require("agent_sdk.extensions.copilot") } })
   fake.on_call = function(call, number)
     fake_http.deliver(call, replies[number], opts.status)
   end
@@ -213,6 +213,13 @@ T["auto leaves the model out of the body, a named model sends it"] = function()
   eq(fake.calls[2].body.model, "gpt-4.1")
 end
 
+T["a config extending the extension picks its model with parameters"] = function()
+  local adapter = { base = require("agent_sdk.extensions.copilot"), parameters = { model = "gpt-4.1" } }
+  make({ stub("copilot_streaming.txt") }, { adapter = adapter }):prompt("hi"):wait(1000)
+  eq(fake.calls[1].body.model, "gpt-4.1")
+  has(fake.calls[1].headers_text, "Authorization: Bearer tid=copilot-token")
+end
+
 T["tool calls round trip, and the follow-up is marked as the agent's"] = function()
   local log, on = recorder()
   local session = make({ stub("openai_tools_streaming.txt"), done }, { on = on, tools = { WEATHER } })
@@ -282,7 +289,7 @@ T["Gemini's reasoning text and opaque data go back on the assistant message"] = 
 end
 
 T["a tool_calls-only assistant message is merged into the one before it"] = function()
-  local adapter = require("agent_sdk.adapters.http.copilot")
+  local adapter = require("agent_sdk.extensions.copilot")
   local self = vim.deepcopy(adapter)
   self.temp.endpoint = "completions"
   self.parameters.model = "gpt-4.1"
@@ -302,7 +309,7 @@ T["a tool_calls-only assistant message is merged into the one before it"] = func
 end
 
 T["an image marks the request as the user's vision request"] = function()
-  local adapter = require("agent_sdk.adapters.http.copilot")
+  local adapter = require("agent_sdk.extensions.copilot")
   local self = vim.deepcopy(adapter)
   self.temp.endpoint = "completions"
   adapter.handlers.request.build_messages(self, {
@@ -332,6 +339,17 @@ T["an exceeded quota sent as a JSON error ends the prompt in one error"] = funct
 
   eq(err.message, "Your Copilot quota has been exceeded for this conversation")
   eq(count(log, "error"), 1)
+end
+
+T["a streamed reply that mentions an exceeded quota isn't an error"] = function()
+  local log, on = recorder()
+  local text =
+    'data: {"choices":[{"index":0,"delta":{"role":"assistant","content":"The quota was exceeded"}}],"created":1}'
+  local reply = make({ text }, { on = on }):prompt("hi"):wait(1000)
+  vim.wait(50)
+
+  eq(reply.text, "The quota was exceeded")
+  eq(count(log, "error"), 0)
 end
 
 T["usage comes from copilot_usage when it's there"] = function()

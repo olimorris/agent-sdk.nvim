@@ -95,6 +95,7 @@ function M.resolve(name)
 end
 
 ---Copy the built-in that `config.base` names and merge the rest of `config` over it
+---`base` can also be another config, like an extension the SDK ships, which is resolved first
 ---A config without `base` is a complete adapter and is copied as it is
 ---@param config table
 ---@return table|nil adapter, string|nil err
@@ -106,7 +107,15 @@ function M.from_base(config)
     return overrides
   end
 
-  local base = type(name) == "string" and load_builtin(name)
+  local base, err
+  if type(name) == "table" then
+    base, err = M.from_base(name)
+    if not base then
+      return nil, err
+    end
+  else
+    base = type(name) == "string" and load_builtin(name)
+  end
   if not base then
     return nil, ('has the base "%s", which isn\'t a built-in adapter'):format(tostring(name))
   end

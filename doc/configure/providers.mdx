@@ -205,24 +205,24 @@ Gemini CLI reads files, writes files and runs commands itself, behind permission
 
 ## GitHub Copilot
 
-Chats through your [GitHub Copilot](https://github.com/features/copilot) subscription, with no API key in your config. First sign in to Copilot with [copilot.vim](https://github.com/github/copilot.vim) (`:Copilot setup`) or [copilot.lua](https://github.com/zbirenbaum/copilot.lua) (`:Copilot auth`). The adapter reads the token they save under `~/.config/github-copilot`, or `$XDG_CONFIG_HOME/github-copilot` if that's set. In a GitHub Codespace it uses `GITHUB_TOKEN` instead.
+Chats through your [GitHub Copilot](https://github.com/features/copilot) subscription, with no API key in your config. First sign in to Copilot with [copilot.vim](https://github.com/github/copilot.vim) (`:Copilot setup`) or [copilot.lua](https://github.com/zbirenbaum/copilot.lua) (`:Copilot auth`). It reads the token they save under `~/.config/github-copilot`, or `$XDG_CONFIG_HOME/github-copilot` if that's set. In a GitHub Codespace it uses `GITHUB_TOKEN` instead.
 
-Then add it:
+Copilot needs more than config, like exchanging your GitHub token for a Copilot one, so the SDK ships it as an extension of `openai`. Add it:
 
 ```lua
-copilot = "copilot",
+copilot = require("agent_sdk.extensions.copilot"),
 ```
 
-Without a `model`, it uses `auto`, which lets GitHub pick the model for each request. To choose one yourself, set its ID:
+Without a `model`, it uses `auto`, which lets GitHub pick the model for each request. To choose one yourself, extend it and set the model's ID:
 
 ```lua
 copilot = {
-  base = "copilot",
+  base = require("agent_sdk.extensions.copilot"),
   parameters = { model = "gpt-4.1" },
 },
 ```
 
-On a session's first prompt it asks Copilot which models your plan offers, and lists those with `auto`. A model's entry says whether it takes Chat Completions or Responses, and whether it can stream, call tools and take images. The adapter sends each request in the model's format, and leaves out what the model can't do.
+On a session's first prompt it asks Copilot which models your plan offers, and lists those with `auto`. A model's entry says whether it takes Chat Completions or Responses, and whether it can stream, call tools and take images. Each request goes in the model's format, and leaves out what the model can't do.
 
 If you aren't signed in, the first prompt ends in an error that says no Copilot token was found. If you've used up your plan's quota, the prompt ends in the error `Your Copilot quota has been exceeded for this conversation`.
 

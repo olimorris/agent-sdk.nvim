@@ -64,7 +64,6 @@ Agent SDK ships one adapter per API format. Any other provider, or any ACP agent
 | --- | --- | --- |
 | `acp` | ACP | Any ACP agent, such as Claude Code |
 | `anthropic` | HTTP | Anthropic's Messages API |
-| `copilot` | HTTP | GitHub Copilot, through OpenAI's Chat Completions or Responses format, whichever the model takes |
 | `gemini` | HTTP | Google's Gemini Interactions API |
 | `openai` | HTTP | OpenAI's Chat Completions API |
 | `openai_responses` | HTTP | OpenAI's Responses API |
@@ -106,6 +105,8 @@ require("agent_sdk").setup({
 ```
 
 Your table is merged into a copy of the `base` adapter. `models` is the exception: yours replaces the adapter's, so DeepSeek doesn't list OpenAI's models.
+
+`base` can also be another extension's table, like the [Copilot extension](/configure/providers#github-copilot) the SDK ships. That table is resolved first, then yours is merged over it.
 
 An extension of `openai` also inherits its model fetching, so without `models` it asks the provider's own URL which models it serves. Setting `models` turns that off, and the adapter lists exactly your models. See [Models](#models).
 

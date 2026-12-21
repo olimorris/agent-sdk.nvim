@@ -1,13 +1,16 @@
 --=============================================================================
 -- GitHub Copilot - Ported from CodeCompanion's codecompanion/adapters/http/copilot/init.lua
 --
+-- An extension of `openai`, not an adapter of its own. Use it in setup with:
+--   adapters = { copilot = require("agent_sdk.extensions.copilot") }
+--
 -- Copilot has no wire format of its own. Each model speaks OpenAI Chat Completions or
 -- OpenAI Responses, so the handlers below hand the format work to the `openai` and
 -- `openai_responses` adapters and add Copilot's auth, model list and request tweaks
 --=============================================================================
 local adapter_utils = require("agent_sdk.adapters.utils")
-local models = require("agent_sdk.adapters.http.copilot.models")
-local token = require("agent_sdk.adapters.http.copilot.token")
+local models = require("agent_sdk.extensions.copilot.models")
+local token = require("agent_sdk.extensions.copilot.token")
 
 local version = vim.version()
 
@@ -79,6 +82,26 @@ local function size(message)
   return 0
 end
 
+---Whether Copilot refused the request over its quota. Only an error body or a line outside the
+---stream's `data:` events is read, so a reply that mentions a quota isn't mistaken for one
+---@param data string|table|nil
+---@return boolean
+local function quota_exceeded(data)
+  local text = data
+  if type(data) == "table" then
+    local status = tonumber(data.status)
+    if status and status >= 200 and status < 300 then
+      return false
+    end
+    text = data.body
+  end
+  if type(text) ~= "string" or vim.trim(text):find("^data:") then
+    return false
+  end
+  local lower = text:lower()
+  return lower:find("quota", 1, true) ~= nil and lower:find("exceeded", 1, true) ~= nil
+end
+
 ---Shape the Chat Completions messages the way Copilot expects
 ---@param messages table[]
 ---@return table[]
@@ -132,8 +155,8 @@ local function shape_messages(messages)
   return merged
 end
 
----@type agent_sdk.HTTPAdapter
 return {
+  base = "openai",
   name = "copilot",
   formatted_name = "Copilot",
   type = "http",
@@ -176,6 +199,8 @@ return {
         end
         local api = token.api_base(copilot)
         self.headers.Authorization = "Bearer " .. copilot.token
+        -- The Copilot token replaces the OpenAI key that `openai` reads
+        self.env = nil
 
         local fetched, fetch_err = models.get(copilot, api, self.headers)
         if fetched then
@@ -306,12 +331,8 @@ return {
 
     response = {
       parse_chat = function(self, args)
-        local text = type(args.data) == "table" and args.data.body or args.data
-        if type(text) == "string" then
-          local lower = text:lower()
-          if lower:find("quota", 1, true) and lower:find("exceeded", 1, true) then
-            return { status = "error", output = QUOTA_EXCEEDED }
-          end
+        if quota_exceeded(args.data) then
+          return { status = "error", output = QUOTA_EXCEEDED }
         end
         return delegate(self, "parse_chat", args)
       end,
