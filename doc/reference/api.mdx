@@ -17,6 +17,15 @@ local sdk = require("agent_sdk")
 
 An adapter in `setup()` with `base = "name"` copies that built-in adapter and overrides any part of it. One without `base` is a complete adapter, used as it is.
 
+| Option | Default | |
+| --- | --- | --- |
+| `adapters` | `{}` | The user's adapters, by name |
+| `http.proxy` | `nil` | Sends every HTTP adapter request through this proxy, as `[protocol://]host[:port]`. Becomes curl's `--proxy` |
+| `http.allow_insecure` | `false` | Skips TLS certificate checks on HTTP adapter requests. Becomes curl's `--insecure` |
+| `log_level` | `"warn"` | The SDK's log level |
+
+The `http` options apply only to HTTP adapters. ACP agents make their own requests, so they need their own proxy settings, for example in the agent's environment.
+
 ## Adapters
 
 `sdk.adapter(name)` returns the user's adapter, or `nil, err` with an error the plugin can show the user.

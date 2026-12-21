@@ -148,4 +148,39 @@ T["stream = false sends one request and reads the whole body"] = function()
   eq(reply.usage, { input_tokens = 3, output_tokens = 1 })
 end
 
+-- Hands the request the client built to the real curl module, with vim.system stubbed, and returns curl's args
+local function curl_args(http)
+  sdk.setup({ http = http, adapters = { anthropic = anthropic() } })
+  local args
+  fake.on_call = function(call)
+    local system = vim.system
+    vim.system = function()
+      error("stubbed")
+    end
+    local ok, job = pcall(require("agent_sdk.utils.curl").post, call.opts)
+    vim.system = system
+    args = ok and job.args or job
+  end
+  sdk.session({ adapter = sdk.adapter("anthropic") }):prompt("hi"):wait(1000)
+  return args
+end
+
+local function flag_value(args, flag)
+  for i, arg in ipairs(args) do
+    if arg == flag then
+      return args[i + 1]
+    end
+  end
+end
+
+T["http.proxy sends every request through the proxy"] = function()
+  eq(flag_value(curl_args({ proxy = "http://host:8080" }), "--proxy"), "http://host:8080")
+  eq(vim.tbl_contains(curl_args(), "--proxy"), false)
+end
+
+T["http.allow_insecure skips certificate checks, and is off by default"] = function()
+  eq(vim.tbl_contains(curl_args({ allow_insecure = true }), "--insecure"), true)
+  eq(vim.tbl_contains(curl_args(), "--insecure"), false)
+end
+
 return T
