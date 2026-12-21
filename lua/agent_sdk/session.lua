@@ -305,17 +305,19 @@ local function end_round(session, turn, raw)
   end
   if #round.tool_calls > 0 then
     assistant.tools = {
-      calls = vim.tbl_map(function(call)
-        return {
-          id = call.id,
-          type = "function",
-          ["function"] = {
-            name = call.name,
-            arguments = vim.json.encode(call.arguments or vim.empty_dict()),
-          },
-        }
-      end, round.tool_calls),
+      calls = {},
     }
+    for index, call in ipairs(round.tool_calls) do
+      assistant.tools.calls[index] = {
+        id = call.id,
+        type = "function",
+        ["function"] = {
+          name = call.name,
+          arguments = vim.json.encode(call.arguments or vim.empty_dict()),
+        },
+        _data = round.data and round.data[index] or nil,
+      }
+    end
   end
   turn.messages[#turn.messages + 1] = assistant
 
@@ -339,11 +341,17 @@ local function update_tool_call(turn, update)
 end
 
 local function tool_call_event(session, turn, raw)
+  -- The adapter's opaque `_data` goes back in the history's call, and never to the plugin
+  local data = raw._data
+  raw = vim.tbl_extend("force", {}, raw)
+  raw._data = nil
   local tool_call = vim.tbl_extend("force", {}, raw)
   tool_call.type = nil
   local round = turn.round
   local index = #round.tool_calls + 1
   round.tool_calls[index] = tool_call
+  round.data = round.data or {}
+  round.data[index] = data
   turn.tool_calls[#turn.tool_calls + 1] = vim.deepcopy(tool_call)
 
   if session.adapter.type ~= "http" then

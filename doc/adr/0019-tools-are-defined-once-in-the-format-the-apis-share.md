@@ -1,12 +1,12 @@
 # Tools are defined once, in the format the APIs share
 
-A plugin gives the model its tools in the session's `tools`, as a list of `{ name, description, parameters }`, where `parameters` is a JSON Schema object. Every API we support takes the same three things and only names or nests them differently: Anthropic calls the schema `input_schema`, Chat Completions nests the tool under `function`, Responses keeps it flat, and Gemini wraps the list in `functionDeclarations` and takes the schema as `parametersJsonSchema`. Each adapter's `build_tools` moves the fields with `tools.translate()`, and the schema itself is sent unchanged. It's the same shape MCP uses, so tools from an MCP server map across too.
+A plugin gives the model its tools in the session's `tools`, as a list of `{ name, description, parameters }`, where `parameters` is a JSON Schema object. Every API we support takes the same three things and only names or nests them differently: Anthropic calls the schema `input_schema`, Chat Completions nests the tool under `function`, Responses keeps it flat, and Gemini's Interactions API keeps it flat like Responses, without the `additionalProperties` and `strict` keys its schema doesn't take. Each adapter's `build_tools` moves the fields with `tools.translate()`, and the schema itself is sent unchanged apart from those keys for Gemini. It's the same shape MCP uses, so tools from an MCP server map across too.
 
 ## Considered options
 
 - **OpenAI's Chat Completions format, as CodeCompanion uses:** rejected. The `type = "function"` wrapper says nothing to a plugin author, and every other API has to unwrap it
 - **Our own schema language, converted to each API's:** rejected. Plugin authors already know JSON Schema, and any conversion loses what the target can't express
-- **Gemini's `parameters` field:** rejected. It takes an OpenAPI subset, so the schema would need converting. `parametersJsonSchema` takes JSON Schema as it is
+- **Gemini's `functionDeclarations` with `parametersJsonSchema`:** dropped. That's the older `generateContent` API. The Gemini adapter uses the Interactions API, whose flat function tool takes JSON Schema in `parameters`
 - **Tools per prompt:** rejected for now. Anthropic refuses a request whose history holds tool calls but which defines no tools, so dropping a tool mid-session can break the next prompt
 
 ## Consequences

@@ -63,7 +63,8 @@ Every adapter is used through a session and `session:prompt()`.
 - The plugin sends prompts and tool results. The SDK adds the assistant's reply to the history when the request is done
 - Plugins read `session.messages` and change it only with `session:set_messages(...)`
 - History is stored in CodeCompanion's provider-neutral message format and converted per adapter on every request
-- Reasoning is stored as CodeCompanion stores it, with provider data such as Anthropic's signature in `reasoning._data`, and adapters rebuild the provider's blocks from it
+- Reasoning is stored as CodeCompanion stores it, with provider data such as Anthropic's or Gemini's signature in `reasoning._data`, and adapters rebuild the provider's blocks from it
+- A tool call can carry provider data too: an adapter's `format_calls` puts it in the call's `_data`, such as Gemini's function-call signature. The session keeps it on the history's `tools.calls[i]._data` and never shows it to the plugin in the `tool_call` event or the reply
 - Tool call ids must pair up within each request, as some adapters re-mint ids for historical tool calls
 
 ### ACP
@@ -100,8 +101,8 @@ Every adapter supports `stream = false`. The plugin gets the same events in one 
 
 A plugin gives the model its tools in the session's `tools`: a list of `{ name, description, parameters }`, with `parameters` a JSON Schema ([0019](adr/0019-tools-are-defined-once-in-the-format-the-apis-share.md)).
 
-- Each API's translation is a function in `lua/agent_sdk/adapters/tools.lua`, and an adapter calls `tools.translate()` in `build_tools`. Anthropic, OpenAI Chat Completions, OpenAI Responses and Gemini are there, so the format is proven against the adapters still to come
-- The schema is sent unchanged. Gemini takes it in `parametersJsonSchema`, so nothing is converted to its OpenAPI subset
+- Each API's translation is a function in `lua/agent_sdk/adapters/tools.lua`, and an adapter calls `tools.translate()` in `build_tools`. Anthropic, OpenAI Chat Completions, OpenAI Responses and Gemini's Interactions API are there, so the format is proven against the adapters still to come
+- The schema is sent unchanged. Gemini takes it in `parameters`, as the Interactions API defines its tools, with `additionalProperties` and `strict` removed as CodeCompanion does
 - `sdk.session()` raises on a tool every API wouldn't accept: a bad or duplicate name, no description, or `parameters` that isn't an object schema
 - Tools are fixed for the session, as Anthropic refuses a request whose history holds tool calls but which defines no tools
 - An ACP agent ignores `tools`
@@ -137,7 +138,7 @@ Tool calls are passed straight through to the plugin's `on.request.tool_call` ha
 - HTTP adapters use CodeCompanion's nested handlers (`lifecycle`, `request`, `response`, `tools`). Built-ins ship no `schema`: a default `model`, a `models` map with per-model flags, and plain `parameters`. A user can still add a `schema`
 - One adapter per API format, and every other provider extends one ([0015](adr/0015-one-adapter-per-api-format.md))
 - Each API's mapping from the shared parameters (`mode`, `model`, `thought_level`) to its own fields is a data file in `lua/agent_sdk/adapters/parameters/`, with a link to the vendor's docs for every field. An adapter calls `parameters.translate()` in `build_parameters`, and a new API format adds a file there
-- HTTP: Anthropic, OpenAI Chat Completions and OpenAI Responses are built. Gemini and Copilot are to come
+- HTTP: Anthropic, OpenAI Chat Completions, OpenAI Responses and Gemini (its Interactions API) are built. Copilot is to come
 - ACP: one `acp` adapter in CodeCompanion's ACP adapter shape (`commands`, `defaults`, `handlers`). Agents like Claude Code are the user's config extending it, with a Configure page each ([0017](adr/0017-one-acp-adapter.md)). The `initialize` params live in `initialize`, which CodeCompanion calls `parameters`
 - The SDK calls `authenticate` only with the user's `defaults.auth_method`. Otherwise the agent signs in with what it has, and a refused session lists its auth methods
 - The user sets an agent's session options (`mode`, `model`, `thought_level`) in `parameters`, by category, the same key HTTP adapters use ([0016](adr/0016-parameters-are-shared-by-http-and-acp.md)). `defaults.session_config_options` still works. Presets set none. A value the agent doesn't offer ends the prompt in an error
@@ -176,7 +177,7 @@ Ideas only. Not designed yet.
 
 ## Next step
 
-Built: the adapter registry, sessions, events, requests, the test adapter, the HTTP transport, the Anthropic adapter, the ACP transport and the Claude Code preset. A demo plugin lives in [agent-sdk-demo.nvim](../../agent-sdk-demo.nvim).
+Built: the adapter registry, sessions, events, requests, the test adapter, the HTTP transport, the Anthropic, OpenAI and Gemini adapters, the ACP transport and the Claude Code preset. A demo plugin lives in [agent-sdk-demo.nvim](../../agent-sdk-demo.nvim).
 
 1. Try the demo plugin against Claude Code, and change what feels wrong
 2. Build bottleneck.nvim on it. Rewrite the README's examples from that experience, as the current ones are a sketch
