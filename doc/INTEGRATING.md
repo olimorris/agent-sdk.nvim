@@ -103,7 +103,7 @@ local session = sdk.session({
   model = "claude-opus-5", -- optional, nil keeps the user's default
   on = { ... }, -- handlers for every prompt in the session
   system_prompt = "...", -- optional
-  thought_level = "high", -- optional: mode, model and thought_level map to every adapter, see doc/reference/adapters.mdx
+  thought_level = "high", -- optional: mode, model and thought_level map to every adapter, see doc/configure/parameters.mdx
   tools = { ... }, -- optional, see Tools
 })
 ```

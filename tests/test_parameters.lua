@@ -19,7 +19,7 @@ T["every mapping covers every shared parameter with a link to the vendor's docs"
 end
 
 T["the reference docs show each mapping's field"] = function()
-  local docs = table.concat(vim.fn.readfile("doc/reference/adapters.mdx"), "\n")
+  local docs = table.concat(vim.fn.readfile("doc/configure/parameters.mdx"), "\n")
   for _, key in ipairs(parameters.SHARED) do
     local row = docs:match("\n| `" .. key .. "` |([^\n]*)")
     MiniTest.expect.no_equality(row, nil)
