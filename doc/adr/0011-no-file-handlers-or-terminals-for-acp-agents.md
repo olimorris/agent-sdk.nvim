@@ -1,5 +1,7 @@
 # No file handlers or terminals for ACP agents
 
+Superseded in part by [ADR 0021](0021-plugins-can-answer-an-agents-file-requests.md): a plugin can now supply file handlers. The decision on terminals stands.
+
 ACP lets an agent ask the editor to read files, write files and run commands in a terminal. The SDK never tells an agent the editor can do these. The agent uses its own file access and its own shell, behind permission requests.
 
 The terminal protocol is the most code a plugin would write for any SDK feature, and a mistake in it runs commands on the user's machine. File handlers are less risky, but shipping an implementation would put file access inside a library whose scope is the connection.

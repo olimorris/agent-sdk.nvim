@@ -180,11 +180,13 @@ on = {
   request = {
     tool_call = function(data) end,
     permission = function(data) end,
+    read_file = function(data) end,
+    write_file = function(data) end,
   },
 }
 ```
 
-`on.request.read_file` and `on.request.write_file` are reserved for ACP agents and aren't built.
+`on.request.read_file` and `on.request.write_file` let an ACP agent read and write files through the plugin. `read_file` gets `data.path`, `data.line` and `data.limit`, and answers with `data.respond(text)` or `data.fail(err)`. `write_file` gets `data.path` and `data.content`, and answers with `data.respond()` or `data.fail(err)`. HTTP adapters never send them, so the fields keep ACP's names.
 
 `tool_call.kind` and `option.kind` use ACP's values: tool kinds `read`, `edit`, `delete`, `move`, `search`, `execute`, `think`, `fetch`, `other`; option kinds `allow_once`, `allow_always`, `reject_once`, `reject_always`.
 
@@ -198,6 +200,8 @@ on = {
 - An `on.request.permission` handler must call `data.respond()`. The agent waits until it does. `data.respond(nil)` cancels
 - Without an `on.request.permission` handler, the SDK picks the agent's reject option, or cancels the request when the agent offers none
 - An `on.request.tool_call` handler must call `data.respond()` or `data.fail()` when `data.needs_result` is `true`. The prompt carries on once every call is answered, and ends in one `done`. Without one, the SDK fails every call
+- The SDK tells an ACP agent the editor can read or write files only when the session's `on` has `on.request.read_file` or `on.request.write_file`. A handler passed to `session:prompt()` replaces the session's, but on its own doesn't tell the agent
+- A `read_file` or `write_file` handler must call `data.respond()` or `data.fail()`. A request still unanswered when the prompt ends or is stopped gets an error, and a later answer is ignored
 - The SDK closes every open session on `VimLeavePre`
 
 ### HTTP and ACP
@@ -207,7 +211,7 @@ The plugin's code is the same for both, except:
 - An ACP agent keeps its own history. `session.messages` is a record of the prompts, text, reasoning and tool calls the SDK saw, and is never sent back to the agent. `session:set_messages()` changes nothing and returns `false, err`
 - On ACP, `system_prompt` is added to the agent's own instructions. On HTTP, it is the whole system prompt
 - On ACP, `tools` is ignored and tool calls have `needs_result = false`: the agent runs its own tools, and `data.respond()` and `data.fail()` do nothing. On HTTP, the model calls the session's `tools`, `needs_result` is `true` and the plugin owes a result
-- An ACP agent reads files, writes files and runs commands itself, behind permission requests. It can't do any of these through Neovim, so it doesn't see unsaved changes
+- An ACP agent reads files, writes files and runs commands itself, behind permission requests. It sees unsaved changes only when the plugin supplies `on.request.read_file`, and writes through Neovim only when it supplies `on.request.write_file`. It never runs commands through Neovim
 - The SDK starts an ACP agent's process on the first prompt, so the first reply is slower
 - If an ACP agent's process exits, the agent's history goes with it. The prompt in progress ends in an `error`, and so does every later prompt in that session. Start a new session to carry on
 

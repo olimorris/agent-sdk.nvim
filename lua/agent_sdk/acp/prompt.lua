@@ -10,6 +10,8 @@ local acp_adapter = require("agent_sdk.adapters.acp")
 ---@field tool_call? fun(tool_call: table)
 ---@field tool_update? fun(tool_call: table)
 ---@field permission? fun(request: { tool_call: table, options: table[], respond: fun(option_id: string|nil) })
+---@field read_file? fun(request: { path: string, line: number|nil, limit: number|nil, respond: fun(text: string), fail: fun(err: string) })
+---@field write_file? fun(request: { path: string, content: string, respond: fun(), fail: fun(err: string) })
 ---@field done? fun(stop_reason: string, usage: table|nil)
 ---@field error? fun(message: string)
 
@@ -19,6 +21,7 @@ local acp_adapter = require("agent_sdk.adapters.acp")
 ---@field handlers agent_sdk.ACP.Prompt.Handlers
 ---@field _finished boolean
 ---@field _permissions table<number, fun(option_id: string|nil)> Permission requests still waiting on an answer
+---@field _files table<number, fun(err: string)> File requests still waiting on an answer
 local Prompt = {}
 Prompt.__index = Prompt
 
@@ -38,6 +41,7 @@ function Prompt.new(connection, messages, handlers)
     messages = built or messages,
     _finished = false,
     _permissions = {},
+    _files = {},
   }, Prompt)
 end
 
@@ -117,9 +121,66 @@ function Prompt:on_permission(id, params)
   self.handlers.permission({ tool_call = params.toolCall, options = params.options or {}, respond = respond })
 end
 
+Prompt.UNANSWERED = "The prompt ended before the editor answered"
+
+---@param handler "read_file"|"write_file"
+---@param id number
+---@param params table
+function Prompt:on_file(handler, id, params)
+  local answered = false
+  local function answer(result, err)
+    if answered then
+      return
+    end
+    answered = true
+    self._files[id] = nil
+    if err then
+      self.connection:write({ id = id, error = { code = -32603, message = tostring(err) } })
+    else
+      self.connection:respond(id, result)
+    end
+  end
+  local function fail(err)
+    answer(nil, err == nil and "The editor couldn't complete the request" or err)
+  end
+  self._files[id] = fail
+
+  if self._finished or not self.handlers[handler] then
+    return fail(Prompt.UNANSWERED)
+  end
+  if handler == "read_file" then
+    self.handlers.read_file({
+      path = params.path,
+      line = params.line,
+      limit = params.limit,
+      respond = function(text)
+        answer({ content = text })
+      end,
+      fail = fail,
+    })
+  else
+    self.handlers.write_file({
+      path = params.path,
+      content = params.content,
+      respond = function()
+        answer(vim.empty_dict())
+      end,
+      fail = fail,
+    })
+  end
+end
+
+---Answer every file request the plugin hasn't, so the agent isn't left waiting
+function Prompt:_fail_files()
+  for _, fail in pairs(self._files) do
+    fail(Prompt.UNANSWERED)
+  end
+end
+
 ---@param message string
 function Prompt:fail(message)
   if self:_finish() then
+    self:_fail_files()
     call(self.handlers.error, message)
   end
 end
@@ -128,6 +189,7 @@ end
 ---@param usage? table
 function Prompt:complete(stop_reason, usage)
   if self:_finish() then
+    self:_fail_files()
     call(self.handlers.done, stop_reason, usage)
   end
 end
@@ -144,6 +206,7 @@ function Prompt:cancel()
   for _, respond in pairs(self._permissions) do
     respond(nil)
   end
+  self:_fail_files()
 end
 
 return Prompt

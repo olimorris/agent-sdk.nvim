@@ -71,6 +71,7 @@
           "reference/events",
           "reference/tool-calls",
           "reference/permissions",
+          "reference/files",
           "reference/test-adapter"
         ]
       }

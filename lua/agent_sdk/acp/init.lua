@@ -159,6 +159,33 @@ local DISPATCH = {
   end,
 }
 
+-- File requests reach the plugin only when the editor advertised the capability
+local FILE_REQUESTS = {
+  [METHODS.FS_READ_TEXT_FILE] = { handler = "read_file", capability = "readTextFile" },
+  [METHODS.FS_WRITE_TEXT_FILE] = { handler = "write_file", capability = "writeTextFile" },
+}
+
+for method, file in pairs(FILE_REQUESTS) do
+  DISPATCH[method] = function(self, message)
+    if self.active_prompt then
+      self.active_prompt:on_file(file.handler, message.id, message.params)
+    else
+      self:write({ id = message.id, error = { code = -32603, message = "No prompt is in progress" } })
+    end
+  end
+end
+
+---@param method string
+---@return boolean
+function Connection:_advertises(method)
+  local file = FILE_REQUESTS[method]
+  if not file then
+    return true
+  end
+  local capabilities = (self.resolved.initialize or {}).clientCapabilities or {}
+  return type(capabilities.fs) == "table" and capabilities.fs[file.capability] == true
+end
+
 ---@param line string
 function Connection:dispatch(line)
   local ok, message = pcall(vim.json.decode, line)
@@ -174,7 +201,7 @@ function Connection:dispatch(line)
   end
 
   if message.method then
-    local handler = DISPATCH[message.method]
+    local handler = self:_advertises(message.method) and DISPATCH[message.method] or nil
     if handler and type(message.params) == "table" then
       handler(self, message)
     elseif message.id ~= nil then
@@ -563,12 +590,20 @@ local function to_usage(usage)
 end
 
 ---@param adapter agent_sdk.ACPAdapter
----@param opts { mode?: string, model?: string, system_prompt?: string, thought_level?: string }
+---@param opts { mode?: string, model?: string, system_prompt?: string, thought_level?: string, file_requests?: { read_file?: boolean, write_file?: boolean } }
 ---@return agent_sdk.Connection
 function Connection.connect(adapter, opts)
   opts = opts or {}
   local agent = vim.deepcopy(adapter)
   agent.defaults = agent.defaults or {}
+  -- The agent learns what the editor can do once, so the session's handlers decide it
+  local file_requests = opts.file_requests or {}
+  agent.initialize = agent.initialize or {}
+  agent.initialize.clientCapabilities = agent.initialize.clientCapabilities or {}
+  agent.initialize.clientCapabilities.fs = {
+    readTextFile = file_requests.read_file == true,
+    writeTextFile = file_requests.write_file == true,
+  }
   local params = vim.tbl_extend("force", agent.parameters or {}, {
     mode = opts.mode,
     model = opts.model,
@@ -625,6 +660,12 @@ function Connection.connect(adapter, opts)
             end, permission.options),
             respond = permission.respond,
           })
+        end,
+        read_file = function(file)
+          emit(vim.tbl_extend("force", file, { type = "read_file" }))
+        end,
+        write_file = function(file)
+          emit(vim.tbl_extend("force", file, { type = "write_file" }))
         end,
         done = function(stop_reason, usage)
           if type(usage) == "table" then

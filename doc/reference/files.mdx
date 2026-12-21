@@ -1,0 +1,56 @@
+---
+title: "Let an agent read and write through the editor"
+sidebarTitle: "File requests"
+description: "Answer an ACP agent's file requests in Agent SDK, so it sees unsaved changes in the user's buffers."
+keywords: ["files", "acp", "agent", "read_file", "write_file", "unsaved changes", "buffers"]
+---
+
+An ACP agent reads files from disk, so it doesn't see unsaved changes in the user's buffers. Give the session a `read_file` handler and the agent reads through your plugin instead. A `write_file` handler does the same for writes.
+
+```lua
+on = {
+  request = {
+    read_file = function(data)
+      local text, err = read(data.path)
+      if text then
+        data.respond(text)
+      else
+        data.fail(err)
+      end
+    end,
+    write_file = function(data)
+      data.fail("This plugin is read-only")
+    end,
+  },
+}
+```
+
+`read` is your plugin's own function, returning a file's text including unsaved changes.
+
+The SDK has no file access of its own. It tells the agent the editor can read files only when the session has a `read_file` handler, and that it can write files only when it has a `write_file` handler. Without them, the agent uses its own file access.
+
+## `request.read_file`
+
+| Field | |
+| --- | --- |
+| `data.path` | The file's absolute path |
+| `data.line` | The line to start from, counting from 1. `nil` for the start of the file |
+| `data.limit` | The most lines to return. `nil` for no limit |
+| `data.respond(text)` | Answers with the file's text |
+| `data.fail(err)` | Answers with an error whose message is `err` |
+
+## `request.write_file`
+
+| Field | |
+| --- | --- |
+| `data.path` | The file's absolute path |
+| `data.content` | The text to write |
+| `data.respond()` | Answers that the file was written |
+| `data.fail(err)` | Answers with an error whose message is `err` |
+
+## Rules
+
+- File requests come only from ACP agents. HTTP adapters never send them, so the fields keep ACP's names
+- The agent learns what the editor can do once, when its process starts. Put the handlers in the session's `on`. A prompt's own handler replaces the session's for that prompt, but on its own doesn't tell the agent anything
+- Every path through the handler calls `data.respond()` or `data.fail()`. The agent waits until it does
+- A request still unanswered when the prompt ends or is stopped gets an error. An answer after that, or a second answer, is ignored
