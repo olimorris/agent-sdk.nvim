@@ -75,9 +75,10 @@ end
 local function prepare_adapter(self)
   local adapter = vim.deepcopy(self.adapter)
 
-  local ok = adapters.call_handler(adapter, "setup")
+  -- A setup handler can return false and a message to end the prompt with
+  local ok, err = adapters.call_handler(adapter, "setup")
   if ok == false then
-    return nil, "the adapter's setup handler failed"
+    return nil, type(err) == "string" and err or "the adapter's setup handler failed"
   end
 
   return adapter_utils.get_env_vars(adapter)
@@ -308,6 +309,22 @@ local function error_message(err)
   return err.message or "Unknown error"
 end
 
+---Let the adapter read an error body. A parse_chat that returns `{ status = "error", output = message }`
+---ends the prompt with that message, from a streamed line or an error response alike
+---@param adapter agent_sdk.HTTPAdapter
+---@param err table
+---@return string|nil
+local function adapter_error(adapter, err)
+  local body = type(err.stderr) == "table" and err.stderr.body or err.stderr
+  if type(body) ~= "string" or body == "" then
+    return nil
+  end
+  local ok, result = pcall(adapters.call_handler, adapter, "parse_chat", { data = body })
+  if ok and type(result) == "table" and result.status == "error" and result.output then
+    return tostring(result.output)
+  end
+end
+
 ---Apply the session's model and settings to a copy of the adapter, as CodeCompanion's chat does
 ---@param adapter agent_sdk.HTTPAdapter
 ---@param request agent_sdk.Request
@@ -394,7 +411,9 @@ function M.connect(adapter)
         if err then
           had_error = true
           running[id] = nil
-          return emit({ type = "error", message = error_message(err) })
+          -- The adapter's parse_chat can turn an error body into its own message
+          local own = prepared and adapter_error(prepared, err)
+          return emit({ type = "error", message = own or error_message(err) })
         end
 
         local total = adapters.call_handler(prepared, "parse_tokens", { data = data })
@@ -406,6 +425,11 @@ function M.connect(adapter)
         local result = adapters.call_handler(prepared, "parse_chat", { data = data, tools = tools })
         if result and result.extra and adapters.get_handler(prepared, "parse_meta") then
           result = adapters.call_handler(prepared, "parse_meta", { data = result })
+        end
+        if result and result.status == "error" then
+          had_error = true
+          running[id] = nil
+          return emit({ type = "error", message = tostring(result.output or "Unknown error") })
         end
         local output = result and result.status == "success" and result.output
         if not output then
