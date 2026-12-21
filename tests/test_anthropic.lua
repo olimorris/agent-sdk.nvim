@@ -96,7 +96,10 @@ T["thinking, text and a tool call"] = function()
   eq(session.messages[2], {
     role = "llm",
     content = "Hello",
-    reasoning = { content = "The nil check moved above the loop.", _data = { signature = "EqQBCkYIBxgC" } },
+    reasoning = {
+      content = "The nil check moved above the loop.",
+      _data = { format = "anthropic", signature = "EqQBCkYIBxgC" },
+    },
     tools = {
       calls = {
         {

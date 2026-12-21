@@ -5,6 +5,9 @@ local adapter_utils = require("agent_sdk.adapters.utils")
 local parameters = require("agent_sdk.adapters.parameters")
 local tool_formats = require("agent_sdk.adapters.tools")
 
+---Opaque `_data` is tagged with the API format that wrote it, so another adapter's is never sent
+local FORMAT = "anthropic"
+
 ---@type agent_sdk.HTTPAdapter
 return {
   name = "anthropic",
@@ -188,13 +191,15 @@ return {
           end
 
           -- 7. If reasoning is present, format it as a content block
-          -- Reasoning carried over from another endpoint has no signature, and is dropped
-          if m.reasoning and m.reasoning._data and m.reasoning._data.signature and type(m.content) == "table" then
+          -- Reasoning another adapter wrote has no Anthropic signature, and is dropped
+          local data = m.reasoning and m.reasoning._data
+          local signature = type(data) == "table" and data.format == FORMAT and data.signature
+          if signature and type(m.content) == "table" then
             -- Ref: https://docs.anthropic.com/en/docs/build-with-claude/extended-thinking#how-extended-thinking-works
             table.insert(m.content, 1, {
               type = "thinking",
               thinking = m.reasoning.content,
-              signature = m.reasoning._data.signature,
+              signature = signature,
             })
           end
           m.reasoning = nil
@@ -267,6 +272,7 @@ return {
         return {
           content = content,
           _data = {
+            format = FORMAT,
             signature = signature,
           },
         }

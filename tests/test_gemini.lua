@@ -102,7 +102,7 @@ T["streams text, then usage and done"] = function()
   eq(session.messages[2], {
     role = "llm",
     content = "AI works ",
-    reasoning = { content = "", _data = { signature = "EvEFCu4F..." } },
+    reasoning = { content = "", _data = { format = "gemini", signature = "EvEFCu4F..." } },
   })
 end
 
@@ -117,7 +117,7 @@ T["streams a thought summary as reasoning"] = function()
   eq(reply.usage, { input_tokens = 62, output_tokens = 468 })
   eq(session.messages[2].reasoning, {
     content = "**Evaluating the clues**\n\nI'm considering...",
-    _data = { signature = "EpoGCpcGAXLI2nx/..." },
+    _data = { format = "gemini", signature = "EpoGCpcGAXLI2nx/..." },
   })
 end
 
@@ -141,7 +141,7 @@ T["thinking and a tool call"] = function()
     content = "",
     reasoning = {
       content = "**Analyzing the Command**\n\nI've zeroed in on the core objective. Listing the files first.",
-      _data = { signature = "EsThought01" },
+      _data = { format = "gemini", signature = "EsThought01" },
     },
     tools = {
       calls = {
@@ -149,7 +149,7 @@ T["thinking and a tool call"] = function()
           id = "n12wxk7h",
           type = "function",
           ["function"] = { name = "run_command", arguments = '{"cmd":"ls -la"}' },
-          _data = { signature = "Eo4MCosMAR..." },
+          _data = { format = "gemini", signature = "Eo4MCosMAR..." },
         },
       },
     },
@@ -218,7 +218,14 @@ T["history: system, user, model and tool messages become input steps"] = functio
   eq(body.input, {
     { type = "user_input", content = "list" },
     { type = "model_output", content = { { type = "text", text = "Looking" } } },
-    { type = "function_call", id = "a", name = "ls", arguments = {} },
+    -- A call Gemini didn't sign gets its placeholder signature
+    {
+      type = "function_call",
+      id = "a",
+      name = "ls",
+      arguments = {},
+      signature = "skip_thought_signature_validator",
+    },
     { type = "function_result", name = "ls", call_id = "a", result = { { type = "text", text = "a.lua" } } },
     { type = "model_output", content = { { type = "text", text = "One file" } } },
     { type = "user_input", content = "thanks" },
@@ -245,7 +252,10 @@ T["a non-streaming reply goes through the same handlers"] = function()
   eq(reply.text, "CheckingThere are 8 paws in your house. 2 dogs × 4 paws = 8 paws.")
   eq(reply.reasoning, "Check the weather")
   eq(reply.usage, { input_tokens = 90, output_tokens = 190 })
-  eq(session.messages[2].reasoning, { content = "Check the weather", _data = { signature = "EsSig" } })
+  eq(
+    session.messages[2].reasoning,
+    { content = "Check the weather", _data = { format = "gemini", signature = "EsSig" } }
+  )
 
   local body = fake.calls[2].body
   eq(body.stream, nil)

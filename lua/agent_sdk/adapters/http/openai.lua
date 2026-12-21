@@ -280,8 +280,9 @@ return {
               tool_call_id = m.tools and m.tools.call_id or nil,
             }
 
-            -- Extensions like Copilot carry reasoning that must be sent back
-            if m.reasoning then
+            -- Extensions like Copilot carry reasoning that must be sent back. Reasoning another
+            -- adapter wrote is tagged with its format, and is dropped
+            if m.reasoning and not (type(m.reasoning._data) == "table" and m.reasoning._data.format) then
               result.reasoning = m.reasoning
             end
 

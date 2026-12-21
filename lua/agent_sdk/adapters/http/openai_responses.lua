@@ -5,6 +5,9 @@ local adapter_utils = require("agent_sdk.adapters.utils")
 local parameters = require("agent_sdk.adapters.parameters")
 local tool_formats = require("agent_sdk.adapters.tools")
 
+---Opaque `_data` is tagged with the API format that wrote it, so another adapter's is never sent
+local FORMAT = "openai_responses"
+
 -- The events that end a streamed response, each carrying the whole response
 local FINAL_EVENTS = { ["response.completed"] = true, ["response.incomplete"] = true }
 
@@ -270,10 +273,10 @@ return {
             goto continue
           end
 
-          -- Reasoning comes first. Reasoning carried over from another endpoint has no
-          -- encrypted content to resolve it, and is dropped
+          -- Reasoning comes first. Reasoning another adapter wrote has no encrypted content
+          -- to resolve it, and is dropped
           local data = m.reasoning and m.reasoning._data
-          if data and data.encrypted_content then
+          if type(data) == "table" and data.format == FORMAT and data.encrypted_content then
             local summary = {}
             if m.reasoning.content and m.reasoning.content ~= "" then
               summary = { { type = "summary_text", text = m.reasoning.content } }
@@ -347,7 +350,8 @@ return {
 
         return {
           content = content,
-          _data = encrypted_content and { id = id, encrypted_content = encrypted_content } or nil,
+          -- Tagged even without encrypted content, so other adapters know the reasoning isn't theirs
+          _data = { format = FORMAT, id = id, encrypted_content = encrypted_content },
         }
       end,
     },
