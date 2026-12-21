@@ -42,7 +42,8 @@
         "group": "Configure",
         "pages": [
           "configure/adapters",
-          "configure/providers"
+          "configure/providers",
+          "configure/supported"
         ]
       },
       {
