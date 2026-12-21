@@ -53,11 +53,14 @@ function M.session(opts)
   return require("agent_sdk.session").new(opts)
 end
 
--- Created on first use, so requiring the SDK doesn't create the log directory
+-- Loaded on first use, so requiring the SDK doesn't create the log directory
 return setmetatable(M, {
   __index = function(_, key)
     if key == "log" then
       return require("agent_sdk.log")
+    end
+    if key == "permissions" then
+      return require("agent_sdk.permissions")
     end
   end,
 })

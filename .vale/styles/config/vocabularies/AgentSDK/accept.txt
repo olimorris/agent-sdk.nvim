@@ -5,9 +5,12 @@ Bitwarden
 Claude Code
 Codex
 Copilot
+copilot\.lua
+copilot\.vim
 DeepSeek
 [Dd]otfiles
 Gemini
+GitHub Copilot
 [Kk]eychain
 [Kk]eymaps?
 Lua
