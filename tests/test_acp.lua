@@ -297,22 +297,29 @@ T["a subagent's tool calls name the call that started it, and keep it through la
   agent.on_prompt = function(message)
     agent.update({ sessionUpdate = "tool_call", toolCallId = "toolu_1", title = "Task", kind = "think" })
     agent.update({ sessionUpdate = "tool_call", toolCallId = "toolu_2", title = "Read a.lua", _meta = from_subagent })
-    agent.update({ sessionUpdate = "tool_call_update", toolCallId = "toolu_2", status = "in_progress", _meta = from_subagent })
+    agent.update({
+      sessionUpdate = "tool_call_update",
+      toolCallId = "toolu_2",
+      status = "in_progress",
+      _meta = from_subagent,
+    })
     agent.update({ sessionUpdate = "tool_call_update", toolCallId = "toolu_2", status = "completed" })
     finish(message)
   end
 
   local calls, updates = {}, {}
-  local reply = make({ on = {
-      request = {
-        tool_call = function(call)
-          calls[call.id] = call
+  local reply = make({
+      on = {
+        request = {
+          tool_call = function(call)
+            calls[call.id] = call
+          end,
+        },
+        tool_update = function(update)
+          updates[#updates + 1] = update
         end,
       },
-      tool_update = function(update)
-        updates[#updates + 1] = update
-      end,
-    } })
+    })
     :prompt("hi")
     :wait(1000)
 
