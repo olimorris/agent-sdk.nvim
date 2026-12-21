@@ -163,7 +163,7 @@ T["reasoning"]["streams reasoning, then text, and stores the encrypted content"]
   eq(reply.usage, { input_tokens = 12, output_tokens = 140 })
   eq(session.messages[2].reasoning, {
     content = "**Picking two words**\n\nRuby is known for being elegant and simple.",
-    _data = { id = "rs_reason01", encrypted_content = "gAAAAABencrypted-reasoning-blob==" },
+    _data = { format = "openai_responses", id = "rs_reason01", encrypted_content = "gAAAAABencrypted-reasoning-blob==" },
   })
 end
 
@@ -197,7 +197,7 @@ T["reasoning"]["a non-streaming reply gives the same reasoning"] = function()
   eq(reply.reasoning, "**Picking two words**\n\nRuby is known for being elegant and simple.")
   eq(
     session.messages[2].reasoning._data,
-    { id = "rs_reason01", encrypted_content = "gAAAAABencrypted-reasoning-blob==" }
+    { format = "openai_responses", id = "rs_reason01", encrypted_content = "gAAAAABencrypted-reasoning-blob==" }
   )
 end
 

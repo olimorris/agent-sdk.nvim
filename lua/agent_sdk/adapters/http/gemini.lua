@@ -82,6 +82,20 @@ local function non_empty(signature)
   return type(signature) == "string" and signature ~= "" and signature or nil
 end
 
+---Opaque `_data` is tagged with the API format that wrote it, so another adapter's is never sent
+local FORMAT = "gemini"
+
+---Gemini's documented stand-in for a call it didn't sign, such as one from another provider's history
+---Ref: https://ai.google.dev/gemini-api/docs/thought-signatures
+local PLACEHOLDER_SIGNATURE = "skip_thought_signature_validator"
+
+---The `_data` this adapter wrote, or nil
+---@param data? table
+---@return table|nil
+local function own(data)
+  return type(data) == "table" and data.format == FORMAT and data or nil
+end
+
 ---@type agent_sdk.HTTPAdapter
 return {
   name = "gemini",
@@ -232,8 +246,9 @@ return {
 
           -- LLM turn -> thought, model_output and function_call steps
           elseif m.role == self.roles.llm then
-            -- Reasoning carried over from another endpoint has no signature, and is dropped
-            local signature = m.reasoning and m.reasoning._data and non_empty(m.reasoning._data.signature)
+            -- Reasoning another adapter wrote has no Gemini signature, and is dropped
+            local data = m.reasoning and own(m.reasoning._data)
+            local signature = data and non_empty(data.signature)
             if signature then
               local summary = m.reasoning.content
               table.insert(input, {
@@ -258,7 +273,8 @@ return {
                   id = call.id,
                   name = call["function"].name,
                   arguments = decode_args(call["function"].arguments),
-                  signature = call._data and non_empty(call._data.signature) or nil,
+                  -- Gemini 3 rejects a call without a signature
+                  signature = own(call._data) and non_empty(call._data.signature) or PLACEHOLDER_SIGNATURE,
                 })
               end
             end
@@ -311,6 +327,7 @@ return {
         return {
           content = content,
           _data = {
+            format = FORMAT,
             signature = signature,
           },
         }
@@ -492,7 +509,7 @@ return {
             _index = tool._index,
             id = tool.id or string.format("call_%s_%d", os.time(), tool._index),
             -- Gemini 3 rejects a tool round whose calls come back without their signature
-            _data = signature and { signature = signature } or nil,
+            _data = signature and { format = FORMAT, signature = signature } or nil,
             type = "function",
             ["function"] = {
               arguments = arguments,

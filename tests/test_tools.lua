@@ -97,7 +97,10 @@ end
 
 T["a tool without parameters is sent an empty object schema"] = function()
   local translated = tools.translate("anthropic", { list_buffers })
-  eq(vim.json.encode(translated[1].input_schema), '{"type":"object","properties":{}}')
+  -- Compare per key: the order keys are encoded in isn't fixed
+  local schema = translated[1].input_schema
+  eq(schema.type, "object")
+  eq(vim.json.encode(schema.properties), "{}")
 end
 
 T["empty properties are encoded as a JSON object at any depth"] = function()
@@ -114,7 +117,7 @@ T["empty properties are encoded as a JSON object at any depth"] = function()
     vim.json.decode(vim.json.encode(schema), { luanil = { object = true } }).properties.options.properties,
     vim.empty_dict()
   )
-  eq(vim.json.encode(schema.properties.options), '{"type":"object","properties":{}}')
+  eq(vim.json.encode(schema.properties.options.properties), "{}")
 end
 
 T["translating leaves the plugin's tables unchanged"] = function()
