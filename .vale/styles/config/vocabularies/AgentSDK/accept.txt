@@ -16,3 +16,4 @@ OpenAI
 OpenAI Responses
 OpenRouter
 [Qq]uickfix
+[Ss]ubagents?

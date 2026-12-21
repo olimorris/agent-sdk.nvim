@@ -564,6 +564,9 @@ end
 ---@param tool_call table
 ---@return table
 local function to_tool_call(tool_call)
+  -- Claude's agent marks a subagent's calls with the Task call that started it
+  local claude = type(tool_call._meta) == "table" and tool_call._meta.claudeCode or nil
+  local parent_id = type(claude) == "table" and claude.parentToolUseId or nil
   return {
     id = tool_call.toolCallId,
     title = tool_call.title,
@@ -574,6 +577,7 @@ local function to_tool_call(tool_call)
     arguments = tool_call.rawInput,
     output = tool_call.rawOutput,
     meta = tool_call._meta,
+    parent_id = type(parent_id) == "string" and parent_id or nil,
   }
 end
 

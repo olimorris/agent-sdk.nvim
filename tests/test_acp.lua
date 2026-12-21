@@ -258,7 +258,38 @@ T["tool calls carry the spec's fields and needs_result false"] = function()
   eq(seen.name, nil)
   eq(seen.arguments, { path = "lua/init.lua" })
   eq(seen.meta, { claudeCode = { toolName = "Read" } })
+  eq(seen.parent_id, nil)
   eq(#reply.tool_calls, 1)
+end
+
+T["a subagent's tool calls name the call that started it, and keep it through later updates"] = function()
+  local from_subagent = { claudeCode = { toolName = "Read", parentToolUseId = "toolu_1" } }
+  agent.on_prompt = function(message)
+    agent.update({ sessionUpdate = "tool_call", toolCallId = "toolu_1", title = "Task", kind = "think" })
+    agent.update({ sessionUpdate = "tool_call", toolCallId = "toolu_2", title = "Read a.lua", _meta = from_subagent })
+    agent.update({ sessionUpdate = "tool_call_update", toolCallId = "toolu_2", status = "in_progress", _meta = from_subagent })
+    agent.update({ sessionUpdate = "tool_call_update", toolCallId = "toolu_2", status = "completed" })
+    finish(message)
+  end
+
+  local calls, updates = {}, {}
+  local reply = make({ on = {
+      request = {
+        tool_call = function(call)
+          calls[call.id] = call
+        end,
+      },
+      tool_update = function(update)
+        updates[#updates + 1] = update
+      end,
+    } })
+    :prompt("hi")
+    :wait(1000)
+
+  eq({ calls.toolu_1.parent_id, calls.toolu_2.parent_id }, { nil, "toolu_1" })
+  eq({ updates[1].parent_id, updates[2].parent_id }, { "toolu_1", nil })
+  eq({ reply.tool_calls[1].parent_id, reply.tool_calls[2].parent_id }, { nil, "toolu_1" })
+  eq(reply.tool_calls[2].status, "completed")
 end
 
 T["a permission request reaches the plugin and its choice goes back to the agent"] = function()

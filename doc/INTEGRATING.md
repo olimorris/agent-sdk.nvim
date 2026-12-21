@@ -159,7 +159,7 @@ Events tell the plugin something and ask nothing of it.
 | `on.text` | `data.text`, a piece of the answer |
 | `on.reasoning` | `data.text`, a piece of the reasoning |
 | `on.usage` | Token counts |
-| `on.tool_update` | `data.id`, `data.status` (`pending`, `in_progress`, `completed`, `failed`), `data.output`. On ACP, also `title`, `kind`, `content`, `locations`, `arguments` and `meta`. On HTTP, sent when the plugin answers the call |
+| `on.tool_update` | `data.id`, `data.status` (`pending`, `in_progress`, `completed`, `failed`), `data.output`. On ACP, also `title`, `kind`, `content`, `locations`, `arguments`, `meta` and `parent_id`. On HTTP, sent when the plugin answers the call |
 | `on.done` | The reply: `reply.text`, `reply.reasoning`, `reply.tool_calls`, `reply.usage` |
 | `on.error` | `data.message`, `data.cancelled`, `data.prompt` |
 
@@ -169,7 +169,7 @@ Requests ask the plugin for something. The reply waits until the handler answers
 
 | Handler | Payload |
 | --- | --- |
-| `on.request.tool_call` | `data.id`, `data.name`, `data.arguments`, `data.needs_result`, `data.respond(content)`, `data.fail(message)`. On ACP, `data.name` is `nil` as ACP has no tool names: use `data.title`, `data.kind`, `data.status`, and `data.meta` for the agent's own extras |
+| `on.request.tool_call` | `data.id`, `data.name`, `data.arguments`, `data.needs_result`, `data.respond(content)`, `data.fail(message)`. On ACP, `data.name` is `nil` as ACP has no tool names: use `data.title`, `data.kind`, `data.status`, and `data.meta` for the agent's own extras. `data.parent_id` names the call that started a subagent's call |
 | `on.request.permission` | `request.tool_call`, `data.options` (each with `id`, `name`, `kind`), `data.respond(option_id)` |
 
 ```lua
@@ -212,6 +212,7 @@ The plugin's code is the same for both, except:
 - On ACP, `system_prompt` is added to the agent's own instructions. On HTTP, it is the whole system prompt
 - On ACP, `tools` is ignored and tool calls have `needs_result = false`: the agent runs its own tools, and `data.respond()` and `data.fail()` do nothing. On HTTP, the model calls the session's `tools`, `needs_result` is `true` and the plugin owes a result
 - An ACP agent reads files, writes files and runs commands itself, behind permission requests. It sees unsaved changes only when the plugin supplies `on.request.read_file`, and writes through Neovim only when it supplies `on.request.write_file`. It never runs commands through Neovim
+- Only an ACP agent sets a tool call's `parent_id`, the `id` of the call that started the subagent making it. It is `nil` on HTTP, which has no subagents, and on agents that don't report them
 - The SDK starts an ACP agent's process on the first prompt, so the first reply is slower
 - If an ACP agent's process exits, the agent's history goes with it. The prompt in progress ends in an `error`, and so does every later prompt in that session. Start a new session to carry on
 

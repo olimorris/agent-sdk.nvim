@@ -102,6 +102,28 @@ The same handler runs, but the agent runs its own tools:
 - `data.name` is `nil`, as ACP has no tool names. Use `data.title` and `data.kind`, and `data.meta` for the agent's own extras
 - The agent asks before running a tool. Your plugin answers in a [permission handler](/build/permissions)
 
+### Subagent calls
+
+Some agents start a subagent, such as Claude Code's Task tool, and the subagent's tool calls reach your handlers like any other. `data.parent_id` holds the `id` of the call that started the subagent, on both `request.tool_call` and `tool_update`. It's `nil` on a top-level call, on an agent that doesn't report subagents, such as Codex, and always on HTTP.
+
+Nest a subagent's calls under the call that started them, or skip them:
+
+```lua
+on = {
+  request = {
+    tool_call = function(data)
+      if data.parent_id then
+        add_child(data.parent_id, data) -- or return to skip it
+      else
+        add_call(data)
+      end
+    end,
+  },
+}
+```
+
+An update without `parent_id` leaves the recorded call's `parent_id` as it was.
+
 ## In the reply and history
 
-In `done`, `data.tool_calls` lists every tool call in the prompt, with the latest `status` and `output`. The history pairs every call with its result. See [Handle a reply](/walkthroughs/handle-a-reply) for the full sequence.
+In `done`, `data.tool_calls` lists every tool call in the prompt, with the latest `status`, `output` and `parent_id`. The history pairs every call with its result. See [Handle a reply](/walkthroughs/handle-a-reply) for the full sequence.
