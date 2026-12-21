@@ -181,6 +181,16 @@ return {
   temp = {
     input_tokens = 0,
   },
+  ---The Copilot token replaces the OpenAI key that `openai` reads, so no `env` is resolved. Merging
+  ---can't drop the inherited `env`, and the models fetch resolves it before any handler runs, so it
+  ---goes here, before the connection uses the adapter
+  ---@param adapter agent_sdk.HTTPAdapter
+  ---@param opts? table
+  ---@return agent_sdk.Connection
+  connect = function(adapter, opts)
+    adapter.env = nil
+    return require("agent_sdk.http").connect(adapter, opts)
+  end,
   -- GitHub picks the model
   model = "auto",
   models = {
@@ -199,8 +209,6 @@ return {
         end
         local api = token.api_base(copilot)
         self.headers.Authorization = "Bearer " .. copilot.token
-        -- The Copilot token replaces the OpenAI key that `openai` reads
-        self.env = nil
 
         local fetched, fetch_err = models.get(copilot, api, self.headers)
         if fetched then
