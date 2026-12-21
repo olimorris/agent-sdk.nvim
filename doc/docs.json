@@ -57,7 +57,7 @@
         "group": "Walkthroughs",
         "pages": [
           "walkthroughs/chat-plugin",
-          "walkthroughs/reply"
+          "walkthroughs/handle-a-reply"
         ]
       },
       {
@@ -102,11 +102,15 @@
     },
     {
       "source": "/walkthroughs/http-reply",
-      "destination": "/walkthroughs/reply"
+      "destination": "/walkthroughs/handle-a-reply"
     },
     {
       "source": "/walkthroughs/agent-reply",
-      "destination": "/walkthroughs/reply"
+      "destination": "/walkthroughs/handle-a-reply"
+    },
+    {
+      "source": "/walkthroughs/reply",
+      "destination": "/walkthroughs/handle-a-reply"
     }
   ]
 }
