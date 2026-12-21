@@ -106,6 +106,8 @@ require("agent_sdk").setup({
 
 Your table is merged into a copy of the `base` adapter. `models` is the exception: yours replaces the adapter's, so DeepSeek doesn't list OpenAI's models.
 
+`base` can also be another extension's table, like the [Copilot extension](/configure/providers#github-copilot) the SDK ships. That table is resolved first, then yours is merged over it.
+
 An extension of `openai` also inherits its model fetching, so without `models` it asks the provider's own URL which models it serves. Setting `models` turns that off, and the adapter lists exactly your models. See [Models](#models).
 
 ### Models
@@ -173,13 +175,13 @@ handlers = {
 
 | Handler | Runs | Returns |
 | --- | --- | --- |
-| `lifecycle.setup` | Before each request | `false` to stop the request |
+| `lifecycle.setup` | Before each request | `false` to stop the request, and optionally a message for the `error` event |
 | `request.build_parameters` | Building the body | The request's parameters |
 | `request.build_messages` | Building the body | `{ messages = ... }`, plus any other body fields |
 | `request.build_tools` | Building the body, when the session has tools | `{ tools = ... }`, in the provider's format |
 | `request.build_body` | Building the body. `args.payload` holds `messages`, `tools` and `session_id`, an ID that stays the same for every request in one session | Extra body fields |
 | `response.parse_tokens` | For each chunk | The total token count, or `nil` |
-| `response.parse_chat` | For each chunk | `{ status = "success", output = { content, reasoning } }`. Adds tool calls to `args.tools` |
+| `response.parse_chat` | For each chunk, and for an error response's body | `{ status = "success", output = { content, reasoning } }`. Adds tool calls to `args.tools`. `{ status = "error", output = message }` ends the prompt with that message |
 | `response.parse_meta` | After `parse_chat`, when it returned `extra` | The same table, changed |
 | `tools.format_calls` | When the reply ends | The tool calls, as `{ id, function = { name, arguments } }` |
 | `request.build_reasoning` | When the reply ends | The reasoning to send back next turn |

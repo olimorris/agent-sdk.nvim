@@ -1,0 +1,6 @@
+data: {"choices":[{"index":0,"delta":{"role":"assistant","content":"","reasoning_text":"Thinking about"}}],"created":1766300000,"id":"g-1","model":"gemini-3-pro"}
+data: {"choices":[{"index":0,"delta":{"content":"","reasoning_text":" the answer"}}],"created":1766300000,"id":"g-1","model":"gemini-3-pro"}
+data: {"choices":[{"index":0,"delta":{"content":"","reasoning_opaque":"opaque-signature-123"}}],"created":1766300000,"id":"g-1","model":"gemini-3-pro"}
+data: {"choices":[{"index":0,"delta":{"content":"Forty-two"}}],"created":1766300000,"id":"g-1","model":"gemini-3-pro"}
+data: {"choices":[{"finish_reason":"stop","index":0,"delta":{"content":null}}],"created":1766300000,"id":"g-1","usage":{"completion_tokens":10,"prompt_tokens":8,"total_tokens":18},"model":"gemini-3-pro"}
+data: [DONE]
