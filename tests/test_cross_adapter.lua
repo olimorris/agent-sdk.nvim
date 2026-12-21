@@ -260,6 +260,8 @@ end
 T["history"]["carries no reasoning or opaque data from another adapter"] = function(writer, reader)
   local messages = history(writer)
   local foreign = opaque_strings(messages)
+  -- Every writer but Chat Completions keeps opaque data, so the leak check below has something to find
+  eq({ writer, #foreign > 0 }, { writer, writer ~= "openai" })
   local body = read(reader, messages)
 
   walk(body, function(value)
