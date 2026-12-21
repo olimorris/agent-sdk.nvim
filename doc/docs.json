@@ -43,7 +43,10 @@
         "pages": [
           "configure/adapters",
           "configure/providers",
-          "configure/supported"
+          "configure/supported",
+          "configure/parameters",
+          "configure/credentials",
+          "configure/logging"
         ]
       },
       {
@@ -65,9 +68,6 @@
         "group": "Reference",
         "pages": [
           "reference/api",
-          "reference/adapters",
-          "reference/credentials",
-          "reference/logging",
           "reference/sessions",
           "reference/events",
           "reference/tool-calls",
@@ -79,6 +79,9 @@
     ]
   },
   "redirects": [
+    { "source": "/reference/adapters", "destination": "/configure/parameters" },
+    { "source": "/reference/credentials", "destination": "/configure/credentials" },
+    { "source": "/reference/logging", "destination": "/configure/logging" },
     { "source": "/configure/acp", "destination": "/configure/providers#other-acp-agents" },
     { "source": "/configure/anthropic", "destination": "/configure/providers#anthropic" },
     { "source": "/configure/claude-code", "destination": "/configure/providers#claude-code" },
