@@ -169,7 +169,7 @@ On ACP, use `data.title` and `data.kind` in place of the name, `data.status`, an
 
 ### `request.permission`
 
-An agent asks before it acts. See [Permissions](/reference/permissions).
+An agent asks before it acts. `sdk.permissions.allow(kinds)` returns a handler that allows the listed tool kinds and rejects the rest. See [Permissions](/reference/permissions).
 
 | Field | |
 | --- | --- |

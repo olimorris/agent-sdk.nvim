@@ -8,6 +8,27 @@ keywords: ["permissions", "acp", "agent", "permission policy", "allow", "reject"
 An ACP agent reads files, writes files and runs commands itself. Before it does, it asks your plugin for permission. The user picks the adapter, so any adapter can be an agent, and every session needs a permission policy.
 
 ```lua
+local sdk = require("agent_sdk")
+
+sdk.session({
+  adapter = sdk.adapter("claude_code"),
+  on = {
+    request = {
+      permission = sdk.permissions.allow({ "read", "search" }),
+    },
+  },
+})
+```
+
+Work out the policy from the conversation's purpose. A reviewer reads and searches, so this one allows `read` and `search` and rejects everything else.
+
+`sdk.permissions.allow(kinds)` returns a handler. For a tool call whose kind is in `kinds`, it picks the agent's `allow_once` option. For any other kind, it picks the `reject_once` option. When the agent offers no option of that kind, it cancels the request. On HTTP adapters the request never comes, so the handler does nothing.
+
+## Writing your own policy
+
+For a policy the helper can't express, write the handler yourself. This one does what the helper does:
+
+```lua
 on = {
   request = {
     permission = function(data)
@@ -22,8 +43,6 @@ on = {
   },
 }
 ```
-
-Work out the policy from the conversation's purpose. A reviewer reads and searches, so this one allows `read` and `search` and rejects everything else.
 
 ## The request
 

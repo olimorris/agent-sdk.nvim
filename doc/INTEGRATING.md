@@ -47,7 +47,7 @@ Resolve the adapter when the conversation starts rather than in the plugin's set
 
 Every session needs `text`, `done` and `error` handlers. The `error` handler skips events where `data.cancelled` is `true`, because the plugin stopped that reply itself.
 
-If the adapter can be ACP (any adapter can be, as the user picks it), the session also needs a **permission policy**: an `on.request.permission` handler that decides by `data.tool_call.kind`. Work out the policy from the conversation's purpose. A reviewer reads and searches, so it allows `read` and `search` and rejects everything else. Every path through the handler calls `data.respond()`.
+If the adapter can be ACP (any adapter can be, as the user picks it), the session also needs a **permission policy**: an `on.request.permission` handler that decides by `data.tool_call.kind`. Work out the policy from the conversation's purpose. A reviewer reads and searches, so it allows `read` and `search` and rejects everything else. When the policy is a list of kinds to allow, use `sdk.permissions.allow({ "read", "search" })` as the handler: it allows those kinds once and rejects the rest once. A hand-written handler must call `data.respond()` on every path.
 
 Done when every conversation from step 1 starts this way, and every session has `text`, `done`, `error` and `request.permission` handlers.
 
