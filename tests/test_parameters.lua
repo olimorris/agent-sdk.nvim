@@ -2,7 +2,7 @@ local parameters = require("agent_sdk.adapters.parameters")
 
 local eq = MiniTest.expect.equality
 
-local TARGETS = { "acp", "anthropic", "openai" }
+local TARGETS = { "acp", "anthropic", "openai", "openai_responses" }
 local REASONS = { opts = { can_reason = true } }
 
 local T = MiniTest.new_set()
@@ -23,7 +23,7 @@ T["the reference docs show each mapping's field"] = function()
   for _, key in ipairs(parameters.SHARED) do
     local row = docs:match("\n| `" .. key .. "` |([^\n]*)")
     MiniTest.expect.no_equality(row, nil)
-    for _, target in ipairs({ "anthropic", "openai" }) do
+    for _, target in ipairs({ "anthropic", "openai", "openai_responses" }) do
       local to = parameters.mapping(target)[key].to
       local shown = to and ("`" .. to .. "`") or "Ignored"
       eq({ key, target, row:find(shown, 1, true) ~= nil }, { key, target, true })
@@ -80,6 +80,31 @@ end
 
 T["openai"]["a model that can't reason gets no reasoning_effort, even one the user set directly"] = function()
   eq(parameters.translate("openai", { reasoning_effort = "high", temperature = 0 }, { opts = {} }), { temperature = 0 })
+end
+
+T["openai_responses"] = MiniTest.new_set()
+
+T["openai_responses"]["thought_level becomes reasoning.effort, beside the user's own reasoning"] = function()
+  eq(
+    parameters.translate(
+      "openai_responses",
+      { model = "gpt-5", reasoning = { summary = "detailed" }, thought_level = "low" },
+      REASONS
+    ),
+    { model = "gpt-5", reasoning = { effort = "low", summary = "detailed" } }
+  )
+end
+
+T["openai_responses"]["mode is dropped and default sends nothing"] = function()
+  eq(parameters.translate("openai_responses", { mode = "plan", thought_level = "default" }, REASONS), {})
+end
+
+T["openai_responses"]["a model that can't reason gets no effort, even one set as reasoning.effort"] = function()
+  eq(parameters.translate("openai_responses", { thought_level = "high" }, nil), {})
+  eq(
+    parameters.translate("openai_responses", { reasoning = { effort = "high", summary = "auto" } }, { opts = {} }),
+    { reasoning = { summary = "auto" } }
+  )
 end
 
 T["translate leaves the caller's table untouched"] = function()

@@ -137,7 +137,7 @@ Tool calls are passed straight through to the plugin's `on.request.tool_call` ha
 - HTTP adapters use CodeCompanion's nested handlers (`lifecycle`, `request`, `response`, `tools`). Built-ins ship no `schema`: a default `model`, a `models` map with per-model flags, and plain `parameters`. A user can still add a `schema`
 - One adapter per API format, and every other provider extends one ([0015](adr/0015-one-adapter-per-api-format.md))
 - Each API's mapping from the shared parameters (`mode`, `model`, `thought_level`) to its own fields is a data file in `lua/agent_sdk/adapters/parameters/`, with a link to the vendor's docs for every field. An adapter calls `parameters.translate()` in `build_parameters`, and a new API format adds a file there
-- HTTP: Anthropic and OpenAI Chat Completions are built. OpenAI Responses, Gemini and Copilot are to come
+- HTTP: Anthropic, OpenAI Chat Completions and OpenAI Responses are built. Gemini and Copilot are to come
 - ACP: one `acp` adapter in CodeCompanion's ACP adapter shape (`commands`, `defaults`, `handlers`). Agents like Claude Code are the user's config extending it, with a Configure page each ([0017](adr/0017-one-acp-adapter.md)). The `initialize` params live in `initialize`, which CodeCompanion calls `parameters`
 - The SDK calls `authenticate` only with the user's `defaults.auth_method`. Otherwise the agent signs in with what it has, and a refused session lists its auth methods
 - The user sets an agent's session options (`mode`, `model`, `thought_level`) in `parameters`, by category, the same key HTTP adapters use ([0016](adr/0016-parameters-are-shared-by-http-and-acp.md)). `defaults.session_config_options` still works. Presets set none. A value the agent doesn't offer ends the prompt in an error

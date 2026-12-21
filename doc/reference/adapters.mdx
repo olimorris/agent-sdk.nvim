@@ -21,12 +21,12 @@ parameters = {
 }
 ```
 
-| Key | ACP agent | `anthropic` | `openai` |
-| --- | --- | --- | --- |
-| `mode` | The [`mode`](https://agentclientprotocol.com/protocol/session-config-options#option-categories) session option | Ignored | Ignored |
-| `model` | The [`model`](https://agentclientprotocol.com/protocol/session-config-options#option-categories) session option | [`model`](https://platform.claude.com/docs/en/api/messages/create) | [`model`](https://platform.openai.com/docs/api-reference/chat/create#chat-create-model) |
-| `thought_level` | The [`thought_level`](https://agentclientprotocol.com/protocol/session-config-options#option-categories) session option | [`output_config.effort`](https://platform.claude.com/docs/en/build-with-claude/effort) | [`reasoning_effort`](https://platform.openai.com/docs/api-reference/chat/create#chat-create-reasoning_effort) |
-| Any other key | The session option with that category | Sent in the request body as it is | Sent in the request body as it is |
+| Key | ACP agent | `anthropic` | `openai` | `openai_responses` |
+| --- | --- | --- | --- | --- |
+| `mode` | The [`mode`](https://agentclientprotocol.com/protocol/session-config-options#option-categories) session option | Ignored | Ignored | Ignored |
+| `model` | The [`model`](https://agentclientprotocol.com/protocol/session-config-options#option-categories) session option | [`model`](https://platform.claude.com/docs/en/api/messages/create) | [`model`](https://platform.openai.com/docs/api-reference/chat/create#chat-create-model) | [`model`](https://platform.openai.com/docs/api-reference/responses/create#responses-create-model) |
+| `thought_level` | The [`thought_level`](https://agentclientprotocol.com/protocol/session-config-options#option-categories) session option | [`output_config.effort`](https://platform.claude.com/docs/en/build-with-claude/effort) | [`reasoning_effort`](https://platform.openai.com/docs/api-reference/chat/create#chat-create-reasoning_effort) | [`reasoning.effort`](https://platform.openai.com/docs/api-reference/responses/create#responses-create-reasoning-effort) |
+| Any other key | The session option with that category | Sent in the request body as it is | Sent in the request body as it is | Sent in the request body as it is |
 
 The names come from ACP. On an ACP agent, `parameters` are the agent's [session config options](https://agentclientprotocol.com/protocol/session-config-options), set by category when a session starts. CodeCompanion calls them `defaults.session_config_options`, and that still works, with `parameters` taking priority.
 
