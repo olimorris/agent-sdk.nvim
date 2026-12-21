@@ -199,7 +199,7 @@ T["history: system, user, model and tool messages become input steps"] = functio
     fake_http.deliver(call, stub("gemini_text.txt"))
   end
   local session = sdk.session({ adapter = sdk.adapter("gemini"), system_prompt = "Be brief" })
-  session.messages = {
+  session:set_messages({
     { role = "user", content = "list" },
     {
       role = "llm",
@@ -210,7 +210,7 @@ T["history: system, user, model and tool messages become input steps"] = functio
     },
     { role = "tool", content = "a.lua", tools = { call_id = "a" } },
     { role = "llm", content = "One file" },
-  }
+  })
   session:prompt("thanks"):wait(1000)
 
   local body = fake.calls[1].body

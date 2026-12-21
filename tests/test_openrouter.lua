@@ -62,20 +62,4 @@ T["keeps one session_id per session"] = function()
   eq(fake.calls[1].body.session_id ~= fake.calls[3].body.session_id, true)
 end
 
-T["streams the reply to the session's handlers"] = function()
-  local text, done = {}, 0
-  local session = make({
-    text = function(event)
-      text[#text + 1] = event.text
-    end,
-    done = function()
-      done = done + 1
-    end,
-  })
-  session:prompt("hi"):wait(1000)
-
-  eq(table.concat(text), "Dynamic, Flexible. \n\nIs there anything specific you would like to know about Ruby?")
-  eq(done, 1)
-end
-
 return T

@@ -148,6 +148,45 @@ T["stream = false sends one request and reads the whole body"] = function()
   eq(reply.usage, { input_tokens = 3, output_tokens = 1 })
 end
 
+T["a streamed line split across curl's output chunks is read whole"] = function()
+  sdk.setup({ adapters = { anthropic = anthropic() } })
+  local body = stub("anthropic_text.txt")
+  fake.on_call = function(call)
+    -- The real curl module runs, with vim.system answering as curl would in small, uneven chunks
+    local system = vim.system
+    vim.system = function(args, opts, on_exit)
+      local headers_file = args[vim.fn.index(args, "--dump-header") + 2]
+      vim.fn.writefile({ "HTTP/2 200", "" }, headers_file)
+      vim.schedule(function()
+        for i = 1, #body, 7 do
+          opts.stdout(nil, body:sub(i, i + 6))
+        end
+        opts.stdout(nil, nil)
+        on_exit({ code = 0, signal = 0, stderr = "" })
+      end)
+      return { kill = function() end }
+    end
+    local ok, err = pcall(require("agent_sdk.utils.curl").post, call.opts)
+    vim.system = system
+    assert(ok, err)
+  end
+  local texts = {}
+  local reply = sdk
+    .session({
+      adapter = sdk.adapter("anthropic"),
+      on = {
+        text = function(event)
+          texts[#texts + 1] = event.text
+        end,
+      },
+    })
+    :prompt("hi")
+    :wait(1000)
+
+  eq(texts, { "Hello", ", world" })
+  eq(reply.text, "Hello, world")
+end
+
 -- Hands the request the client built to the real curl module, with vim.system stubbed, and returns curl's args
 local function curl_args(http)
   sdk.setup({ http = http, adapters = { anthropic = anthropic() } })

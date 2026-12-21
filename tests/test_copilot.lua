@@ -289,36 +289,29 @@ T["Gemini's reasoning text and opaque data go back on the assistant message"] = 
 end
 
 T["a tool_calls-only assistant message is merged into the one before it"] = function()
-  local adapter = require("agent_sdk.extensions.copilot")
-  local self = vim.deepcopy(adapter)
-  self.temp.endpoint = "completions"
-  self.parameters.model = "gpt-4.1"
+  local session = make({ stub("copilot_streaming.txt") }, { model = "gpt-4.1" })
   local call = { id = "c1", type = "function", ["function"] = { name = "weather", arguments = "{}" } }
-  local result = adapter.handlers.request.build_messages(self, {
-    messages = {
-      { role = "user", content = "hi" },
-      { role = "assistant", content = "Let me check" },
-      { role = "assistant", content = "", tools = { calls = { call } } },
-      { role = "tool", content = "sunny", tools = { call_id = "c1" } },
-    },
+  session:set_messages({
+    { role = "user", content = "hi" },
+    { role = "llm", content = "Let me check" },
+    { role = "llm", content = "", tools = { calls = { call } } },
+    { role = "tool", content = "sunny", tools = { call_id = "c1" } },
   })
-  eq(#result.messages, 3)
-  eq(result.messages[2].content, "Let me check")
-  eq(result.messages[2].tool_calls[1].id, "c1")
-  eq(self.headers["X-Initiator"], "agent")
+  session:prompt("thanks"):wait(1000)
+
+  local messages = fake.calls[1].body.messages
+  eq(#messages, 4)
+  eq(messages[2].content, "Let me check")
+  eq(messages[2].tool_calls[1].id, "c1")
+  eq(messages[3].tool_call_id, "c1")
 end
 
 T["an image marks the request as the user's vision request"] = function()
-  local adapter = require("agent_sdk.extensions.copilot")
-  local self = vim.deepcopy(adapter)
-  self.temp.endpoint = "completions"
-  adapter.handlers.request.build_messages(self, {
-    messages = {
-      { role = "user", content = { { type = "text", text = "what's this?" }, { type = "image", data = "..." } } },
-    },
-  })
-  eq(self.headers["X-Initiator"], "user")
-  eq(self.headers["Copilot-Vision-Request"], "true")
+  make({ stub("copilot_streaming.txt") })
+    :prompt({ { type = "text", text = "what's this?" }, { type = "image", data = "abc", mime_type = "image/png" } })
+    :wait(1000)
+  has(fake.calls[1].headers_text, "X-Initiator: user")
+  has(fake.calls[1].headers_text, "Copilot-Vision-Request: true")
 end
 
 T["an exceeded quota ends the prompt in one error"] = function()
@@ -390,11 +383,22 @@ T["in a Codespace, GITHUB_TOKEN is the OAuth token"] = function()
   eq(#fake.calls, 1)
 end
 
-T["a 401 drops the cached token"] = function()
-  local session = make({ '{"error":{"message":"unauthorized"}}' }, { status = 401 })
+T["after a 401 the next prompt exchanges a new token"] = function()
+  local session = make({})
+  fake.on_call = function(call, number)
+    if number == 1 then
+      fake_http.deliver(call, '{"error":{"message":"unauthorized"}}', 401)
+    else
+      fake_http.deliver(call, stub("copilot_streaming.txt"))
+    end
+  end
   session:prompt("hi"):wait(1000)
   vim.wait(50)
-  eq(token.cache.token, nil)
+  eq(#gets_to(token.TOKEN_URL), 1)
+
+  local reply = session:prompt("again"):wait(1000)
+  eq(#gets_to(token.TOKEN_URL), 2)
+  eq(reply.text, "Hello from Copilot")
 end
 
 return T

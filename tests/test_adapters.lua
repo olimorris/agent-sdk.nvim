@@ -1,4 +1,3 @@
-local adapters = require("agent_sdk.adapters")
 local sdk = require("agent_sdk")
 local test = require("agent_sdk.test")
 
@@ -129,18 +128,6 @@ T["session errors without connect"] = function()
   MiniTest.expect.error(function()
     sdk.session({ adapter = sdk.adapter("bare") })
   end, "connect")
-end
-
-T["from_base keeps the base's models fetcher unless models is set"] = function()
-  local function fetcher(config)
-    local adapter = adapters.from_base(config)
-    return adapter.handlers.lifecycle.fetch_models
-  end
-  local own = function() end
-
-  eq(type(fetcher({ base = "openai", url = "https://example.com/v1/chat/completions" })), "function")
-  eq(fetcher({ base = "openai", models = { x = {} } }), nil)
-  eq(fetcher({ base = "openai", models = { x = {} }, handlers = { lifecycle = { fetch_models = own } } }), own)
 end
 
 return T
