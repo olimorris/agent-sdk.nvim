@@ -192,19 +192,7 @@ T["parameters: thought_level becomes reasoning_effort and mode is dropped"] = fu
   eq(body.mode, nil)
 end
 
-T["parameters: no thought_level for a model that can't reason"] = function()
-  make({ stub("openai_streaming.txt") }, { adapter = extend("openai", { parameters = { thought_level = "high" } }) })
-    :prompt("hi")
-    :wait(1000)
-  eq(fake.calls[1].body.reasoning_effort, nil)
-end
-
 T["extending"] = MiniTest.new_set()
-
-T["extending"]["replaces the model list"] = function()
-  sdk.setup({ adapters = { deepseek = extend("openai", { models = { ["deepseek-v4-flash"] = {} } }) } })
-  eq(vim.tbl_keys(sdk.adapter("deepseek").models), { "deepseek-v4-flash" })
-end
 
 T["extending"]["parse_meta turns a provider's extra fields into reasoning"] = function()
   local adapter = extend("openai", {

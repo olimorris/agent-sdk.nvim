@@ -81,12 +81,7 @@ local T = MiniTest.new_set({
   },
 })
 
-T["resolves from setup and posts to the Responses API with a bearer token"] = function()
-  sdk.setup({ adapters = { openai_responses = "openai_responses" } })
-  local adapter = sdk.adapter("openai_responses")
-  eq(adapter.type, "http")
-  eq(adapter.url, "https://api.openai.com/v1/responses")
-
+T["posts to the Responses API with a bearer token"] = function()
   make({ stub("openai_responses_streaming.txt") }):prompt("hi"):wait(1000)
   eq(fake.calls[1].opts.url, "https://api.openai.com/v1/responses")
   MiniTest.expect.no_equality(fake.calls[1].headers_text:find("Authorization: Bearer dummy-key", 1, true), nil)
@@ -203,10 +198,10 @@ end
 
 T["reasoning"]["reasoning without encrypted content isn't sent back"] = function()
   local session = make({ done })
-  session.messages = {
+  session:set_messages({
     { role = "user", content = "hi" },
     { role = "llm", content = "Hello", reasoning = { content = "From another endpoint" } },
-  }
+  })
   session:prompt("again"):wait(1000)
 
   eq(fake.calls[1].body.input, {

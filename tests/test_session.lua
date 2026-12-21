@@ -793,13 +793,12 @@ T["ask returns nil and the error on error"] = function()
 end
 
 T["closing the outer task stops the reply"] = function()
-  local scripted, session = make({ replies = { many_texts() } })
   local log, on = recorder({ "error" })
   local outer
   on.text = function()
     outer:close()
   end
-  session.on = on
+  local scripted, session = make({ replies = { many_texts(), { text("next"), DONE } } }, { on = on })
   outer = vim.async.run(function()
     return session:ask("hi")
   end)
@@ -810,8 +809,10 @@ T["closing the outer task stops the reply"] = function()
   eq(err, "closed")
   eq(#log, 1)
   eq(log[1][2].cancelled, true)
-  eq(session.turn, nil)
   eq(#scripted.requests, 1)
+
+  on.text = nil
+  eq(session:prompt("again"):wait(1000).text, "next")
 end
 
 T["handlers run off the fast context"] = function()
@@ -870,7 +871,10 @@ T["a failing connect becomes an error event"] = function()
   local reply, err = session:prompt("hi"):wait(1000)
   eq(reply, nil)
   eq(err.message, "no network")
-  eq(session.turn, nil)
+
+  -- The failed turn is over, so the session takes the next prompt
+  local _, again = session:prompt("again"):wait(1000)
+  eq(again.message, "no network")
 end
 
 T["a failing request becomes an error event"] = function()

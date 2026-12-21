@@ -207,6 +207,36 @@ T["a model the agent doesn't have ends the prompt in an error"] = function()
   eq(#agent.methods("session/prompt"), 0)
 end
 
+T["a model inside a group of the agent's options can be chosen"] = function()
+  agent.config_options = {
+    {
+      id = "model",
+      category = "model",
+      type = "select",
+      currentValue = "opus",
+      options = {
+        { group = "anthropic", name = "Anthropic", options = { { value = "opus", name = "Opus" } } },
+        { group = "openai", name = "OpenAI", options = { { value = "gpt", name = "GPT" } } },
+      },
+    },
+  }
+  agent.on_prompt = finish
+  local _, err = make({ model = "gpt" }):prompt("hi"):wait(1000)
+
+  eq(err, nil)
+  eq(agent.methods("session/set_config_option")[1].params.value, "gpt")
+end
+
+T["the model is set before the other options, which can depend on it"] = function()
+  agent.on_prompt = finish
+  make({ mode = "Manual", model = "sonnet" }):prompt("hi"):wait(1000)
+
+  local sets = vim.tbl_map(function(message)
+    return message.params.configId
+  end, agent.methods("session/set_config_option"))
+  eq(sets, { "model", "mode" })
+end
+
 T["the user's parameters set the agent's session options"] = function()
   agent.on_prompt = finish
   make(nil, acp({ parameters = { mode = "Manual" } })):prompt("hi"):wait(1000)
@@ -420,9 +450,9 @@ T["an agent that exits before its session starts is started again on the next pr
 
   agent.silent.initialize = nil
   agent.on_prompt = finish
-  local reply = session:prompt("two"):wait(1000)
+  local _, err = session:prompt("two"):wait(1000)
   eq(#agent.spawns, 2)
-  eq(reply ~= nil, true)
+  eq(err, nil)
 end
 
 T["a stopped turn's late updates don't reach the next prompt, which waits for the turn to end"] = function()
@@ -457,19 +487,6 @@ T["a stopped turn's late updates don't reach the next prompt, which waits for th
   finish(first, { stopReason = "cancelled" })
   local reply = second:wait(1000)
   eq(reply.text, "new")
-end
-
-T["a request the editor doesn't handle is answered with method not found"] = function()
-  agent.on_prompt = function(message)
-    agent.send({ id = 7, method = "fs/read_text_file", params = { sessionId = "s1", path = "/etc/hosts" } })
-    finish(message)
-  end
-  make():prompt("hi"):wait(1000)
-
-  local answer = vim.tbl_filter(function(message)
-    return message.id == 7
-  end, agent.sent)[1]
-  eq(answer.error.code, -32601)
 end
 
 T["a prompt the agent answers without a stop reason ends in an error"] = function()

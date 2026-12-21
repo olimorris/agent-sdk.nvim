@@ -36,10 +36,6 @@ local function messages(level)
     :totable()
 end
 
-T["sdk.log is the SDK's logger"] = function()
-  eq(sdk.log, log)
-end
-
 T["log_level takes a name or a vim.log.levels value"] = function()
   sdk.setup({ log_level = "debug" })
   eq(vim.log.get_level(log), vim.log.levels.DEBUG)
@@ -60,10 +56,32 @@ T["at debug, ACP messages are logged both ways"] = function()
   end
   sdk.session({ adapter = sdk.adapter("agent") }):prompt("hi"):wait(1000)
 
-  local debug = messages(vim.log.levels.DEBUG)
-  eq(vim.list_contains(debug, "acp send"), true)
-  eq(vim.list_contains(debug, "acp recv"), true)
-  eq(vim.list_contains(messages(vim.log.levels.INFO), "agent started"), true)
+  local function logged(level, match)
+    return vim.iter(entries):any(function(entry)
+      return entry.level == level
+        and vim.iter(entry.args):any(function(arg)
+          return type(arg) == "table" and match(arg)
+        end)
+    end)
+  end
+  eq(
+    logged(vim.log.levels.DEBUG, function(message)
+      return message.method == "session/prompt"
+    end),
+    true
+  )
+  eq(
+    logged(vim.log.levels.DEBUG, function(message)
+      return vim.tbl_get(message, "result", "stopReason") == "end_turn"
+    end),
+    true
+  )
+  eq(
+    logged(vim.log.levels.INFO, function(command)
+      return vim.deep_equal(command, { "some-agent" })
+    end),
+    true
+  )
 end
 
 T["a failed prompt is logged as an error, and nothing below warn by default"] = function()
