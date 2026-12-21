@@ -220,6 +220,23 @@ T["a config extending the extension picks its model with parameters"] = function
   has(fake.calls[1].headers_text, "Authorization: Bearer tid=copilot-token")
 end
 
+T["an env set on a config extending the extension never runs, as Copilot needs no API key"] = function()
+  local ran = vim.fn.tempname()
+  local adapter = {
+    base = require("agent_sdk.extensions.copilot"),
+    env = { api_key = ("cmd:echo x >> %s; printf key"):format(ran) },
+  }
+  local session = make({ stub("copilot_streaming.txt") }, { adapter = adapter })
+  local _, err = session:prompt("hi"):wait(1000)
+  vim.wait(1000, function()
+    return #session.adapter.capabilities.models > 1
+  end)
+
+  eq(err, nil)
+  eq(#session.adapter.capabilities.models > 1, true)
+  eq(vim.fn.filereadable(ran), 0)
+end
+
 T["tool calls round trip, and the follow-up is marked as the agent's"] = function()
   local log, on = recorder()
   local session = make({ stub("openai_tools_streaming.txt"), done }, { on = on, tools = { WEATHER } })
