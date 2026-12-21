@@ -1,8 +1,8 @@
 ---
 title: "Set up a provider or agent"
 sidebarTitle: "Providers and agents"
-description: "Copy-ready Agent SDK setups for Anthropic, Claude Code, Codex, Gemini, Gemini CLI, OpenAI Chat Completions and Responses, OpenAI-compatible providers and any other ACP agent."
-keywords: ["acp", "anthropic", "api key", "claude code", "claude-agent-acp", "codex", "codex-acp", "deepseek", "gemini", "gemini cli", "google", "openai", "responses", "setup"]
+description: "Copy-ready Agent SDK setups for Anthropic, Claude Code, Codex, Gemini, Gemini CLI, OpenAI Chat Completions and Responses, OpenRouter, OpenAI-compatible providers and any other ACP agent."
+keywords: ["acp", "anthropic", "api key", "claude code", "claude-agent-acp", "codex", "codex-acp", "deepseek", "gemini", "gemini cli", "google", "openai", "openrouter", "responses", "setup"]
 ---
 
 Each setup below goes in `require("agent_sdk").setup({ adapters = { ... } })`. They all take the same shape. [Credentials](/reference/credentials) go in `env`, and everything else, like the model, how hard it thinks, or any setting the provider or agent accepts, goes in `parameters`. See [parameters](/reference/adapters#parameters) for how each key reaches each provider.
@@ -236,6 +236,42 @@ openai_responses = {
 ```
 
 Without a `model`, it uses `gpt-5.6-luna`. It sends `store = false`, so OpenAI keeps nothing between requests. For a model that can reason, it asks for a reasoning summary, which arrives as `reasoning` events, and for the encrypted reasoning, which it sends back with the next request.
+
+## OpenRouter
+
+[OpenRouter](https://openrouter.ai) speaks OpenAI's Chat Completions format, so it extends `openai`:
+
+```lua
+openrouter = {
+  base = "openai",
+  url = "https://openrouter.ai/api/v1/chat/completions",
+  env = { api_key = "OPENROUTER_API_KEY" },
+  models = {
+    ["openai/gpt-5.4-mini"] = {},
+    ["anthropic/claude-sonnet-5"] = {},
+    ["google/gemini-3.5-flash"] = {},
+  },
+  parameters = {
+    model = "openai/gpt-5.4-mini",
+    models = { "anthropic/claude-sonnet-5", "google/gemini-3.5-flash" },
+    provider = { sort = "throughput", allow_fallbacks = true },
+  },
+  handlers = {
+    request = {
+      build_body = function(self, args)
+        return { session_id = args.payload.session_id }
+      end,
+    },
+  },
+},
+```
+
+- **`models`** lists the [model IDs](https://openrouter.ai/models) to offer, as `vendor/model`. OpenRouter serves hundreds, so list the ones you use
+- **`parameters.models`** are [fallback models](https://openrouter.ai/docs/guides/routing/model-fallbacks). If `model` is down, rate-limited or refuses the request, OpenRouter tries these in order
+- **`parameters.provider`** sets [provider routing](https://openrouter.ai/docs/features/provider-routing): which providers serve the model, and in what order. `sort = "throughput"` picks the fastest. Leave it out to let OpenRouter balance on price and uptime
+- **`build_body`** sends a [session ID](https://openrouter.ai/docs/guides/best-practices/prompt-caching). OpenRouter keeps a session's requests on the same provider, which helps its prompt cache, and groups them in the Sessions view of its logs. The ID is the same for every prompt in one session and different for each new session
+
+Every key in `parameters` that the adapter doesn't translate reaches OpenRouter as it is, so any other [request field](https://openrouter.ai/docs/api-reference/parameters) goes there too.
 
 ## Other providers
 
