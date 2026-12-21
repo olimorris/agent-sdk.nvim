@@ -20,3 +20,6 @@ OpenAI Responses
 OpenRouter
 [Qq]uickfix
 [Ss]ubagents?
+copilot\.vim
+copilot\.lua
+GitHub Copilot
