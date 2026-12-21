@@ -52,23 +52,47 @@ T["openai responses keeps each tool flat"] = function()
   })
 end
 
-T["gemini groups every tool into one set of function declarations"] = function()
+T["gemini sends each tool as a flat function"] = function()
   eq(tools.translate("gemini", { read_file, list_buffers }), {
     {
-      functionDeclarations = {
-        {
-          name = "read_file",
-          description = "Read a file from the user's project",
-          parametersJsonSchema = read_file_schema,
-        },
-        {
-          name = "list_buffers",
-          description = "List the open buffers",
-          parametersJsonSchema = { type = "object", properties = vim.empty_dict() },
+      type = "function",
+      name = "read_file",
+      description = "Read a file from the user's project",
+      parameters = read_file_schema,
+    },
+    {
+      type = "function",
+      name = "list_buffers",
+      description = "List the open buffers",
+      parameters = { type = "object", properties = vim.empty_dict() },
+    },
+  })
+end
+
+T["gemini drops additionalProperties and strict, which its schema doesn't take"] = function()
+  local tool = {
+    name = "edit",
+    description = "Edit",
+    parameters = {
+      type = "object",
+      additionalProperties = false,
+      strict = true,
+      properties = {
+        edits = {
+          type = "array",
+          items = { type = "object", additionalProperties = false, properties = { line = { type = "integer" } } },
         },
       },
     },
+  }
+  eq(tools.translate("gemini", { tool })[1].parameters, {
+    type = "object",
+    properties = {
+      edits = { type = "array", items = { type = "object", properties = { line = { type = "integer" } } } },
+    },
   })
+  -- The plugin's own definition is left as it was
+  eq(tool.parameters.additionalProperties, false)
 end
 
 T["a tool without parameters is sent an empty object schema"] = function()

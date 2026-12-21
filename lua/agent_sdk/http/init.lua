@@ -354,7 +354,14 @@ function M.connect(adapter)
                 message = ("Could not read the arguments of the tool call %s"):format(call["function"].name),
               })
             end
-            emit({ type = "tool_call", id = call.id, name = call["function"].name, arguments = decoded })
+            -- `_data` is the adapter's own, e.g. Gemini's signature. The session keeps it for history only
+            emit({
+              type = "tool_call",
+              id = call.id,
+              name = call["function"].name,
+              arguments = decoded,
+              _data = call._data,
+            })
           end
           local formed = #reasoning > 0 and adapters.call_handler(prepared, "build_reasoning", { data = reasoning })
           emit({ type = "done", reasoning = formed or nil })

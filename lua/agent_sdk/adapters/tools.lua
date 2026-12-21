@@ -35,6 +35,24 @@ local function parameters(tool)
   return to_json_schema(tool.parameters or { type = "object", properties = {} })
 end
 
+---Gemini's schema subset has no additionalProperties or strict, as CodeCompanion found
+---@param schema table
+local function strip_unsupported_gemini_fields(schema)
+  if type(schema) ~= "table" then
+    return
+  end
+  schema.additionalProperties = nil
+  schema.strict = nil
+  if type(schema.properties) == "table" then
+    for _, property in pairs(schema.properties) do
+      strip_unsupported_gemini_fields(property)
+    end
+  end
+  if schema.items then
+    strip_unsupported_gemini_fields(schema.items)
+  end
+end
+
 ---@type table<string, fun(tools: agent_sdk.Tool[]): table>
 M.formats = {
   -- Ref: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
@@ -44,12 +62,13 @@ M.formats = {
     end, tools)
   end,
 
-  -- Ref: https://ai.google.dev/api/caching#FunctionDeclaration
+  -- Ref: https://aistudio.google.com/docs/function-calling
   gemini = function(tools)
-    local declarations = vim.tbl_map(function(tool)
-      return { name = tool.name, description = tool.description, parametersJsonSchema = parameters(tool) }
+    return vim.tbl_map(function(tool)
+      local schema = parameters(tool)
+      strip_unsupported_gemini_fields(schema)
+      return { type = "function", name = tool.name, description = tool.description, parameters = schema }
     end, tools)
-    return { { functionDeclarations = declarations } }
   end,
 
   -- Ref: https://platform.openai.com/docs/api-reference/chat/create#chat-create-tools

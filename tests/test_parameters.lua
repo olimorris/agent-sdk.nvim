@@ -2,7 +2,7 @@ local parameters = require("agent_sdk.adapters.parameters")
 
 local eq = MiniTest.expect.equality
 
-local TARGETS = { "acp", "anthropic", "openai", "openai_responses" }
+local TARGETS = { "acp", "anthropic", "gemini", "openai", "openai_responses" }
 local REASONS = { opts = { can_reason = true } }
 
 local T = MiniTest.new_set()
@@ -23,7 +23,7 @@ T["the reference docs show each mapping's field"] = function()
   for _, key in ipairs(parameters.SHARED) do
     local row = docs:match("\n| `" .. key .. "` |([^\n]*)")
     MiniTest.expect.no_equality(row, nil)
-    for _, target in ipairs({ "anthropic", "openai", "openai_responses" }) do
+    for _, target in ipairs({ "anthropic", "gemini", "openai", "openai_responses" }) do
       local to = parameters.mapping(target)[key].to
       local shown = to and ("`" .. to .. "`") or "Ignored"
       eq({ key, target, row:find(shown, 1, true) ~= nil }, { key, target, true })
@@ -67,6 +67,25 @@ T["anthropic"]["a model that can't reason gets no effort, even one set as output
     parameters.translate("anthropic", { output_config = { effort = "high", format = {} } }, nil),
     { output_config = { format = {} } }
   )
+end
+
+T["gemini"] = MiniTest.new_set()
+
+T["gemini"]["thought_level becomes generation_config.thinking_level, beside the user's own settings"] = function()
+  eq(
+    parameters.translate(
+      "gemini",
+      { mode = "plan", model = "m", generation_config = { temperature = 1 }, thought_level = "low" },
+      REASONS
+    ),
+    { model = "m", generation_config = { temperature = 1, thinking_level = "low" } }
+  )
+end
+
+T["gemini"]["a model that can't reason gets no thinking level"] = function()
+  eq(parameters.translate("gemini", { thought_level = "high", generation_config = { thinking_level = "high" } }), {
+    generation_config = {},
+  })
 end
 
 T["openai"] = MiniTest.new_set()

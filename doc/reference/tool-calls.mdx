@@ -50,9 +50,9 @@ The format is the one the APIs share: a name, a description and a JSON Schema. E
 | Anthropic | `{ name, description, input_schema = parameters }` |
 | OpenAI Chat Completions | `{ type = "function", function = { name, description, parameters } }` |
 | OpenAI Responses | `{ type = "function", name, description, parameters }` |
-| Gemini | `{ functionDeclarations = { { name, description, parametersJsonSchema = parameters } } }` |
+| Gemini | `{ type = "function", name, description, parameters }`, without `additionalProperties` or `strict` |
 
-The schema itself is sent unchanged, so use the JSON Schema features every provider you support accepts.
+The schema itself is sent unchanged, apart from what Gemini drops, so use the JSON Schema features every provider you support accepts.
 
 ## Answering a call
 
