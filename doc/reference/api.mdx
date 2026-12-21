@@ -37,7 +37,7 @@ The `http` options apply only to HTTP adapters. ACP agents make their own reques
 | `adapter.capabilities` | Read-only. `tools`, `vision`, `reasoning` (booleans) and `models` (a list) |
 | `adapter:has_model(model)` | `false` only when the adapter knows its models and `model` isn't one of them |
 
-`capabilities.models` is empty until the SDK knows the models. For an ACP agent, that's once a session has started. An HTTP adapter lists the models in its config, and `openai`, or an adapter extending it without its own `models`, replaces that list with the endpoint's models on the session's first prompt. If that request fails, the list stays as it was. `has_model()` never returns `false` for a model it can't check yet, so a plugin never warns the user wrongly.
+`capabilities.models` is empty until the SDK knows the models. For an ACP agent, that's once a session has started. An HTTP adapter lists the models in its config. `openai` replaces that list with the endpoint's models on the session's first prompt, and so does an adapter that extends it without its own `models`. If that request fails, the list stays as it was. `has_model()` never returns `false` for a model it can't check yet, so a plugin never warns the user wrongly.
 
 ## Sessions
 
@@ -92,7 +92,7 @@ on = {
 
 The handlers under `on.request` ask your plugin for something, and the reply waits until the handler answers. The rest only tell your plugin something.
 
-### text
+### `text`
 
 A piece of the answer, as it [streams](/concepts#streaming).
 
@@ -100,7 +100,7 @@ A piece of the answer, as it [streams](/concepts#streaming).
 | --- | --- |
 | `data.text` | The piece of text |
 
-### reasoning
+### `reasoning`
 
 A piece of the model's [reasoning](/concepts#reasoning). Not every model or adapter produces it.
 
@@ -108,7 +108,7 @@ A piece of the model's [reasoning](/concepts#reasoning). Not every model or adap
 | --- | --- |
 | `data.text` | The piece of reasoning |
 
-### usage
+### `usage`
 
 Token counts, once per request.
 
@@ -117,7 +117,7 @@ Token counts, once per request.
 | `data.input_tokens` | Tokens sent to the model |
 | `data.output_tokens` | Tokens the model wrote |
 
-### tool_update
+### `tool_update`
 
 The progress of a [tool call](/reference/tool-calls). On HTTP, sent when your plugin answers the call.
 
@@ -129,7 +129,7 @@ The progress of a [tool call](/reference/tool-calls). On HTTP, sent when your pl
 
 On ACP, also `title`, `kind`, `content`, `locations`, `arguments` and `meta`.
 
-### done
+### `done`
 
 The whole reply, once it's complete.
 
@@ -140,7 +140,7 @@ The whole reply, once it's complete.
 | `data.tool_calls` | Every tool call in the prompt, with its latest `status` and `output` |
 | `data.usage` | Token counts for the whole prompt |
 
-### error
+### `error`
 
 The prompt failed or was stopped. See [Failed prompts](/reference/sessions#failed-prompts).
 
@@ -150,7 +150,7 @@ The prompt failed or was stopped. See [Failed prompts](/reference/sessions#faile
 | `data.cancelled` | `true` when your plugin stopped the reply |
 | `data.prompt` | What was passed to `session:prompt()` |
 
-### request.tool_call
+### `request.tool_call`
 
 The model asks your plugin to run a tool. See [Tool calls](/reference/tool-calls).
 
@@ -165,7 +165,7 @@ The model asks your plugin to run a tool. See [Tool calls](/reference/tool-calls
 
 On ACP, use `data.title` and `data.kind` in place of the name, `data.status`, and `data.meta` for the agent's own extras.
 
-### request.permission
+### `request.permission`
 
 An agent asks before it acts. See [Permissions](/reference/permissions).
 

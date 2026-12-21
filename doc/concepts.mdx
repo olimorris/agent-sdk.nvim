@@ -28,11 +28,11 @@ A prompt is what your plugin sends: the user's question, some code, or both. The
 
 ## Streaming
 
-A model writes its reply a few words at a time. Streaming hands each piece to your plugin as it arrives, so the user watches the answer appear instead of waiting for all of it. Your `text` handler runs once per piece, then `done` runs once with the whole reply.
+A model writes its reply a few words at a time. Streaming hands each piece to your plugin as it arrives, so the user watches the answer appear instead of waiting for the whole reply. Your `text` handler runs once per piece, then `done` runs once with the full text.
 
 ## Reasoning
 
-Some models think before they answer. That thinking arrives separately from the answer, in your `reasoning` handler, so your plugin can show it, fold it away or ignore it. Not every model or adapter produces it.
+Some models think before they answer. That thinking arrives in your `reasoning` handler, not with the answer, so your plugin can show it, fold it away or ignore it. Not every model or adapter produces it.
 
 ## Tool calls
 
@@ -49,6 +49,6 @@ Before an agent changes anything, like writing a file or running a command, it a
 
 ## Handlers
 
-Your plugin hears about all of this through handlers, functions you give the session. Each one receives a table, `data`. Most only tell your plugin something: `text`, `reasoning`, `usage`, `tool_update`, `done` and `error`. The two under `request`, `tool_call` and `permission`, ask your plugin for something, and the reply waits until you answer.
+Your plugin hears about this through handlers, functions you give the session. Each one receives a table, `data`. Most only tell your plugin something: `text`, `reasoning`, `usage`, `tool_update`, `done` and `error`. The two under `request`, `tool_call` and `permission`, ask your plugin for something, and the reply waits until you answer.
 
 Every handler is listed in the [API reference](/reference/api#handlers).

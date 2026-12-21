@@ -13,7 +13,7 @@ There are two ways to reach an LLM from Neovim today: send requests to a model's
 
 **Then came agents.** An agent like Claude Code runs as its own process. It keeps its own history, reads and writes files, and runs commands itself. Each editor had its own way to talk to each agent, until the [Agent Client Protocol](https://agentclientprotocol.com) (ACP) gave them one. An editor starts the agent and talks to it over ACP, and the agent asks the editor for permission before it acts.
 
-The two work very differently. An HTTP request is stateless and the plugin does the work. An agent is long-running and does the work itself.
+The two work differently. An HTTP request is stateless and the plugin does the work. An agent is long-running and does the work itself.
 
 ## How Agent SDK handles both
 

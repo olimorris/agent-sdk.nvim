@@ -1,10 +1,23 @@
-.PHONY: docs
+.PHONY: docs lint_docs
 
 all: format test
 
 docs:
 	@echo Serving docs...
 	@cd doc && env -u THEME mint dev
+
+lint_docs: .vale/styles/Microsoft
+	@echo Linting docs...
+	@# Vale reads indented text in components as code, so lint a copy without the indents or component tags
+	@rm -rf .vale/docs
+	@for file in README.md $$(find doc -name '*.mdx'); do \
+		mkdir -p .vale/docs/$$(dirname $$file); \
+		sed -E -e 's/^ +//' -e 's/^<\/?[A-Z][^>]*>$$//' $$file > .vale/docs/$$file; \
+	done
+	@cd .vale/docs && vale --config ../../.vale.ini .
+
+.vale/styles/Microsoft:
+	vale sync
 
 format:
 	@echo Formatting...

@@ -2,3 +2,6 @@ assets/
 deps/
 todo.md
 .orbit/
+.vale/docs/
+.vale/styles/.vale-config/
+.vale/styles/Microsoft/
