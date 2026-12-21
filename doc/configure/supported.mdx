@@ -1,8 +1,8 @@
 ---
 title: "Supported providers and agents"
 sidebarTitle: "Supported"
-description: "The providers and agents that Agent SDK supports, with the transport, sign-in and setup link for each."
-keywords: ["acp", "anthropic", "claude code", "codex", "copilot", "gemini", "gemini cli", "http", "openai", "openrouter", "responses", "supported"]
+description: "The providers and agents that Agent SDK supports, including Ollama, with the transport, sign-in and setup link for each."
+keywords: ["acp", "anthropic", "claude code", "codex", "copilot", "gemini", "gemini cli", "http", "ollama", "openai", "openrouter", "responses", "supported"]
 ---
 
 Agent SDK ships one adapter per API format. Other providers extend one of those adapters, and any ACP agent extends `acp`.
@@ -14,6 +14,7 @@ Agent SDK ships one adapter per API format. Other providers extend one of those 
 | `anthropic` | HTTP | `ANTHROPIC_API_KEY` or `env.api_key` | [Anthropic](/configure/providers#anthropic) |
 | `gemini` | HTTP | `GEMINI_API_KEY` or `env.api_key` | [Gemini](/configure/providers#gemini) |
 | GitHub Copilot, a shipped extension of `openai` | HTTP | The copilot.vim or copilot.lua token, or `GITHUB_TOKEN` in a Codespace | [GitHub Copilot](/configure/providers#github-copilot) |
+| Ollama, a config that extends `openai` | HTTP | None | [Ollama](/configure/providers#ollama) |
 | OpenRouter, a config that extends `openai` | HTTP | `env.api_key` | [OpenRouter](/configure/providers#openrouter) |
 | Claude Code | ACP | An existing login, `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` | [Claude Code](/configure/providers#claude-code) |
 | Codex | ACP | An existing login, `CODEX_API_KEY` or `OPENAI_API_KEY`, or a ChatGPT browser sign-in | [Codex](/configure/providers#codex) |

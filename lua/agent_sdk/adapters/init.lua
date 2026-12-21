@@ -124,12 +124,14 @@ function M.from_base(config)
 
   -- Merging would leave the base's models in the list, e.g. GPT models for DeepSeek built on openai
   -- The base's fetcher would replace that list with the base's endpoint's models, so it goes too
+  -- An empty `models` lists nothing yet, so the fetcher stays to fill it, e.g. for Ollama's installed models
   if overrides.models ~= nil then
     adapter.models = overrides.models
+    local empty = type(overrides.models) == "table" and next(overrides.models) == nil
     local own = type(overrides.handlers) == "table"
       and type(overrides.handlers.lifecycle) == "table"
       and overrides.handlers.lifecycle.fetch_models
-    if not own and type(adapter.handlers) == "table" and type(adapter.handlers.lifecycle) == "table" then
+    if not empty and not own and type(adapter.handlers) == "table" and type(adapter.handlers.lifecycle) == "table" then
       adapter.handlers.lifecycle.fetch_models = nil
     end
   end
