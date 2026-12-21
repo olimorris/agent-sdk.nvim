@@ -217,7 +217,7 @@ An ACP agent writes a file through your plugin. Sent only when the session has t
 - An `on.request.permission` handler must call `data.respond()`. The agent waits until it does. `data.respond(nil)` cancels
 - Without an `on.request.permission` handler, the SDK picks the agent's reject option, or cancels the request when the agent offers none
 - An `on.request.tool_call` handler must call `data.respond()` or `data.fail()` when `data.needs_result` is `true`. The prompt carries on once every call is answered, and ends in one `done`. Without one, the SDK fails every call
-- An `on.request.read_file` or `on.request.write_file` handler must call `data.respond()` or `data.fail()`. The agent waits until it does. A request still unanswered when the prompt ends gets an error
+- An `on.request.read_file` or `on.request.write_file` handler must call `data.respond()` or `data.fail()`. The agent waits until it does. A request still unanswered when the prompt ends or is stopped gets an error
 - The SDK closes every open session on `VimLeavePre`
 
 ## Test adapter
