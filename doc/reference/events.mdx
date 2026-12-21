@@ -48,7 +48,7 @@ Each pattern adds:
 | Pattern | Fields |
 | --- | --- |
 | `AgentSDKPrompt` | `prompt`: the content as the plugin passed it |
-| `AgentSDKToolCall` | The tool call's fields: `id`, `name`, `arguments`, `needs_result` and the rest |
+| `AgentSDKToolCall` | The tool call's fields: `id`, `name`, `arguments`, `needs_result`, `parent_id` and the rest |
 | `AgentSDKDone` | `reply`: the same table the `done` handler gets |
 | `AgentSDKError` | `message`, `cancelled` when set, and `prompt`, as the `error` handler gets them |
 
