@@ -4,7 +4,12 @@ local M = {}
 
 ---@class agent_sdk.Config
 ---@field adapters? table<string, table|string>
+---@field http? agent_sdk.Config.HTTP Options for every HTTP adapter request. ACP agents make their own requests and ignore them
 ---@field log_level? vim.log.levels|"trace"|"debug"|"info"|"warn"|"error"|"off"
+
+---@class agent_sdk.Config.HTTP
+---@field proxy? string Send requests through this proxy, as [protocol://]host[:port]. Becomes curl's --proxy. Default nil
+---@field allow_insecure? boolean Skip TLS certificate checks. Becomes curl's --insecure. Default false
 
 ---@param level any
 ---@return vim.log.levels|nil
@@ -22,6 +27,7 @@ end
 function M.setup(opts)
   opts = opts or {}
   adapters.configure(opts.adapters)
+  require("agent_sdk.utils.curl").configure(opts.http)
   if opts.log_level ~= nil then
     local level = to_level(opts.log_level)
     if not level then

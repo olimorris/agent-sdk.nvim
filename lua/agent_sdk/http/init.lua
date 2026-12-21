@@ -176,6 +176,8 @@ function Client:request(payload, actions)
       body_file = body_file,
       raw = raw,
       url = url,
+      proxy = Curl.settings.proxy,
+      insecure = Curl.settings.allow_insecure,
       callback = function(data)
         self.methods.schedule(function()
           if not adapter.opts.stream and data and data ~= "" then

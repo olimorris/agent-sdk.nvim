@@ -7,12 +7,24 @@ local fmt = string.format
 
 local M = {}
 
+---The user's `http` options from setup(), read by the HTTP client for every request
+---@type { proxy?: string, allow_insecure: boolean }
+M.settings = { allow_insecure = false }
+
+---@param opts? { proxy?: string, allow_insecure?: boolean }
+function M.configure(opts)
+  opts = opts or {}
+  M.settings = { proxy = opts.proxy, allow_insecure = opts.allow_insecure == true }
+end
+
 ---@class agent_sdk.Curl.Request
 ---@field url string
 ---@field method string
 ---@field headers_file string
 ---@field args string[]
 ---@field body_file? string
+---@field insecure? boolean Skip TLS certificate checks
+---@field proxy? string [protocol://]host[:port]
 ---@field raw? string[]
 ---@field stream? fun(line: string)
 ---@field callback? fun(response: { status: number, headers: string[], body: string })
@@ -22,6 +34,12 @@ local M = {}
 ---@return string[]
 local function build_args(request)
   local args = { "curl", "-sSL", "--dump-header", request.headers_file, "--request", request.method }
+  if request.insecure then
+    table.insert(args, "--insecure")
+  end
+  if request.proxy then
+    vim.list_extend(args, { "--proxy", request.proxy })
+  end
   if request.body_file then
     vim.list_extend(args, { "--data-binary", "@" .. request.body_file })
   end

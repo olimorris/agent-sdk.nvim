@@ -185,6 +185,22 @@ env = { api_key = "cmd:op read op://Private/Anthropic_API/credential --no-newlin
 
 See [Credentials](/reference/credentials) for every form, when they're read, and how the SDK keeps them out of logs and command lines.
 
+## Proxy
+
+To send every HTTP adapter request through a proxy, set `http` once in `setup()`:
+
+```lua
+require("agent_sdk").setup({
+  http = {
+    proxy = "socks5://127.0.0.1:9999", -- [protocol://]host[:port], default nil
+    allow_insecure = false, -- true skips TLS certificate checks, default false
+  },
+  adapters = { ... },
+})
+```
+
+These become curl's `--proxy` and `--insecure` flags. They apply only to HTTP adapters. ACP agents make their own requests, so they need their own proxy settings, for example in the agent's environment.
+
 ## Choosing a model in a plugin
 
 Your plugin's `adapter` option can also take a table, so the user can pick a model for your plugin alone:
