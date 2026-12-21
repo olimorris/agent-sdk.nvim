@@ -68,6 +68,7 @@
           "reference/credentials",
           "reference/logging",
           "reference/sessions",
+          "reference/events",
           "reference/tool-calls",
           "reference/permissions",
           "reference/test-adapter"

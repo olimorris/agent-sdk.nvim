@@ -52,10 +52,12 @@ local M = {}
 ---@field on agent_sdk.Handlers
 ---@field tools agent_sdk.Tool[]?
 ---@field closed boolean
+---@field id integer
 local Session = {}
 Session.__index = Session
 
 local live = {}
+local last_id = 0
 local autocmd_created = false
 
 local function close_all_on_exit()
@@ -79,6 +81,35 @@ end
 
 local function call(handler, arg)
   local ok, err = pcall(handler, arg)
+  if not ok then
+    vim.schedule(function()
+      error(err, 0)
+    end)
+  end
+end
+
+-- Autocmd data is plain data, so a listener can observe a request but never answer it
+local function plain(value)
+  if type(value) == "function" then
+    return nil
+  end
+  if type(value) ~= "table" or value == vim.NIL or getmetatable(value) ~= nil then
+    return value
+  end
+  local copy = {}
+  for key, item in pairs(value) do
+    copy[key] = plain(item)
+  end
+  return copy
+end
+
+---Fire `User AgentSDK<name>` so any config or plugin can watch the session
+local function fire(session, name, fields)
+  local data = plain(fields)
+  data.session = session.id
+  data.adapter = { name = session.adapter.name, type = session.adapter.type, model = session.model }
+  local ok, err =
+    pcall(vim.api.nvim_exec_autocmds, "User", { pattern = "AgentSDK" .. name, modeline = false, data = data })
   if not ok then
     vim.schedule(function()
       error(err, 0)
@@ -147,6 +178,11 @@ local function handler_for(session, turn, kind)
 end
 
 local function deliver(session, turn, event)
+  if event.type == "tool_call" then
+    local fields = vim.tbl_extend("force", {}, event)
+    fields.type = nil
+    fire(session, "ToolCall", fields)
+  end
   local handler = handler_for(session, turn, event.type)
   if handler then
     return call(handler, event)
@@ -177,9 +213,13 @@ local function finish(session, turn, reply, err)
     if handler then
       call(handler, reply)
     end
+    fire(session, "Done", { reply = reply })
   else
     err = vim.tbl_extend("force", err, { prompt = turn.prompt })
     deliver(session, turn, err)
+    local fields = vim.tbl_extend("force", {}, err)
+    fields.type = nil
+    fire(session, "Error", fields)
   end
 
   turn.result = { reply, err, n = 2 }
@@ -488,9 +528,11 @@ function M.new(opts)
     end
   end
 
+  last_id = last_id + 1
   return setmetatable({
     adapter = adapter,
     closed = false,
+    id = last_id,
     messages = {},
     mode = opts.mode,
     model = opts.model or adapter.model,
@@ -528,6 +570,8 @@ function Session:prompt(content, opts)
   task:on_complete(function()
     cancel_turn(self, turn)
   end)
+
+  fire(self, "Prompt", { prompt = content })
 
   -- A handler could run before the plugin has the task if the request started here
   vim.schedule(function()
