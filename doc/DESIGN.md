@@ -42,7 +42,7 @@ The SDK is the connection layer only:
 
 - No agent loop. Plugins decide what every tool call does and when to stop. The SDK only sends the plugin's results back
 - No UI. Plugins own every buffer and window
-- No file handlers for ACP agents. The SDK reserves the requests (`on.request.read_file`, `on.request.write_file`) but ships no implementation
+- No file access of its own. A plugin can answer an ACP agent's file requests with `on.request.read_file` and `on.request.write_file`, and the SDK only routes them
 - No terminals for ACP agents. An agent runs commands in its own shell, behind a permission request
 
 ## Sessions
@@ -73,7 +73,8 @@ Every adapter is used through a session and `session:prompt()`.
 - `session:set_messages(...)` changes nothing and returns `false, err`. It doesn't raise, so a plugin that was only tested on HTTP keeps working on an agent
 - One agent process per session, started on the first prompt. The SDK kills it when the session ends and on `VimLeavePre`
 - `system_prompt` is added to the agent's own instructions. On HTTP, it is the whole system prompt
-- An agent is never told the editor can read files, write files or run terminals. `on.request.read_file` and `on.request.write_file` are reserved for when that changes, and aren't built
+- An agent is never told the editor can run terminals. It's told the editor can read or write text files only when the session's `on` has `on.request.read_file` or `on.request.write_file`, decided once when the agent starts
+- `fs/read_text_file` and `fs/write_text_file` go to those handlers with ACP's fields (`path`, `line`, `limit`, `content`), as HTTP has no counterpart. A request still unanswered when the prompt ends or is stopped gets an error, like an unanswered permission request
 - Permission requests with no plugin handler are rejected
 - `on.request.permission` gives the plugin `request.tool_call`, `data.options` and `data.respond(option_id)`. Option fields are snake_case (`option.id`, not ACP's `optionId`). `data.respond(nil)` cancels
 - The agent waits until the handler calls `data.respond()`. A handler that never responds leaves the reply hanging, and the docs say so
@@ -95,7 +96,7 @@ Requests ask the plugin for something, and the reply waits for its answer. They 
 
 - `on.request.tool_call`
 - `on.request.permission` (ACP)
-- `on.request.read_file` and `on.request.write_file` (ACP, reserved, not built)
+- `on.request.read_file` and `on.request.write_file` (ACP)
 
 Every adapter supports `stream = false`. The plugin gets the same events in one burst once the reply is complete, so its code doesn't change between modes. A reply with a tool call arrives as one burst up to the tool call, and another once the call is answered. Where a provider supports only one mode, the SDK covers the other: it collects a stream into one reply, or sends a complete reply as one burst of events.
 

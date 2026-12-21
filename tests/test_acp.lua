@@ -512,4 +512,208 @@ T["tool updates reach the plugin and fill in the reply's tool call"] = function(
   eq({ reply.tool_calls[1].title, reply.tool_calls[1].status }, { "Run tests", "completed" })
 end
 
+local function answer_to(id)
+  return vim.tbl_filter(function(message)
+    return message.id == id and message.method == nil
+  end, agent.sent)[1]
+end
+
+local function file_request(id, method, params)
+  agent.send({ id = id, method = method, params = vim.tbl_extend("force", { sessionId = "s1" }, params) })
+end
+
+T["file requests"] = MiniTest.new_set()
+
+T["file requests"]["each handler turns on only its own capability"] = function()
+  agent.on_prompt = finish
+  make({ on = { request = { read_file = function() end } } }):prompt("hi"):wait(1000)
+  make({ on = { request = { write_file = function() end } } }):prompt("hi"):wait(1000)
+
+  local inits = agent.methods("initialize")
+  eq(inits[1].params.clientCapabilities.fs, { readTextFile = true, writeTextFile = false })
+  eq(inits[2].params.clientCapabilities.fs, { readTextFile = false, writeTextFile = true })
+  eq(inits[1].params.clientCapabilities.terminal, false)
+end
+
+T["file requests"]["a read reaches the plugin and its text goes back to the agent"] = function()
+  agent.on_prompt = function(message)
+    file_request(7, "fs/read_text_file", { path = "/p/a.lua", line = 3, limit = 10 })
+    file_request(8, "fs/read_text_file", { path = "/p/b.lua" })
+    agent.on_answered = function()
+      finish(message)
+    end
+  end
+
+  local seen = {}
+  make({
+      on = {
+        request = {
+          read_file = function(data)
+            seen[#seen + 1] = data
+            if data.path == "/p/a.lua" then
+              data.respond("unsaved text")
+              data.respond("ignored")
+            else
+              data.fail("no such buffer")
+              agent.on_answered()
+            end
+          end,
+        },
+      },
+    })
+    :prompt("hi")
+    :wait(1000)
+
+  eq({ seen[1].path, seen[1].line, seen[1].limit }, { "/p/a.lua", 3, 10 })
+  eq({ seen[2].line, seen[2].limit }, { nil, nil })
+  eq(answer_to(7).result, { content = "unsaved text" })
+  eq(answer_to(8).error.message, "no such buffer")
+  eq(answer_to(8).result, nil)
+  eq(#vim.tbl_filter(function(message)
+    return message.id == 7
+  end, agent.sent), 1)
+end
+
+T["file requests"]["a write reaches the plugin and is answered with an empty result or an error"] = function()
+  agent.on_prompt = function(message)
+    file_request(7, "fs/write_text_file", { path = "/p/a.lua", content = "new" })
+    file_request(8, "fs/write_text_file", { path = "/p/b.lua", content = "x" })
+    agent.on_answered = function()
+      finish(message)
+    end
+  end
+
+  local seen = {}
+  make({
+      on = {
+        request = {
+          write_file = function(data)
+            seen[#seen + 1] = data
+            if data.path == "/p/a.lua" then
+              data.respond()
+            else
+              data.fail("This plugin is read-only")
+              agent.on_answered()
+            end
+          end,
+        },
+      },
+    })
+    :prompt("hi")
+    :wait(1000)
+
+  eq({ seen[1].path, seen[1].content }, { "/p/a.lua", "new" })
+  eq(answer_to(7).result, {})
+  eq(answer_to(7).error, nil)
+  eq(answer_to(8).error.message, "This plugin is read-only")
+end
+
+T["file requests"]["a prompt's own handler wins over the session's"] = function()
+  agent.on_prompt = function(message)
+    file_request(7, "fs/read_text_file", { path = "/p/a.lua" })
+    agent.on_answered = function()
+      finish(message)
+    end
+  end
+  local function session_read(data)
+    data.respond("session")
+  end
+  local session = make({ on = { request = { read_file = session_read } } })
+  session
+    :prompt("hi", {
+      on = {
+        request = {
+          read_file = function(data)
+            data.respond("turn")
+            agent.on_answered()
+          end,
+        },
+      },
+    })
+    :wait(1000)
+
+  eq(answer_to(7).result, { content = "turn" })
+end
+
+T["file requests"]["a request left unanswered when the prompt finishes gets an error, and a late answer is ignored"] = function()
+  agent.on_prompt = function(message)
+    file_request(7, "fs/read_text_file", { path = "/p/a.lua" })
+    agent.on_answered = function()
+      finish(message)
+    end
+  end
+
+  local pending
+  make({
+      on = {
+        request = {
+          read_file = function(data)
+            pending = data
+            agent.on_answered()
+          end,
+        },
+      },
+    })
+    :prompt("hi")
+    :wait(1000)
+  vim.wait(50)
+
+  eq(type(answer_to(7).error.message), "string")
+  pending.respond("late")
+  vim.wait(20)
+  eq(#vim.tbl_filter(function(message)
+    return message.id == 7
+  end, agent.sent), 1)
+end
+
+T["file requests"]["stopping a reply answers its open file requests with an error"] = function()
+  agent.on_prompt = function()
+    file_request(7, "fs/write_text_file", { path = "/p/a.lua", content = "x" })
+  end
+
+  local task, pending
+  task = make({
+    on = {
+      request = {
+        write_file = function(data)
+          pending = data
+          task:close()
+        end,
+      },
+    },
+  }):prompt("hi")
+  task:pwait(1000)
+  vim.wait(50)
+
+  eq(type(answer_to(7).error.message), "string")
+  pending.respond()
+  vim.wait(20)
+  eq(#vim.tbl_filter(function(message)
+    return message.id == 7
+  end, agent.sent), 1)
+end
+
+T["file requests"]["a file request outside a prompt gets an error"] = function()
+  agent.on_prompt = finish
+  make({ on = { request = { read_file = function() end } } }):prompt("hi"):wait(1000)
+  vim.wait(20)
+
+  file_request(7, "fs/read_text_file", { path = "/p/a.lua" })
+  vim.wait(50, function()
+    return answer_to(7) ~= nil
+  end)
+  eq(answer_to(7).error.code, -32603)
+end
+
+T["file requests"]["a request for the capability that wasn't advertised is method not found"] = function()
+  agent.on_prompt = function(message)
+    file_request(7, "fs/write_text_file", { path = "/p/a.lua", content = "x" })
+    finish(message)
+  end
+  make({ on = { request = { read_file = function() end } } }):prompt("hi"):wait(1000)
+  vim.wait(20)
+
+  eq(answer_to(7).error.code, -32601)
+end
+
 return T

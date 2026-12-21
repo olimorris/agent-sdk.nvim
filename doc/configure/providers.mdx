@@ -73,7 +73,7 @@ parameters = {
 
 Claude Code decides these values, so they change with its version. A value it doesn't offer ends the prompt in an error that lists the ones it does.
 
-Claude Code reads files, writes files and runs commands itself, behind permission requests that the plugin answers. It works from disk, so it doesn't see unsaved changes.
+Claude Code reads files, writes files and runs commands itself, behind permission requests that the plugin answers. It works from disk, so it doesn't see unsaved changes unless your plugin supplies [file handlers](/reference/files).
 
 ## Codex
 
@@ -131,7 +131,7 @@ Codex decides these values, so they change with its version and your account. A 
 - **`agent`** asks only for actions Codex flags as unsafe
 - **`agent-full-access`** never asks
 
-Codex reads files, writes files and runs commands itself, inside its sandbox and behind permission requests that the plugin answers. It works from disk, so it doesn't see unsaved changes.
+Codex reads files, writes files and runs commands itself, inside its sandbox and behind permission requests that the plugin answers. It works from disk, so it doesn't see unsaved changes unless your plugin supplies [file handlers](/reference/files).
 
 ## Gemini
 
@@ -201,7 +201,7 @@ commands = { default = { "gemini", "--acp", "--model", "gemini-2.5-pro", "--appr
 
 `--approval-mode` takes `default`, `auto_edit` or `yolo`. Gemini CLI also reads both from its `settings.json`.
 
-Gemini CLI reads files, writes files and runs commands itself, behind permission requests that the plugin answers. It works from disk, so it doesn't see unsaved changes.
+Gemini CLI reads files, writes files and runs commands itself, behind permission requests that the plugin answers. It works from disk, so it doesn't see unsaved changes unless your plugin supplies [file handlers](/reference/files).
 
 ## GitHub Copilot
 

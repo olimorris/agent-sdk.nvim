@@ -86,6 +86,8 @@ on = {
   request = {
     tool_call = function(data) end,
     permission = function(data) end,
+    read_file = function(data) end,
+    write_file = function(data) end,
   },
 }
 ```
@@ -175,6 +177,29 @@ An agent asks before it acts. See [Permissions](/reference/permissions).
 | `data.options` | The answers on offer, each with `id`, `name` and `kind` |
 | `data.respond(option_id)` | Answers with one option's `id`. `nil` cancels |
 
+### `request.read_file`
+
+An ACP agent reads a file through your plugin. Sent only when the session has this handler. See [File requests](/reference/files).
+
+| Field | |
+| --- | --- |
+| `data.path` | The file's absolute path |
+| `data.line` | The line to start from. `nil` for the start of the file |
+| `data.limit` | The most lines to return. `nil` for no limit |
+| `data.respond(text)` | Answers with the file's text |
+| `data.fail(err)` | Answers with an error |
+
+### `request.write_file`
+
+An ACP agent writes a file through your plugin. Sent only when the session has this handler. See [File requests](/reference/files).
+
+| Field | |
+| --- | --- |
+| `data.path` | The file's absolute path |
+| `data.content` | The text to write |
+| `data.respond()` | Answers that the file was written |
+| `data.fail(err)` | Answers with an error |
+
 ### Kinds
 
 `kind` fields use ACP's values:
@@ -192,6 +217,7 @@ An agent asks before it acts. See [Permissions](/reference/permissions).
 - An `on.request.permission` handler must call `data.respond()`. The agent waits until it does. `data.respond(nil)` cancels
 - Without an `on.request.permission` handler, the SDK picks the agent's reject option, or cancels the request when the agent offers none
 - An `on.request.tool_call` handler must call `data.respond()` or `data.fail()` when `data.needs_result` is `true`. The prompt carries on once every call is answered, and ends in one `done`. Without one, the SDK fails every call
+- An `on.request.read_file` or `on.request.write_file` handler must call `data.respond()` or `data.fail()`. The agent waits until it does. A request still unanswered when the prompt ends gets an error
 - The SDK closes every open session on `VimLeavePre`
 
 ## Test adapter

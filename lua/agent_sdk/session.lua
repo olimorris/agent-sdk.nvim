@@ -23,7 +23,7 @@ local M = {}
 ---@field tool_update fun(data: table)?
 ---@field done fun(data: agent_sdk.Reply)?
 ---@field error fun(data: table)?
----@field request { tool_call: fun(data: table)?, permission: fun(data: table)? }?
+---@field request { tool_call: fun(data: table)?, permission: fun(data: table)?, read_file: fun(data: table)?, write_file: fun(data: table)? }?
 
 ---@class agent_sdk.SessionOpts
 ---@field adapter agent_sdk.Adapter
@@ -167,7 +167,8 @@ local function build_reply(turn)
   }
 end
 
-local requests = { tool_call = "tool_call", permission_request = "permission" }
+local requests =
+  { tool_call = "tool_call", permission_request = "permission", read_file = "read_file", write_file = "write_file" }
 
 local function handler_for(session, turn, kind)
   local request = requests[kind]
@@ -413,6 +414,25 @@ local function request_permission(session, turn, raw)
   call(handler, vim.tbl_extend("force", raw, { respond = respond }))
 end
 
+-- Only ACP agents send these, and only when the session has the handler, as that's what the agent was told
+local function request_file(session, turn, raw)
+  local function guard(answer)
+    return function(...)
+      if turn.finished or turn.stopping then
+        return
+      end
+      answer(...)
+    end
+  end
+  local data = vim.tbl_extend("force", raw, { respond = guard(raw.respond), fail = guard(raw.fail) })
+
+  local handler = handler_for(session, turn, raw.type)
+  if not handler then
+    return data.fail("The plugin has no handler for " .. raw.type)
+  end
+  call(handler, data)
+end
+
 local function process(session, turn, raw)
   if turn.finished then
     return
@@ -425,6 +445,8 @@ local function process(session, turn, raw)
     return finish(session, turn, nil, raw)
   elseif kind == "permission_request" then
     return request_permission(session, turn, raw)
+  elseif kind == "read_file" or kind == "write_file" then
+    return request_file(session, turn, raw)
   end
 
   local event = raw
@@ -492,7 +514,9 @@ local function cancel_turn(session, turn)
 end
 
 local function connect(session)
+  local request = session.on.request or {}
   local connection = session.adapter.connect(session.adapter, {
+    file_requests = { read_file = request.read_file ~= nil, write_file = request.write_file ~= nil },
     mode = session.mode,
     model = session.model,
     system_prompt = session.system_prompt,

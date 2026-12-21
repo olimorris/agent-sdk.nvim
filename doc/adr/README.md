@@ -14,7 +14,7 @@ To add one, copy the next number and write a title and a short paragraph. Add "C
 - [0008](0008-a-failed-prompt-adds-nothing-to-the-history.md) - A failed prompt adds nothing to the history
 - [0009](0009-streaming-and-non-streaming-share-handlers.md) - Streaming and non-streaming replies use the same handlers
 - [0010](0010-provider-reply-blocks-are-stored-as-received.md) - A provider's reply blocks are stored as received and sent back unchanged (superseded by 0014)
-- [0011](0011-no-file-handlers-or-terminals-for-acp-agents.md) - No file handlers or terminals for ACP agents
+- [0011](0011-no-file-handlers-or-terminals-for-acp-agents.md) - No file handlers or terminals for ACP agents (file handlers superseded by 0021)
 - [0012](0012-adapters-start-from-codecompanion.md) - Adapters start from CodeCompanion's adapter code (second paragraph superseded by 0015)
 - [0013](0013-a-public-test-adapter.md) - The SDK ships a public test adapter
 - [0014](0014-transports-and-adapters-are-ports-of-codecompanion.md) - Transports and adapters are ports of CodeCompanion's code
@@ -24,3 +24,4 @@ To add one, copy the next number and write a title and a short paragraph. Add "C
 - [0018](0018-adapters-name-their-base.md) - Adapters name their base instead of calling extend()
 - [0019](0019-tools-are-defined-once-in-the-format-the-apis-share.md) - Tools are defined once, in the format the APIs share
 - [0020](0020-sessions-fire-user-events.md) - Sessions fire User events beside the plugin's handlers
+- [0021](0021-plugins-can-answer-an-agents-file-requests.md) - Plugins can answer an ACP agent's file requests
