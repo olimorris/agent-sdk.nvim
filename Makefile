@@ -1,4 +1,10 @@
+.PHONY: docs
+
 all: format test
+
+docs:
+	@echo Serving docs...
+	@cd doc && env -u THEME mint dev
 
 format:
 	@echo Formatting...
