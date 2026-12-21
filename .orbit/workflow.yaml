@@ -1,0 +1,48 @@
+# Orbit's lifecycle for agent-sdk.nvim.
+# Stages run in order: plan -> spec -> build -> review -> merge.
+
+# Docs any number of tasks may own at once.
+shared:
+  - doc/adr/*
+
+# Files a worker may edit outside its owned paths. The task then owns the exact files it changed.
+owned:
+  alsoEditable: [tests/**]
+
+done:
+  # Must pass in the task's worktree before review.
+  checks:
+    - stylua --check tests/ lua/ -f ./stylua.toml
+    - make test
+  # Every task may edit these, and the reviewers check they stay in step.
+  docs: [README.md, doc/**]
+  # The reviewers judge every task against these, on top of its spec.
+  criteria:
+    - New behaviour has a test
+    - Works unchanged on HTTP adapters and ACP agents (AGENTS.md golden rule)
+
+stages:
+  spec:
+    # Auto approve every spec
+    advance: auto
+  build:
+    implement:
+      agent: claude
+      model: sonnet
+      instructions:
+        rules:
+          always: [Follow AGENTS.md]
+          never: [Weaken or delete a test to make it pass]
+  review:
+    maxReviews: 3
+    reviewers:
+      - agent: claude
+        model: opus
+
+merge:
+  maxRisk: high
+  maxLines: 2000
+  required: []
+  protect:
+    - ".github/**"
+    - ".orbit/**"
