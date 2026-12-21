@@ -1,0 +1,6 @@
+extends: existence
+message: "Use a plain dash '-' instead of an em dash."
+level: error
+nonword: true
+tokens:
+  - —

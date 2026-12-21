@@ -7,3 +7,7 @@ A plugin's code must work unchanged whether the user picks an HTTP adapter or an
 ## No vendor adapters
 
 The SDK ships one adapter per API format. Never add an adapter for a vendor like Ollama or OpenRouter: it extends an existing adapter with `extend()`. If an extension can't reach what it needs, make the base adapter more extensible instead. See [ADR 0015](doc/adr/0015-one-adapter-per-api-format.md).
+
+## Docs pass Vale
+
+After editing `README.md` or any page in `doc/**/*.mdx`, run `make lint_docs` and fix the prose until it reports 0 errors and 0 warnings. Use the make target, as `vale` on its own misses text inside components like `<Step>`. When Vale rejects a correct name, add it to `.vale/styles/config/vocabularies/AgentSDK/accept.txt`. Changing a rule in `.vale.ini` is the user's call.

@@ -34,7 +34,7 @@ On an HTTP adapter, `parameters` are the request body. The adapter turns `though
 
 Each column comes from a mapping file in [`lua/agent_sdk/adapters/parameters/`](https://github.com/olimorris/agent-sdk.nvim/tree/main/lua/agent_sdk/adapters/parameters), one per API, which links every field to the vendor's documentation. A test checks this table against those files.
 
-Each agent and provider decides which values it accepts. `"high"` works for Claude Code, Anthropic, Gemini and OpenAI, but `"xhigh"` doesn't work for all of them. An ACP agent ends the prompt in an error that lists its values. An HTTP provider returns its own error.
+Each agent and provider decides which values it accepts. `"high"` works for Claude Code, Anthropic, Gemini and OpenAI, but `"xhigh"` only works for some of them. An ACP agent ends the prompt in an error that lists its values. An HTTP provider returns its own error.
 
 ## Setting them per session
 
