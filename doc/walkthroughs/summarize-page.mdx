@@ -5,7 +5,7 @@ description: "Build a Neovim plugin on AgentSDK in 61 lines of Lua that fetches 
 keywords: ["walkthrough", "plugin", "mcp", "mcp server", "fetch", "summarize", "url", "buffer"]
 ---
 
-This page builds a web page summarizer in **61 lines of Lua**. The [Model Context Protocol](https://modelcontextprotocol.io) (MCP) is a standard way to give a model tools, so you can use one somebody else has written instead of writing your own.
+This page builds a web page summarizer in **61 lines of Lua**. The [Model Context Protocol](https://modelcontextprotocol.io) (MCP) is a standard way to give an LLM or agent tools, so you can use one somebody else has written instead of writing your own.
 
 This plugin uses an [MCP server](/configure/mcp-servers) that fetches a web page as text. The user sets it up in AgentSDK and gives it to your plugin by name, so you write no MCP code.
 
@@ -82,7 +82,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
     `mark_cursor()` returns a function that removes the mark. Given some text, it adds that below the line.
   </Step>
   <Step title="Start a session with the servers">
-    The [session](/reference/sessions) takes the servers' names in `mcp_servers`. That's all it takes to give the model their tools:
+    The [session](/reference/sessions) takes the servers' names in `mcp_servers`. That's all it takes to give the model or agent their tools:
 
     ```lua
     local function summarize(url)

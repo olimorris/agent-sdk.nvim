@@ -24,6 +24,10 @@ _Avoid_: End user, customer
 
 ### Models and agents
 
+**Model**:
+An LLM, such as Claude Opus. A **provider** serves one over HTTP, and an **agent** uses one to do its work. Write "LLM" where a page introduces the idea, then "model".
+_Avoid_: AI, using "model" for an **agent**
+
 **Provider**:
 A company or server that serves models over HTTP, such as Anthropic, OpenRouter, or Ollama.
 _Avoid_: Vendor, except in **vendor adapter**
