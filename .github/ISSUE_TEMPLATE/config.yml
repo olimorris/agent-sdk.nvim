@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Feature request
+    url: https://github.com/olimorris/agentsdk.nvim/discussions/new?category=ideas
+    about: Suggest an idea in Discussions
+  - name: Question
+    url: https://github.com/olimorris/agentsdk.nvim/discussions/new?category=q-a
+    about: Get help with your config, or with building a plugin
