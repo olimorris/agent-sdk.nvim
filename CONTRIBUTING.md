@@ -37,7 +37,6 @@ The tests need no API keys or agents.
 | `doc/INTEGRATING.md` | The API and the HTTP and ACP differences on one page, for coding agents |
 | `doc/DESIGN.md` | How the SDK is designed |
 | `doc/adr/` | Why it's designed that way |
-| `docs/ROADMAP.md` | Planned and finished work |
 
 ## Before you change something
 
