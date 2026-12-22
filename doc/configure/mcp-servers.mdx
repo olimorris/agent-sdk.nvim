@@ -1,7 +1,7 @@
 ---
 title: "Configure MCP servers"
 sidebarTitle: "MCP servers"
-description: "Set up an MCP server once in AgentSDK, choose which plugins get it, and decide which of its tools run without asking, over HTTP and with ACP agents."
+description: "Set up an MCP server once in AgentSDK, choose which plugins get it, and decide which of its tools run without asking, with HTTP adapters and ACP agents."
 keywords: ["mcp", "mcp server", "model context protocol", "tools", "allowed_tools", "stdio", "permissions"]
 ---
 
@@ -36,7 +36,7 @@ A plugin that can't work without a server may ask for one by default, such as `f
 | `command` | | The program and its arguments, as a list. Required |
 | `allowed_tools` | `{}` | The tools that run [without asking](#choose-which-tools-can-run) |
 | `env` | `{}` | Environment variables for the server, such as [credentials](#credentials) |
-| `timeout` | `30000` | Over HTTP, how long to wait for the server to start or list its tools, in milliseconds. An agent has its own limit |
+| `timeout` | `30000` | With an HTTP adapter, how long to wait for the server to start or list its tools, in milliseconds. An agent has its own limit |
 
 The key, `database` here, is your name for the server. It can't be `agentsdk`, as the SDK uses that name itself.
 
@@ -69,7 +69,7 @@ If a server's tools are missing, the server may not have started. That doesn't s
 
 - The command runs in a terminal, and is on Neovim's `PATH`
 - The server has had time to download, if it's started with `uvx` or `npx`. Run it once in a terminal first, or raise `timeout`
-- The adapter [supports tools](/reference/api#adapters), over HTTP
+- The adapter [supports tools](/reference/api#adapters), if it's an HTTP adapter
 - The server uses [stdio](/reference/mcp), as remote servers aren't supported yet
 
 Start a new session after you fix it, as a session only looks for its tools once.

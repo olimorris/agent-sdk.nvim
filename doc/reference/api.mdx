@@ -175,7 +175,7 @@ A cached count is `nil` when the provider or agent doesn't report it, and `0` on
 
 ### `tool_update`
 
-The progress of a [tool call](/reference/tool-calls). On HTTP, sent when your plugin answers the call, or an MCP server's tool finishes.
+The progress of a [tool call](/reference/tool-calls). With an HTTP adapter, sent when your plugin answers the call, or an MCP server's tool finishes.
 
 | Field | |
 | --- | --- |
@@ -224,7 +224,7 @@ For an [MCP server's tool](/reference/tool-calls#mcp-server-tools), also `data.t
 
 ### `request.permission`
 
-An agent asks before it acts, or the SDK asks before it runs an MCP server's tool over HTTP. `sdk.permissions.allow(kinds)` returns a handler that allows the listed tool kinds and rejects the rest. See [Permissions](/reference/permissions).
+An agent asks before it acts, or the SDK asks before it runs an MCP server's tool for an HTTP adapter. `sdk.permissions.allow(kinds)` returns a handler that allows the listed tool kinds and rejects the rest. See [Permissions](/reference/permissions).
 
 | Field | |
 | --- | --- |

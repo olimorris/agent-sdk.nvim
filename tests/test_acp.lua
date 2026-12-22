@@ -1091,8 +1091,8 @@ end
 T["the ACP support page lists exactly the methods the SDK uses as supported"] = function()
   local documented = {}
   for line in io.lines("doc/reference/acp.mdx") do
-    local method, supported = line:match("^| `([%l_/]+)` | (%a+) |")
-    if method and (supported == "Yes" or supported == "Partly") then
+    local method, supported = line:match("^| `([%l_/]+)` | (%S+) |")
+    if method and (supported == "✅" or supported == "🟡") then
       documented[#documented + 1] = method
     end
   end
