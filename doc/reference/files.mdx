@@ -1,11 +1,11 @@
 ---
-title: "Let an agent read and write through the editor"
+title: "Answer file requests"
 sidebarTitle: "File requests"
 description: "Answer an ACP agent's file requests in AgentSDK, so it sees unsaved changes in the user's buffers."
 keywords: ["files", "acp", "agent", "read_file", "write_file", "unsaved changes", "buffers"]
 ---
 
-An ACP agent reads files from disk, so it doesn't see unsaved changes in the user's buffers. Give the session a `read_file` handler and the agent reads through your plugin instead. A `write_file` handler does the same for writes.
+Answer an ACP agent's file requests, so it can see unsaved changes in the user's buffers. By default, an agent reads files from disk. Give the session a `read_file` handler, and the agent reads through your plugin instead. A `write_file` handler does the same for writes.
 
 ```lua
 on = {

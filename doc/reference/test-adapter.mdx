@@ -1,11 +1,11 @@
 ---
-title: "The scripted test adapter"
+title: "Test adapter"
 sidebarTitle: "Test adapter"
-description: "Test a plugin built on AgentSDK with the scripted test adapter. Replay replies, errors and permission requests with no network or API keys."
+description: "Test a plugin built on AgentSDK with the scripted test adapter. Replay replies, errors, and permission requests with no network or API keys."
 keywords: ["testing", "test adapter", "scripted", "mini.test"]
 ---
 
-AgentSDK ships a test adapter that replays scripted replies. Your tests run with no network access and no API keys set.
+Test your plugin with no network or API keys. The test adapter stands in for a provider or agent, and replays the replies you script.
 
 Add it through `agentsdk.setup()`, standing in for the user:
 
@@ -23,7 +23,7 @@ require("agentsdk").setup({ adapters = { scripted = scripted } })
 require("your_plugin").setup({ adapter = "scripted" })
 ```
 
-## Scripting replies
+## Script replies
 
 Each entry in `replies` is the reply to one request, as a list of events. Each reply ends in a `done` or an `error` event, so a test can script either:
 
@@ -39,20 +39,20 @@ Each request takes the next reply in the list, whichever session sends it. When 
 
 | `type` | Fields |
 | --- | --- |
-| `prompt` | `prompt`. Only when a session [resumes](#testing-a-resumed-session) |
+| `prompt` | `prompt`. Only when a session [resumes](#test-a-resumed-session) |
 | `text` | `text` |
 | `reasoning` | `text` |
 | `usage` | `input_tokens`, `output_tokens`. Optionally `cache_read_input_tokens` and `cache_creation_input_tokens`, which are part of `input_tokens` |
 | `tool_call` | `id`, `name`, `arguments`. For an agent, also `title` and `kind` |
 | `tool_update` | `id`, `status`, `output`. Only for an agent, as the SDK sends it on HTTP |
-| `permission_request` | `tool_call`, `options`. See [Testing a permission policy](#testing-a-permission-policy) |
-| `read_file`, `write_file` | As in [File requests](/reference/files), with your own `respond` and `fail`. See [Testing file handlers](#testing-file-handlers) |
+| `permission_request` | `tool_call`, `options`. See [Test a permission policy](#test-a-permission-policy) |
+| `read_file`, `write_file` | As in [File requests](/reference/files), with your own `respond` and `fail`. See [Test file handlers](#test-file-handlers) |
 | `done` | None |
 | `error` | `message` |
 
-## Checking what your plugin sent
+## Check requests
 
-`scripted.requests` lists every request the adapter received, in order. Check `scripted.requests[1].tools` to test that your plugin gave the model its tools. The other fields are `content`, `messages`, `mode`, `model`, `stream`, `system_prompt` and `thought_level`.
+`scripted.requests` lists every request the adapter received, in order. Check `scripted.requests[1].tools` to test that your plugin gave the model its tools. The other fields are `content`, `messages`, `mode`, `model`, `stream`, `system_prompt`, and `thought_level`.
 
 ## Options
 
@@ -62,9 +62,9 @@ Each request takes the next reply in the list, whichever session sends it. When 
 | `replies` | One list of events per request |
 | `past_sessions` | What `sdk.past_sessions()` returns |
 | `model` | The adapter's model |
-| `capabilities` | Overrides for `tools`, `vision`, `reasoning` and `models` |
+| `capabilities` | Overrides for `tools`, `vision`, `reasoning`, and `models` |
 
-## Testing a tool call
+## Test a tool call
 
 On HTTP, a reply with a tool call is followed by a second request once your plugin answers, so script both replies:
 
@@ -96,7 +96,7 @@ MiniTest.expect.equality(result.content, "vim.g.mapleader = ' '")
 
 With `type = "acp"`, the call and the rest of the answer go in one reply. For a call to one of your plugin's tools, add your own `respond` and `fail` functions to the event and record what they're given. Without them, it's a call to one of the agent's own tools, and `data.needs_result` is `false`.
 
-## Testing a permission policy
+## Test a permission policy
 
 With `type = "acp"`, a `permission_request` event reaches your plugin's `on.request.permission` handler. It takes `tool_call` and `options` as in [Permissions](/reference/permissions). `scripted.responses` lists the option ids your handlers responded with, in order. A cancel, `data.respond(nil)`, is recorded as `vim.NIL`.
 
@@ -123,7 +123,7 @@ require("agentsdk").setup({ adapters = { scripted = scripted } })
 MiniTest.expect.equality(scripted.responses, { "reject" })
 ```
 
-## Testing file handlers
+## Test file handlers
 
 The test adapter doesn't answer file requests, so script your own `respond` and `fail` and record what they're given:
 
@@ -151,7 +151,7 @@ local scripted = require("agentsdk.test").adapter({
 
 Without them, your handler throws when it answers. The script doesn't wait for the answer, so this only tests a handler that answers straight away.
 
-## Testing a resumed session
+## Test a resumed session
 
 `past_sessions` is the list your plugin offers the user, for either `type`. The test adapter never saves a session, even with `save = true`. `session:resume()` takes the next entry in `replies` as the old conversation:
 
@@ -170,13 +170,13 @@ local scripted = require("agentsdk.test").adapter({
 
 `scripted.requests` then holds `{ resume = "a" }`, the id your plugin resumed.
 
-## Testing the history
+## Test the history
 
 An ACP test adapter also behaves like an agent's history: `session:set_messages()` returns `false, err`.
 
-## What to cover
+## Test checklist
 
-For each conversation in your plugin:
+For each conversation in your plugin, test:
 
 - A reply that streams and ends in `done`
 - A reply that ends in `error`

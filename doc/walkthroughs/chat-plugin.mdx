@@ -347,8 +347,8 @@ This chat rejects every request the agent makes to edit files or run commands. T
 
 To stay short, this plugin leaves out a few things yours may want:
 
-- **Tool calls:** the chat doesn't show the tools an agent runs. Add a [`tool_call` handler](/reference/tool-calls#on-an-acp-agent)
-- **Past sessions:** closing the window ends the chat for good. Let the user [resume a past session](/reference/sessions#resuming-a-past-session)
+- **Tool calls:** the chat doesn't show the tools an agent runs. Add a [`tool_call` handler](/reference/tool-calls#acp-agents)
+- **Past sessions:** closing the window ends the chat for good. Let the user [resume a past session](/reference/sessions#resume-a-past-session)
 - **Retrying:** after an error, the user has to write the prompt again. Send [`data.retry`](/reference/sessions#failed-prompts) instead
 
 ## Next steps

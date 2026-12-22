@@ -1,13 +1,13 @@
 ---
-title: "Answer tool calls from a model or agent"
+title: "Answer tool calls"
 sidebarTitle: "Tool calls"
 description: "Give a model your plugin's tools and answer its tool calls in AgentSDK. Your plugin runs its own tools and answers the call. An agent runs its built-in tools and your plugin follows along."
 keywords: ["tools", "tool calls", "tool definitions", "json schema", "tool_call", "tool_update", "respond", "fail"]
 ---
 
-A tool call is the model asking your plugin for something, so it arrives in `on.request.tool_call`. A prompt isn't done while a tool call is unanswered. Your plugin answers, and the same prompt carries on.
+Give a model your plugin's tools, and answer when it calls one. Each tool call arrives in `on.request.tool_call`. A prompt isn't done while a tool call is unanswered. Your plugin answers, and the same prompt carries on.
 
-## Giving the model your tools
+## Define tools
 
 A model can only call the tools it's told about. List them in the session's `tools`:
 
@@ -39,13 +39,13 @@ local session = sdk.session({
 
 The SDK sends the tools with every request in the session, in each provider's own format. `sdk.session()` raises an error when a tool breaks one of the rules above, so a mistake shows up in your plugin and not as a provider's error.
 
-Pass `tools` whatever the adapter. An ACP agent can call them [alongside its own](#on-an-acp-agent), if it supports that. An adapter without tool support doesn't send them.
+Pass `tools` whatever the adapter. An ACP agent can call them [alongside its own](#acp-agents), if it supports that. An adapter without tool support doesn't send them.
 
 Check `adapter.capabilities.tools` if your plugin needs the model to call them. For an agent, it's `false` until the first prompt has started the agent, so check it in `done`.
 
-### How each API receives them
+### API formats
 
-The format is the one the APIs share: a name, a description and a JSON Schema. Each adapter only moves the fields:
+The format is the one the APIs share: a name, a description, and a JSON Schema. Each adapter only moves the fields:
 
 | API | Sent as |
 | --- | --- |
@@ -57,7 +57,7 @@ The format is the one the APIs share: a name, a description and a JSON Schema. E
 
 The schema itself is sent unchanged, apart from what Gemini drops, so use the JSON Schema features every provider you support accepts.
 
-## Answering a call
+## Answer a call
 
 ```lua
 on = {
@@ -83,9 +83,9 @@ When `data.needs_result` is `true`, your handler must call `data.respond(content
 
 A handler that never answers leaves the reply hanging. Without a `tool_call` handler, the SDK fails every call. If your handler throws before it answers, the SDK fails that call.
 
-## Following a call's progress
+## Track progress
 
-`on.tool_update` reports a call's `status`: `pending`, `in_progress`, `completed` or `failed`.
+`on.tool_update` reports a call's `status`: `pending`, `in_progress`, `completed`, or `failed`.
 
 ```lua
 on = {
@@ -97,18 +97,18 @@ on = {
 
 On HTTP, the SDK sends `tool_update` once your plugin answers. For a reply that reads one file, the handlers run in this order: `text`, `request.tool_call`, `tool_update`, `text`, `done`.
 
-## Tools from MCP servers
+## MCP server tools
 
 A session with `mcp_servers` also has the tools of the user's [MCP servers](/configure/mcp-servers). Your plugin doesn't run these, but it can follow along:
 
 - `data.needs_result` is `false`, and `data.respond()` and `data.fail()` do nothing
 - `data.name` holds the server and the tool, like `mcp__database__run_select`. `data.title` is for the user, like `database: run_select`. OpenCode sends no name, only a title like `database_run_select`
 - `tool_update` follows when the tool finishes
-- A tool the user hasn't listed in `allowed_tools` goes to your [permission handler](/reference/permissions#tools-from-mcp-servers) first
+- A tool the user hasn't listed in `allowed_tools` goes to your [permission handler](/reference/permissions#mcp-server-tools) first
 
 If you handle `tool_call`, check `data.needs_result` before you answer, as you do for an agent's own tools.
 
-## On an ACP agent
+## ACP agents
 
 The same handler runs for your plugin's tools and the agent's own.
 
@@ -120,7 +120,7 @@ Gemini CLI and OpenCode can't call them, and ignore `tools`.
 
 The SDK offers the tools through [MCP over ACP](https://agentclientprotocol.com/rfds/mcp-over-acp), which is still a draft, so a new version of an agent may change how it works.
 
-### The agent's own tools
+### Agent tools
 
 The agent runs these itself:
 
@@ -151,6 +151,6 @@ on = {
 
 An update without `parent_id` leaves the recorded call's `parent_id` as it was.
 
-## In the reply and history
+## Reply and history
 
-In `done`, `data.tool_calls` lists every tool call in the prompt, with the latest `status`, `output` and `parent_id`. The history pairs every call with its result. See [History](/reference/sessions#history) for an example.
+In `done`, `data.tool_calls` lists every tool call in the prompt, with the latest `status`, `output`, and `parent_id`. The history pairs every call with its result. See [History](/reference/sessions#history) for an example.

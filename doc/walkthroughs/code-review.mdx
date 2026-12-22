@@ -274,9 +274,9 @@ With a selection, the plugin sends only those lines. An agent can read the rest 
 
 To stay short, this plugin leaves out a few things yours may want:
 
-- **Asking during a reply:** a second `:Explain` on the same file raises an error until the first one ends. See [Sending a prompt](/reference/sessions#sending-a-prompt)
-- **Stopping a reply:** keep the task that `session:prompt()` returns, and [close it](/reference/sessions#stopping-a-reply)
-- **Ending a review early:** with an agent, each review keeps a process running until Neovim exits. Call [`session:close()`](/reference/sessions#closing) when the user is done with the file
+- **Asking during a reply:** a second `:Explain` on the same file raises an error until the first one ends. See [Send a prompt](/reference/sessions#send-a-prompt)
+- **Stopping a reply:** keep the task that `session:prompt()` returns, and [close it](/reference/sessions#stop-a-reply)
+- **Ending a review early:** with an agent, each review keeps a process running until Neovim exits. Call [`session:close()`](/reference/sessions#close-a-session) when the user is done with the file
 
 ## Next steps
 

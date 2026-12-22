@@ -125,7 +125,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
 
     `session:ask()` sends the prompt and waits for the whole reply, including every tool call. It runs inside `vim.async.run()`, so the user can keep working while it waits.
 
-    The buffer is already fixed by then, so the plugin ignores the reply's text. It closes the session, then shows an error if the prompt failed or if the adapter [can't use tools](/reference/tool-calls#giving-the-model-your-tools).
+    The buffer is already fixed by then, so the plugin ignores the reply's text. It closes the session, then shows an error if the prompt failed or if the adapter [can't use tools](/reference/tool-calls#define-tools).
   </Step>
   <Step title="Add the command">
     `setup()` takes the name of the user's adapter and creates `:FixSpell`:
