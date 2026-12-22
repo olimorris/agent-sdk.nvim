@@ -191,13 +191,14 @@ end
 -- The server's process
 --=============================================================================
 
+---Resolve a server's environment variables by the same rules as an adapter's
 ---@async
----@return boolean success, string|nil err
-function Client:_spawn()
-  -- The same rules as an adapter's env, so a credential can come from a password manager
-  local resolved, err = adapter_utils.get_env_vars({ adapter = { env = self.config.env } })
+---@param config agentsdk.MCP.ServerConfig
+---@return table<string, string>|nil env, string|nil err
+function Client.resolve_env(config)
+  local resolved, err = adapter_utils.get_env_vars({ adapter = { env = config.env } })
   if not resolved then
-    return false, err
+    return nil, err
   end
   local env = {}
   for key, value in pairs(resolved.env_replaced) do
@@ -205,6 +206,16 @@ function Client:_spawn()
     if value ~= key and value ~= "" then
       env[key] = value
     end
+  end
+  return env
+end
+
+---@async
+---@return boolean success, string|nil err
+function Client:_spawn()
+  local env, err = Client.resolve_env(self.config)
+  if not env then
+    return false, err
   end
 
   self._stdout, self._stderr = "", ""
