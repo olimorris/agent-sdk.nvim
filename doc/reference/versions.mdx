@@ -1,0 +1,66 @@
+---
+title: "Versions and what won't break"
+sidebarTitle: "Versions"
+description: "What AgentSDK promises not to break between versions, how long an old API keeps working, and what to do when a plugin stops after an update."
+keywords: ["version", "breaking changes", "semver", "compatibility", "deprecated", "upgrade", "update", "pin"]
+---
+
+Every plugin built on AgentSDK shares one install, so updating it for one plugin updates it for them all. This page says what stays the same when that happens.
+
+## The promise
+
+A plugin that [names its version](/installation#say-which-version-you-built-for) keeps working while AgentSDK supports that version. When a release replaces part of the API, the old way keeps working, with a warning:
+
+| AgentSDK | An old API works for |
+| --- | --- |
+| Before 1.0 | At least one minor version. If `0.5` replaces it, it still works in `0.5` |
+| From 1.0 | Until the next major version. If `1.5` replaces it, it works until `2.0` |
+
+After that, support for the versions that had the old API can end. A plugin built for one of them then stops, with a message naming what to update.
+
+## What each kind of release brings
+
+| Change | What a plugin author does |
+| --- | --- |
+| A fix | Nothing |
+| A new feature | Nothing, until you want it. Then name the version that added it |
+| A replaced API | Move to the new one before the old one goes |
+
+A new feature can add a field to `data` or an event you've never seen. Ignore what you don't know, and don't check that a table has exactly the fields you expect.
+
+## What's covered
+
+- Everything in the [API reference](/reference/api), on HTTP and ACP
+- The options in `agentsdk.setup()`, so the user's config keeps loading
+- [User events](/reference/events) and their fields
+- [Custom adapters](/configure/custom-adapters): the handlers, the connection and the events
+- The [test adapter](/reference/test-adapter)
+- Sessions saved on disk, so the user can still resume them
+
+A user's config, User events and custom adapters don't name a version. For these, the old and new forms work side by side for the same length of time.
+
+## What isn't covered
+
+- A plugin that names no version, or `"latest"`. It always gets the newest API
+- Any module the docs don't mention. Don't `require()` one
+- The wording of error messages and log entries. Check `data.cancelled`, not `data.message`
+- What a provider or agent sends or accepts, such as a model's name, an agent's `data.meta` or its names for tools
+
+## If a plugin stops after an update
+
+The message says what to update:
+
+| Message ends with | Fix |
+| --- | --- |
+| `Update your_plugin` | Update the plugin. If it has no newer version, go back to an AgentSDK version it supports, and tell its author |
+| `Update AgentSDK` | Update AgentSDK. If your config pins a version, change the pin first |
+
+When two plugins ask you to pin different versions, pin the newer one. The older plugin keeps working while its version is supported.
+
+## How it's checked
+
+Each version that adds to the API or changes it has a **contract**: tests that use AgentSDK as a plugin built for that version does. They cover both transports, the user's config, custom adapters and saved sessions.
+
+Once a version is released, its contract is frozen. Every change to AgentSDK is tested against every contract, and fails if it breaks one. A contract is only removed when support for its version ends.
+
+Tests can't catch everything. If an update breaks something this page covers, [open an issue](https://github.com/olimorris/agentsdk.nvim/issues). It's a bug in AgentSDK, not in your plugin.

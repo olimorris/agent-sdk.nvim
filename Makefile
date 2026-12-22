@@ -1,6 +1,6 @@
-.PHONY: docs lint lint_docs vimdoc
+.PHONY: check_contracts docs lint lint_docs vimdoc
 
-all: format lint test
+all: format lint check_contracts test
 
 docs:
 	@echo Serving docs...
@@ -49,6 +49,9 @@ format:
 
 lint:
 	@nvim --clean -l scripts/lint.lua
+
+check_contracts:
+	@nvim --clean -l scripts/check_contracts.lua
 
 test: deps
 	@echo Testing...

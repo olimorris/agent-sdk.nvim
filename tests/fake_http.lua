@@ -57,6 +57,9 @@ function M.install()
       body = vim.json.decode(read(opts.body_file)),
       headers_text = read(headers_file),
       headers_file = headers_file,
+      insecure = opts.insecure,
+      proxy = opts.proxy,
+      url = opts.url,
     }
     fake.calls[#fake.calls + 1] = call
     if fake.on_call then

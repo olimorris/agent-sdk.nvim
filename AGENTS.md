@@ -12,6 +12,10 @@ A plugin's code must work unchanged whether the user picks an HTTP adapter or an
 
 The SDK ships one adapter per API format, never one per provider, and a provider that needs built-in support, like Copilot, gets an extension in `agentsdk.extensions`. If an extension can't reach what it needs, make the base adapter more extensible instead. See [ADR 0026](doc/adr/0026-one-adapter-per-api-format-plus-extensions.md).
 
+## Contracts are frozen
+
+A file in `tests/contracts/` is what a released version promised plugins. When one fails, fix the SDK and never the contract, even when your change is what the user asked for. To add to the API or change it, follow "Change the API" in [`CONTRIBUTING.md`](CONTRIBUTING.md). See [ADR 0035](doc/adr/0035-frozen-contracts-hold-the-sdk-to-each-released-version.md).
+
 ## Code style
 
 `make lint` checks these, and CI runs it:
