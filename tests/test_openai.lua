@@ -1,4 +1,4 @@
-local sdk = require("agent_sdk")
+local sdk = require("agentsdk")
 local fake_http = dofile("tests/fake_http.lua")
 
 local eq = MiniTest.expect.equality
@@ -222,7 +222,7 @@ T["extending"]["parse_meta turns a provider's extra fields into reasoning"] = fu
 end
 
 T["extending"]["an override can call the base adapter's handler"] = function()
-  local openai = require("agent_sdk.adapters.http.openai")
+  local openai = require("agentsdk.adapters.http.openai")
   local adapter = extend("openai", {
     handlers = {
       request = {
@@ -291,7 +291,7 @@ T["models"]["the first prompt replaces the list with the endpoint's models"] = f
     fake_http.deliver(call, listed)
   end
   local session = make({ stub("openai_streaming.txt"), stub("openai_streaming.txt") })
-  local static = vim.tbl_keys(require("agent_sdk.adapters.http.openai").models)
+  local static = vim.tbl_keys(require("agentsdk.adapters.http.openai").models)
   table.sort(static)
   eq(session.adapter.capabilities.models, static)
 

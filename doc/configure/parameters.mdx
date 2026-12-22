@@ -32,7 +32,7 @@ The names come from ACP. On an ACP agent, `parameters` are the agent's [session 
 
 On an HTTP adapter, `parameters` are the request body. The adapter turns `thought_level` into the provider's own field, and drops it for a model that can't reason. A `thought_level` of `"default"` keeps the model's own default. Every other key goes to the provider unchanged, so `temperature` or `top_p` work only where the provider accepts them.
 
-Each column comes from a mapping file in [`lua/agent_sdk/adapters/parameters/`](https://github.com/olimorris/agent-sdk.nvim/tree/main/lua/agent_sdk/adapters/parameters), one per API, which links every field to the vendor's documentation. A test checks this table against those files.
+Each column comes from a mapping file in [`lua/agentsdk/adapters/parameters/`](https://github.com/olimorris/agentsdk.nvim/tree/main/lua/agentsdk/adapters/parameters), one per API, which links every field to the vendor's documentation. A test checks this table against those files.
 
 Each agent and provider decides which values it accepts. `"high"` works for Claude Code, Anthropic, Gemini and OpenAI, but `"xhigh"` only works for some of them. An ACP agent ends the prompt in an error that lists its values. An HTTP provider returns its own error.
 

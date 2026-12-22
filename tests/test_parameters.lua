@@ -1,4 +1,4 @@
-local parameters = require("agent_sdk.adapters.parameters")
+local parameters = require("agentsdk.adapters.parameters")
 
 local eq = MiniTest.expect.equality
 

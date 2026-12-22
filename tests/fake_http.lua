@@ -1,4 +1,4 @@
-local Client = require("agent_sdk.http").Client
+local Client = require("agentsdk.http").Client
 
 local M = {}
 

@@ -9,7 +9,7 @@ Your plugin never chooses an adapter. Your users set up their adapters once, in 
 
 ```mermaid
 flowchart LR
-    A["The user's config<br/>agent_sdk.setup()"] -->|"defines anthropic<br/>and claude_code"| B["AgentSDK"]
+    A["The user's config<br/>agentsdk.setup()"] -->|"defines anthropic<br/>and claude_code"| B["AgentSDK"]
     A -->|"adapter = #quot;anthropic#quot;"| C["Your plugin"]
     C -->|"sdk.adapter(#quot;anthropic#quot;)"| B
 ```
@@ -17,7 +17,7 @@ flowchart LR
 First, the user sets up their adapters in their own config:
 
 ```lua
-require("agent_sdk").setup({
+require("agentsdk").setup({
   adapters = {
     anthropic = {
       base = "anthropic",
@@ -47,7 +47,7 @@ The key is the user's name for the adapter. `base` names the built-in adapter it
 A plugin never adds an adapter itself. A user adds a third-party adapter in their own setup:
 
 ```lua
-require("agent_sdk").setup({
+require("agentsdk").setup({
   adapters = {
     vertex = require("vertex-adapter"),
   },
@@ -88,7 +88,7 @@ See [Parameters](/configure/parameters#parameters) for what each key becomes on 
 A provider that speaks a built-in adapter's format extends that adapter. Most only need a URL, a key and their models:
 
 ```lua
-require("agent_sdk").setup({
+require("agentsdk").setup({
   adapters = {
     deepseek = {
       base = "openai",
@@ -147,7 +147,7 @@ See [Credentials](/configure/credentials) for every form, when they're read, and
 To send every HTTP adapter request through a proxy, set `http` once in `setup()`:
 
 ```lua
-require("agent_sdk").setup({
+require("agentsdk").setup({
   http = {
     proxy = "socks5://127.0.0.1:9999", -- [protocol://]host[:port], default nil
     allow_insecure = false, -- true skips TLS certificate checks, default false

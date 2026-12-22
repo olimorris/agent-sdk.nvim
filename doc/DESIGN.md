@@ -11,7 +11,7 @@ AgentSDK is a headless library that does this once. Users configure their adapte
 - Beta. Liable to break, and the README says so
 - Built for Oli's plugins first, starting with [bottleneck.nvim](../bottleneck.nvim), then for other plugin authors
 - Requires Neovim 0.13 or later because it is built on `vim.async`
-- The Lua module is `agent_sdk`
+- The Lua module is `agentsdk`
 - `README.md` introduces the SDK and links to the docs site. `INTEGRATING.md` is the full reference, written for a plugin author to hand to their coding agent
 - The reasons behind the decisions in this document are recorded in [adr/](adr/README.md)
 
@@ -104,7 +104,7 @@ Every adapter supports `stream = false`. The plugin gets the same events in one 
 
 A plugin gives the model its tools in the session's `tools`: a list of `{ name, description, parameters }`, with `parameters` a JSON Schema ([0019](adr/0019-tools-are-defined-once-in-the-format-the-apis-share.md)).
 
-- Each API's translation is a function in `lua/agent_sdk/adapters/tools.lua`, and an adapter calls `tools.translate()` in `build_tools`. Anthropic, OpenAI Chat Completions, OpenAI Responses and Gemini's Interactions API are there, so the format is proven against the adapters still to come
+- Each API's translation is a function in `lua/agentsdk/adapters/tools.lua`, and an adapter calls `tools.translate()` in `build_tools`. Anthropic, OpenAI Chat Completions, OpenAI Responses and Gemini's Interactions API are there, so the format is proven against the adapters still to come
 - The schema is sent unchanged. Gemini takes it in `parameters`, as the Interactions API defines its tools, with `additionalProperties` and `strict` removed as CodeCompanion does
 - `sdk.session()` raises on a tool every API wouldn't accept: a bad or duplicate name, no description, or `parameters` that isn't an object schema
 - Tools are fixed for the session, as Anthropic refuses a request whose history holds tool calls but which defines no tools
@@ -140,8 +140,8 @@ Tool calls are passed straight through to the plugin's `on.request.tool_call` ha
 - The ACP client follows CodeCompanion's flow with leaner code and its own names. Each file's header names the CodeCompanion file it came from
 - HTTP adapters use CodeCompanion's nested handlers (`lifecycle`, `request`, `response`, `tools`). Built-ins ship no `schema`: a default `model`, a `models` map with per-model flags, and plain `parameters`. A user can still add a `schema`
 - One adapter per API format, and every other provider extends one ([0015](adr/0015-one-adapter-per-api-format.md))
-- Each API's mapping from the shared parameters (`mode`, `model`, `thought_level`) to its own fields is a data file in `lua/agent_sdk/adapters/parameters/`, with a link to the vendor's docs for every field. An adapter calls `parameters.translate()` in `build_parameters`, and a new API format adds a file there
-- HTTP: Anthropic, OpenAI Chat Completions, OpenAI Responses and Gemini (its Interactions API) are built. Copilot is built as a shipped extension of `openai` in `lua/agent_sdk/extensions/copilot.lua`, which hands the format work to the `openai` and `openai_responses` handlers, picking one per request in `setup`
+- Each API's mapping from the shared parameters (`mode`, `model`, `thought_level`) to its own fields is a data file in `lua/agentsdk/adapters/parameters/`, with a link to the vendor's docs for every field. An adapter calls `parameters.translate()` in `build_parameters`, and a new API format adds a file there
+- HTTP: Anthropic, OpenAI Chat Completions, OpenAI Responses and Gemini (its Interactions API) are built. Copilot is built as a shipped extension of `openai` in `lua/agentsdk/extensions/copilot.lua`, which hands the format work to the `openai` and `openai_responses` handlers, picking one per request in `setup`
 - ACP: one `acp` adapter in CodeCompanion's ACP adapter shape (`commands`, `defaults`, `handlers`). Agents like Claude Code are the user's config extending it, with a Configure page each ([0017](adr/0017-one-acp-adapter.md)). The `initialize` params live in `initialize`, which CodeCompanion calls `parameters`
 - The SDK calls `authenticate` only with the user's `defaults.auth_method`. Otherwise the agent signs in with what it has, and a refused session lists its auth methods
 - The user sets an agent's session options (`mode`, `model`, `thought_level`) in `parameters`, by category, the same key HTTP adapters use ([0016](adr/0016-parameters-are-shared-by-http-and-acp.md)). `defaults.session_config_options` still works. The SDK sets none. A value the agent doesn't offer ends the prompt in an error
@@ -150,18 +150,18 @@ Tool calls are passed straight through to the plugin's `on.request.tool_call` ha
 
 ## Async
 
-- Nothing in the SDK blocks Neovim. Subprocesses, file reads and writes, HTTP requests and timeouts run inside `vim.async` tasks, through `lua/agent_sdk/utils/async.lua` ([0004](adr/0004-built-on-vim-async.md))
+- Nothing in the SDK blocks Neovim. Subprocesses, file reads and writes, HTTP requests and timeouts run inside `vim.async` tasks, through `lua/agentsdk/utils/async.lua` ([0004](adr/0004-built-on-vim-async.md))
 - Closing a prompt's task closes what it's waiting on: the curl job, the agent request, or a `cmd:` credential's process
 
 ## Testing
 
 The SDK ships a public test adapter that replays a scripted stream of events, so plugin authors can test without API keys or network calls.
 
-- `require("agent_sdk.test").adapter({ replies = ... })`. Each entry in `replies` is the reply to one request. A prompt whose reply has a tool call makes a second request once the call is answered
+- `require("agentsdk.test").adapter({ replies = ... })`. Each entry in `replies` is the reply to one request. A prompt whose reply has a tool call makes a second request once the call is answered
 - Each reply ends with an explicit `done` or `error`, so a test can script either
 - `type = "acp"` scripts an agent: permission requests, and `session:set_messages()` returning `false, err`
 - `scripted.responses` lists the option ids the plugin's permission handlers responded with
-- Tests add the test adapter through `agent_sdk.setup()`, standing in for the user
+- Tests add the test adapter through `agentsdk.setup()`, standing in for the user
 
 ## Open
 

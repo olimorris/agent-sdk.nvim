@@ -28,13 +28,13 @@ The tests need no API keys or agents.
 
 | Path | What's there |
 | --- | --- |
-| `lua/agent_sdk/init.lua` | The public API |
-| `lua/agent_sdk/session.lua` | Sessions, prompts, handlers, and history |
-| `lua/agent_sdk/http/` | The HTTP transport |
-| `lua/agent_sdk/acp/` | The ACP transport |
-| `lua/agent_sdk/adapters/` | The built-in adapters, and how a user's config resolves to one |
-| `lua/agent_sdk/extensions/` | Extensions that ship with AgentSDK, like GitHub Copilot |
-| `lua/agent_sdk/test.lua` | The scripted test adapter that plugin authors use |
+| `lua/agentsdk/init.lua` | The public API |
+| `lua/agentsdk/session.lua` | Sessions, prompts, handlers, and history |
+| `lua/agentsdk/http/` | The HTTP transport |
+| `lua/agentsdk/acp/` | The ACP transport |
+| `lua/agentsdk/adapters/` | The built-in adapters, and how a user's config resolves to one |
+| `lua/agentsdk/extensions/` | Extensions that ship with AgentSDK, like GitHub Copilot |
+| `lua/agentsdk/test.lua` | The scripted test adapter that plugin authors use |
 | `tests/` | The tests. `fake_http.lua` and `fake_acp.lua` stand in for curl and an agent |
 | `doc/**/*.mdx` | The docs site |
 | `doc/GLOSSARY.md` | The terms to use in code, docs, and pull requests |

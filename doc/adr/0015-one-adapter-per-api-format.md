@@ -19,6 +19,6 @@ This replaces the second paragraph of [0012](0012-adapters-start-from-codecompan
 
 ## Amendment: The SDK ships extensions
 
-The SDK may ship an extension built with `extend()` for a vendor that needs built-in support. These live under `agent_sdk.extensions.*`. GitHub Copilot is the first, as `agent_sdk.extensions.copilot`, an extension of `openai`, so the adapter list in the first paragraph is out of date: Copilot is an extension, not an adapter. OpenRouter may follow.
+The SDK may ship an extension built with `extend()` for a vendor that needs built-in support. These live under `agentsdk.extensions.*`. GitHub Copilot is the first, as `agentsdk.extensions.copilot`, an extension of `openai`, so the adapter list in the first paragraph is out of date: Copilot is an extension, not an adapter. OpenRouter may follow.
 
 The rule against vendor adapters still holds. A shipped extension uses only what `extend()` exposes, like any extension in a user's config or another plugin. If it can't reach something it needs, the fix is to make the base adapter more extensible, as this ADR already says.

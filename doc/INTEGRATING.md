@@ -28,7 +28,7 @@ require("your_plugin").setup({ adapter = "claude" })
 require("your_plugin").setup({ adapter = { name = "claude", model = "claude-opus-5" } })
 ```
 
-The name is the one the user gave the adapter in `agent_sdk.setup()`. API keys, URLs and adapter definitions live there, so the plugin's own config holds only the name and the model. `sdk.adapter()` takes only the name, so the plugin unpacks the table itself. If conversations need different adapters, give each its own option with the same shape.
+The name is the one the user gave the adapter in `agentsdk.setup()`. API keys, URLs and adapter definitions live there, so the plugin's own config holds only the name and the model. `sdk.adapter()` takes only the name, so the plugin unpacks the table itself. If conversations need different adapters, give each its own option with the same shape.
 
 In the plugin's README, show the user both forms and link to AgentSDK for setting up adapters.
 
@@ -43,7 +43,7 @@ When a conversation starts:
 3. Turn off features the adapter can't support, using `adapter.capabilities`. Leave reasoning on, as `capabilities.reasoning` is `false` even when the model reasons
 4. Start a session with `sdk.session()`, with the session's handlers in `on`, and the conversation's tools in `tools` if the model needs to call any
 
-Resolve the adapter when the conversation starts rather than in the plugin's setup, as the user may call `agent_sdk.setup()` after the plugin's.
+Resolve the adapter when the conversation starts rather than in the plugin's setup, as the user may call `agentsdk.setup()` after the plugin's.
 
 Every session needs `text`, `done` and `error` handlers. The `error` handler skips events where `data.cancelled` is `true`, because the plugin stopped that reply itself.
 
@@ -68,7 +68,7 @@ Done when every `sdk.session()` call has a matching `session:close()` on every p
 
 ### 6. Test
 
-Write tests with the test adapter, added through `agent_sdk.setup()` as a user would. For each conversation, cover:
+Write tests with the test adapter, added through `agentsdk.setup()` as a user would. For each conversation, cover:
 
 - A reply that streams and ends in `done`
 - A reply that ends in `error`
@@ -224,7 +224,7 @@ The plugin's code is the same for both, except:
 ### Test adapter
 
 ```lua
-local scripted = require("agent_sdk.test").adapter({
+local scripted = require("agentsdk.test").adapter({
   type = "acp", -- optional, defaults to "http"
   replies = {
     -- one list of events per request, each ending in done or error
@@ -236,7 +236,7 @@ local scripted = require("agent_sdk.test").adapter({
   },
 })
 
-require("agent_sdk").setup({ adapters = { scripted = scripted } })
+require("agentsdk").setup({ adapters = { scripted = scripted } })
 ```
 
 A `permission_request` event in a script reaches the plugin's `on.request.permission` handler. It takes `tool_call` and `options` as in [Requests](#requests). `scripted.responses` lists the option ids the plugin's handlers responded with, in order, with `vim.NIL` for a cancel. A script can also hold `reasoning`, `usage`, `tool_call`, `tool_update`, `read_file` and `write_file` events. The two file events need their own `respond` and `fail` functions in the script.

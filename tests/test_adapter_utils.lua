@@ -1,4 +1,4 @@
-local utils = require("agent_sdk.adapters.utils")
+local utils = require("agentsdk.adapters.utils")
 
 local eq = MiniTest.expect.equality
 
@@ -20,9 +20,9 @@ local T = MiniTest.new_set({
 })
 
 T["an environment variable is read by name"] = function()
-  vim.env.AGENT_SDK_TEST_VAR = "from-env"
-  eq(env_replaced({ key = "AGENT_SDK_TEST_VAR" }), { key = "from-env" })
-  vim.env.AGENT_SDK_TEST_VAR = nil
+  vim.env.AGENTSDK_TEST_VAR = "from-env"
+  eq(env_replaced({ key = "AGENTSDK_TEST_VAR" }), { key = "from-env" })
+  vim.env.AGENTSDK_TEST_VAR = nil
 end
 
 T["a function is called with the adapter"] = function()
@@ -44,7 +44,7 @@ end
 T["cmd: that fails is an error with its stderr"] = function()
   local values, err = env_replaced({ key = "cmd:echo nope >&2; exit 3" })
   eq(values, nil)
-  eq(err, "agent-sdk.nvim: the command `echo nope >&2; exit 3` failed: nope")
+  eq(err, "AgentSDK: the command `echo nope >&2; exit 3` failed: nope")
 end
 
 T["cmd: output is reused, so a password manager is asked once"] = function()
@@ -95,7 +95,7 @@ T["cmd: that runs too long is an error that says so"] = function()
     .run(utils.get_env_vars, { env = { key = "cmd:sleep 2" } }, { timeout = 100 })
     :wait(3000)
   eq(adapter, nil)
-  eq(err, "agent-sdk.nvim: the command `sleep 2` timed out after 0.1 seconds")
+  eq(err, "AgentSDK: the command `sleep 2` timed out after 0.1 seconds")
 end
 
 T["a pasted key is used as it is"] = function()

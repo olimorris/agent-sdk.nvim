@@ -1,5 +1,5 @@
-local sdk = require("agent_sdk")
-local test = require("agent_sdk.test")
+local sdk = require("agentsdk")
+local test = require("agentsdk.test")
 
 local eq = MiniTest.expect.equality
 
@@ -953,7 +953,7 @@ T["VimLeavePre closes every connected session"] = function()
   first:prompt("a"):wait(1000)
   second:prompt("a"):wait(1000)
 
-  vim.api.nvim_exec_autocmds("VimLeavePre", { group = "agent_sdk" })
+  vim.api.nvim_exec_autocmds("VimLeavePre", { group = "agentsdk" })
   eq(closes, 2)
   eq(first.closed and second.closed, true)
 end

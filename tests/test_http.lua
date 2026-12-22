@@ -1,4 +1,4 @@
-local sdk = require("agent_sdk")
+local sdk = require("agentsdk")
 local fake_http = dofile("tests/fake_http.lua")
 
 local eq = MiniTest.expect.equality
@@ -97,7 +97,7 @@ T["a failing cmd: ends the prompt in an error naming the command"] = function()
   local session = make(nil, anthropic({ env = { api_key = "cmd:echo locked >&2; exit 1" } }))
   local _, err = session:prompt("hi"):wait(1000)
 
-  eq(err.message, "agent-sdk.nvim: the command `echo locked >&2; exit 1` failed: locked")
+  eq(err.message, "AgentSDK: the command `echo locked >&2; exit 1` failed: locked")
   eq(#fake.calls, 0)
 end
 
@@ -166,7 +166,7 @@ T["a streamed line split across curl's output chunks is read whole"] = function(
       end)
       return { kill = function() end }
     end
-    local ok, err = pcall(require("agent_sdk.utils.curl").post, call.opts)
+    local ok, err = pcall(require("agentsdk.utils.curl").post, call.opts)
     vim.system = system
     assert(ok, err)
   end
@@ -196,7 +196,7 @@ local function curl_args(http)
     vim.system = function()
       error("stubbed")
     end
-    local ok, job = pcall(require("agent_sdk.utils.curl").post, call.opts)
+    local ok, job = pcall(require("agentsdk.utils.curl").post, call.opts)
     vim.system = system
     args = ok and job.args or job
   end

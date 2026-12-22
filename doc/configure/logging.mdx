@@ -2,17 +2,17 @@
 title: "Logging"
 sidebarTitle: "Logging"
 description: "Turn on AgentSDK's log to see what's sent to providers and agents, and write your plugin's own entries to it, with Neovim's vim.log."
-keywords: ["agent-sdk.log", "debug", "log", "log_level", "troubleshooting", "vim.log"]
+keywords: ["agentsdk.log", "debug", "log", "log_level", "troubleshooting", "vim.log"]
 ---
 
-AgentSDK logs with Neovim's [`vim.log`](https://neovim.io/doc/user/lua.html#vim.log), to `agent-sdk.log` in `stdpath("log")`. By default it only writes warnings and errors, like a prompt that failed.
+AgentSDK logs with Neovim's [`vim.log`](https://neovim.io/doc/user/lua.html#vim.log), to `agentsdk.log` in `stdpath("log")`. By default it only writes warnings and errors, like a prompt that failed.
 
 ## Turning it up
 
 Set `log_level` when you set up the SDK:
 
 ```lua
-require("agent_sdk").setup({
+require("agentsdk").setup({
   adapters = { ... },
   log_level = "debug",
 })
@@ -34,7 +34,7 @@ At `debug` and `trace`, the log holds your prompts and the replies. It never hol
 To read it:
 
 ```vim
-:execute "edit" stdpath("log") .. "/agent-sdk.log"
+:execute "edit" stdpath("log") .. "/agentsdk.log"
 ```
 
 ## From a plugin
@@ -42,7 +42,7 @@ To read it:
 `sdk.log` is the SDK's logger, a `vim.Log`. Write to it when an entry belongs next to the SDK's own, or change its level while you debug:
 
 ```lua
-local sdk = require("agent_sdk")
+local sdk = require("agentsdk")
 
 sdk.log.debug("review started", { buf = bufnr })
 vim.log.set_level(sdk.log, vim.log.levels.TRACE)

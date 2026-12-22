@@ -1,4 +1,4 @@
-local sdk = require("agent_sdk")
+local sdk = require("agentsdk")
 local fake_http = dofile("tests/fake_http.lua")
 
 local eq = MiniTest.expect.equality

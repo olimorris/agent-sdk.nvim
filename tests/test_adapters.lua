@@ -1,5 +1,5 @@
-local sdk = require("agent_sdk")
-local test = require("agent_sdk.test")
+local sdk = require("agentsdk")
+local test = require("agentsdk.test")
 
 local eq = MiniTest.expect.equality
 
@@ -14,7 +14,7 @@ local T = MiniTest.new_set({
 T["returns nil and an error for an unknown name"] = function()
   local adapter, err = sdk.adapter("claude")
   eq(adapter, nil)
-  eq(err, 'agent-sdk.nvim: no adapter named "claude". Add it to require("agent_sdk").setup({ adapters = ... })')
+  eq(err, 'AgentSDK: no adapter named "claude". Add it to require("agentsdk").setup({ adapters = ... })')
 end
 
 T["returns nil and an error for an unresolvable built-in"] = function()
@@ -88,7 +88,7 @@ T["base merges the user's table over the built-in"] = function()
   eq(adapter.url, "https://example.com")
   eq(adapter.env, { api_key = "ANTHROPIC_API_KEY", other = "X" })
   eq(adapter.base, nil)
-  eq(require("agent_sdk.adapters.http.anthropic").url, "https://api.anthropic.com/v1/messages")
+  eq(require("agentsdk.adapters.http.anthropic").url, "https://api.anthropic.com/v1/messages")
 end
 
 T["a string is shorthand for a base with nothing changed"] = function()
@@ -112,15 +112,15 @@ T["a base that isn't a built-in returns an error"] = function()
   sdk.setup({ adapters = { custom = { base = "no_such_builtin" } } })
   local adapter, err = sdk.adapter("custom")
   eq(adapter, nil)
-  eq(err, 'agent-sdk.nvim: adapter "custom" has the base "no_such_builtin", which isn\'t a built-in adapter')
+  eq(err, 'AgentSDK: adapter "custom" has the base "no_such_builtin", which isn\'t a built-in adapter')
 end
 
 T["setup loads no built-in until a plugin asks for one"] = function()
-  package.loaded["agent_sdk.adapters.http.openai"] = nil
+  package.loaded["agentsdk.adapters.http.openai"] = nil
   sdk.setup({ adapters = { custom = { base = "openai" } } })
-  eq(package.loaded["agent_sdk.adapters.http.openai"], nil)
+  eq(package.loaded["agentsdk.adapters.http.openai"], nil)
   sdk.adapter("custom")
-  eq(type(package.loaded["agent_sdk.adapters.http.openai"]), "table")
+  eq(type(package.loaded["agentsdk.adapters.http.openai"]), "table")
 end
 
 T["session errors without connect"] = function()

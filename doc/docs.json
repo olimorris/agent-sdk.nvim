@@ -19,12 +19,12 @@
   "navbar": {
     "primary": {
       "type": "github",
-      "href": "https://github.com/olimorris/agent-sdk.nvim"
+      "href": "https://github.com/olimorris/agentsdk.nvim"
     }
   },
   "footer": {
     "socials": {
-      "github": "https://github.com/olimorris/agent-sdk.nvim"
+      "github": "https://github.com/olimorris/agentsdk.nvim"
     }
   },
   "navigation": {

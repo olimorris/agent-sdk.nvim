@@ -10,7 +10,7 @@ A plugin's code must work unchanged whether the user picks an HTTP adapter or an
 
 ## No vendor adapters
 
-The SDK ships one adapter per API format, never one per provider, and a provider that needs built-in support, like Copilot, gets an extension in `agent_sdk.extensions`. If an extension can't reach what it needs, make the base adapter more extensible instead. See [ADR 0015](doc/adr/0015-one-adapter-per-api-format.md).
+The SDK ships one adapter per API format, never one per provider, and a provider that needs built-in support, like Copilot, gets an extension in `agentsdk.extensions`. If an extension can't reach what it needs, make the base adapter more extensible instead. See [ADR 0015](doc/adr/0015-one-adapter-per-api-format.md).
 
 ## Docs pass Vale
 

@@ -17,9 +17,9 @@ Either way, the adapter is a Lua table. You can keep it in your config, or publi
 Handlers turn the session's messages into the provider's request, and its response into text, reasoning and tool calls. Override one when a provider's format differs from the base. Require the base adapter to call its own handler from yours:
 
 ```lua
-local openai = require("agent_sdk.adapters.http.openai")
+local openai = require("agentsdk.adapters.http.openai")
 
-require("agent_sdk").setup({
+require("agentsdk").setup({
   adapters = {
     my_server = {
       base = "openai",

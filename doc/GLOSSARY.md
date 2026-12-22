@@ -7,8 +7,8 @@ The library that connects Neovim plugins to LLMs and agents. These are the terms
 ### The project and its people
 
 **AgentSDK**:
-This library. Write `AgentSDK.nvim` once, where a page or README introduces it, then "AgentSDK" or "the SDK". The repo is `agent-sdk.nvim` and the Lua module is `agent_sdk`.
-_Avoid_: Agent SDK, Agent-SDK, agent-sdk.nvim in prose
+This library. Write `AgentSDK.nvim` once, where a page or README introduces it, then "AgentSDK" or "the SDK". The repo is `agentsdk.nvim` and the Lua module is `agentsdk`.
+_Avoid_: Agent SDK, Agent-SDK, `agentsdk.nvim` in prose
 
 **Plugin**:
 A Neovim plugin built on **AgentSDK**. It owns the UI and decides what every **tool call** does.

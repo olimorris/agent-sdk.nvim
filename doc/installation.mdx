@@ -23,7 +23,7 @@ Tell your users to install AgentSDK with your plugin:
   <Tab title="vim.pack">
     ```lua
     vim.pack.add({
-      "https://github.com/olimorris/agent-sdk.nvim",
+      "https://github.com/olimorris/agentsdk.nvim",
       "https://github.com/you/your_plugin",
     })
     ```
@@ -32,7 +32,7 @@ Tell your users to install AgentSDK with your plugin:
     ```lua
     {
       "you/your_plugin",
-      dependencies = { "olimorris/agent-sdk.nvim" },
+      dependencies = { "olimorris/agentsdk.nvim" },
     }
     ```
   </Tab>
@@ -45,7 +45,7 @@ AgentSDK has no tagged releases yet, so an update installs the latest commit. To
 Your plugin uses whichever adapter the user names, so you need one of your own to try it. Add one to your Neovim config:
 
 ```lua
-require("agent_sdk").setup({
+require("agentsdk").setup({
   adapters = {
     claude_code = {
       base = "acp",

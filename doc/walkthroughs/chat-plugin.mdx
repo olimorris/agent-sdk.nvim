@@ -16,7 +16,7 @@ New to LLMs and agents? Read [Core concepts](/concepts) first.
 Before your plugin runs, your user has installed AgentSDK and set up their adapters in their own config:
 
 ```lua
-require("agent_sdk").setup({
+require("agentsdk").setup({
   adapters = {
     claude_code = {
       base = "acp",
@@ -39,12 +39,12 @@ Everything goes in one file, `lua/your_plugin.lua`.
 
 <Steps>
   <Step title="Let the user pick an adapter">
-    Your plugin doesn't define or configure adapters. The user sets them up once in `agent_sdk.setup()`, as above, and every plugin built on AgentSDK shares them. That way your plugin works with any adapter AgentSDK supports, HTTP or ACP, and never touches a credential.
+    Your plugin doesn't define or configure adapters. The user sets them up once in `agentsdk.setup()`, as above, and every plugin built on AgentSDK shares them. That way your plugin works with any adapter AgentSDK supports, HTTP or ACP, and never touches a credential.
 
     All your plugin needs is an `adapter` option for the user to name the one they want. It has no default, as your plugin can't know which adapters the user has set up:
 
     ```lua
-    local sdk = require("agent_sdk")
+    local sdk = require("agentsdk")
 
     local M = {}
 
@@ -91,7 +91,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
 
     Credentials aren't read yet. The SDK reads them on the first prompt, so the user's password manager only asks when it's needed. A missing or rejected key ends that prompt in an `error`.
 
-    Resolve when a chat opens, not in your plugin's setup, as the user may call `agent_sdk.setup()` after yours.
+    Resolve when a chat opens, not in your plugin's setup, as the user may call `agentsdk.setup()` after yours.
   </Step>
   <Step title="Open a chat buffer">
     AgentSDK has no UI, so the buffer is yours. This is plain Neovim: a markdown scratch buffer, an `append` that writes text at the end, and a `heading` that adds a heading once when the reply moves to a new part:
@@ -221,7 +221,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
 
 <Accordion title="lua/your_plugin.lua">
 ```lua
-local sdk = require("agent_sdk")
+local sdk = require("agentsdk")
 
 local M = {}
 
@@ -330,7 +330,7 @@ return M
 
 ## Try it
 
-Set up your plugin in your config, after `agent_sdk.setup()`:
+Set up your plugin in your config, after `agentsdk.setup()`:
 
 ```lua
 require("your_plugin").setup({ adapter = "claude_code" })
