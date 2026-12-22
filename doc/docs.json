@@ -39,6 +39,13 @@
         ]
       },
       {
+        "group": "Walkthroughs",
+        "pages": [
+          "walkthroughs/chat-plugin",
+          "walkthroughs/code-review"
+        ]
+      },
+      {
         "group": "Configure",
         "pages": [
           "configure/adapters",
@@ -56,14 +63,6 @@
           "build/quickstart",
           "build/testing",
           "build/integrating"
-        ]
-      },
-      {
-        "group": "Walkthroughs",
-        "pages": [
-          "walkthroughs/chat-plugin",
-          "walkthroughs/code-review",
-          "walkthroughs/handle-a-reply"
         ]
       },
       {
@@ -112,15 +111,19 @@
     },
     {
       "source": "/walkthroughs/http-reply",
-      "destination": "/walkthroughs/handle-a-reply"
+      "destination": "/reference/sessions"
     },
     {
       "source": "/walkthroughs/agent-reply",
-      "destination": "/walkthroughs/handle-a-reply"
+      "destination": "/reference/sessions"
     },
     {
       "source": "/walkthroughs/reply",
-      "destination": "/walkthroughs/handle-a-reply"
+      "destination": "/reference/sessions"
+    },
+    {
+      "source": "/walkthroughs/handle-a-reply",
+      "destination": "/reference/sessions"
     }
   ]
 }
