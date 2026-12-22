@@ -24,7 +24,7 @@ AgentSDK uses version 1 of ACP. This page was last checked against version 1.39.
 | Connect the agent to MCP servers | Yes | The user lists them in [`defaults.mcpServers`](/configure/providers#other-acp-agents) |
 | Add a system prompt | Partly | Only for an agent that accepts one |
 | Set the mode, model and thinking level | Partly | When the session starts, not during it. See [Parameters](/configure/parameters) |
-| List and reopen past sessions | No | Every session is a new conversation |
+| List and reopen past sessions | Yes | See [Resuming a past session](/reference/sessions#resuming-a-past-session) |
 | List the agent's slash commands | No | The user can still type one in a prompt |
 | Show the agent's plan | No | |
 | Show the context window, cost or session title | No | |
@@ -50,9 +50,9 @@ The same list by ACP method, for checking against the [specification](https://ag
 | `auth/status` | No | |
 | `logout` | No | |
 | `session/new` | Yes | Without `additionalDirectories` |
-| `session/load` | No | |
-| `session/resume` | No | |
-| `session/list` | No | |
+| `session/load` | Yes | |
+| `session/resume` | No | It reopens a session without its old conversation, so `session/load` is used instead |
+| `session/list` | Yes | |
 | `session/delete` | No | |
 | `session/set_title` | No | |
 | `session/close` | No | `session:close()` stops the agent's process instead |
@@ -85,6 +85,7 @@ An agent reports its progress in `session/update`, and each kind of update has a
 
 | Update | Supported | Reaches your plugin as |
 | --- | --- | --- |
+| `user_message_chunk` | Partly | `prompt`, while a session resumes. Text only |
 | `agent_message_chunk` | Yes | `text`. Text only |
 | `agent_thought_chunk` | Yes | `reasoning`. Text only |
 | `tool_call` | Yes | `request.tool_call` |
