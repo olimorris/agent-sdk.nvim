@@ -11,7 +11,7 @@ The full public API of AgentSDK. Plugins use only what's on this page.
 local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
 ```
 
-`use(opts)` returns the API your plugin calls, `sdk` on this page. It's the only way to get it.
+`use(opts)` returns the API your plugin calls, `sdk` on this page. `require("agentsdk")` has the same functions, always at the latest version, for code you don't publish.
 
 | Option | Default | |
 | --- | --- | --- |

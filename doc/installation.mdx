@@ -58,7 +58,13 @@ Every plugin shares one install, so another plugin can move your user to a newer
 
 When a release replaces part of the API, the old way keeps working for a while. See [Versions](/reference/versions) for how long, and what's covered.
 
-Without a `version`, your plugin gets the latest API, and an update can break it. Leave it out only in code you don't publish.
+You can also skip `use()` and get the latest API:
+
+```lua
+local sdk = require("agentsdk")
+```
+
+An update can then break your plugin, and AgentSDK can't warn the user that it's out of date. It suits your own config or a first try. Name a version before you publish.
 
 ## Set up an adapter to develop with
 

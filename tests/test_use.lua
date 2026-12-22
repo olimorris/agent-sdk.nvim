@@ -73,10 +73,12 @@ T["rejects a plugin with no name"] = function()
   end, "needs your plugin's name")
 end
 
-T["points a plugin that skips use() to it"] = function()
-  MiniTest.expect.error(function()
-    agentsdk.session({})
-  end, "get session from require")
+T["gives the latest API to a plugin that skips use()"] = function()
+  local latest = agentsdk.use({ plugin = "your_plugin" })
+  for _, name in ipairs({ "adapter", "log", "past_sessions", "permissions", "session" }) do
+    eq({ name, agentsdk[name] ~= nil, agentsdk[name] == latest[name] }, { name, true, true })
+  end
+  eq(agentsdk.no_such_function, nil)
 end
 
 return T
