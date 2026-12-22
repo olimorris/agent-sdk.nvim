@@ -356,6 +356,8 @@ return {
 
         if type(usage) == "table" and usage.total_tokens then
           self.temp.input_tokens = usage.total_input_tokens or 0
+          -- Gemini has no count for cache writes
+          self.temp.cache_read_input_tokens = usage.total_cached_tokens
           return usage.total_tokens
         end
       end,

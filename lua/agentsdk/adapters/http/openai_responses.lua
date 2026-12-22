@@ -365,6 +365,9 @@ return {
         if type(usage) == "table" then
           -- The session reports output tokens as the total minus this
           self.temp.input_tokens = usage.input_tokens or 0
+          local details = usage.input_tokens_details or {}
+          self.temp.cache_read_input_tokens = details.cached_tokens
+          self.temp.cache_creation_input_tokens = details.cache_write_tokens
           return usage.total_tokens or ((usage.input_tokens or 0) + (usage.output_tokens or 0))
         end
       end,

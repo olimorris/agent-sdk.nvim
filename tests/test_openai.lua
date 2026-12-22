@@ -77,7 +77,7 @@ T["streams text, then usage and done"] = function()
   local reply = session:prompt("hi"):wait(1000)
 
   eq(reply.text, "Dynamic, Flexible. \n\nIs there anything specific you would like to know about Ruby?")
-  eq(reply.usage, { input_tokens = 394, output_tokens = 18 })
+  eq(reply.usage, { input_tokens = 394, output_tokens = 18, cache_read_input_tokens = 0 })
   eq(log[#log][1], "done")
   eq(session.messages[2], { role = "llm", content = reply.text })
 end
@@ -87,7 +87,7 @@ T["a non-streaming reply goes through the same handlers"] = function()
   local reply = session:prompt("hi", { stream = false }):wait(1000)
 
   eq(reply.text, "Elegant simplicity.")
-  eq(reply.usage, { input_tokens = 343, output_tokens = 3 })
+  eq(reply.usage, { input_tokens = 343, output_tokens = 3, cache_read_input_tokens = 0 })
 end
 
 T["streamed tool calls are joined by index and answered"] = function()
@@ -218,7 +218,7 @@ T["extending"]["parse_meta turns a provider's extra fields into reasoning"] = fu
   eq(fake.calls[1].opts.url, "https://api.deepseek.com/chat/completions")
   eq(reply.text, "Elegant simplicity")
   eq(vim.startswith(reply.reasoning, "We need to explain Ruby in two words."), true)
-  eq(reply.usage, { input_tokens = 9, output_tokens = 168 })
+  eq(reply.usage, { input_tokens = 9, output_tokens = 168, cache_read_input_tokens = 0 })
 end
 
 T["extending"]["opts.reasoning changes nothing in the request"] = function()
