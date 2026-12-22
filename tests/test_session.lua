@@ -1141,4 +1141,133 @@ T["reasoning formed by the adapter is what the history keeps"] = function()
   eq(reply.reasoning, "r")
 end
 
+T["connect"] = MiniTest.new_set()
+
+---Start a session on a complete adapter whose connection opens with `open`
+local function opening(open)
+  local count = { closes = 0, connects = 0 }
+  agentsdk.setup({
+    adapters = {
+      custom = {
+        type = "http",
+        connect = function()
+          count.connects = count.connects + 1
+          return {
+            close = function()
+              count.closes = count.closes + 1
+            end,
+            open = open,
+            request = function(_, opts)
+              vim.schedule(function()
+                opts.emit({ type = "done" })
+              end)
+            end,
+          }
+        end,
+      },
+    },
+  })
+  return sdk.session({ adapter = sdk.adapter("custom") }), count
+end
+
+T["connect"]["runs no handlers, fires no User events and adds no history"] = function()
+  local log, on = recorder(ALL)
+  local events = {}
+  local id = vim.api.nvim_create_autocmd("User", {
+    pattern = "AgentSDK*",
+    callback = function(args)
+      events[#events + 1] = args.match
+    end,
+  })
+  MiniTest.finally(function()
+    vim.api.nvim_del_autocmd(id)
+  end)
+
+  local scripted, session = make({ replies = { { DONE } } }, { on = on })
+  eq(session:connect():wait(1000), true)
+  local failing = opening(function()
+    return nil, "no network"
+  end)
+  failing.on = on
+  eq({ failing:connect():wait(1000) }, { nil, "no network" })
+  vim.wait(20)
+  eq({ log, events, session.messages, #scripted.requests }, { {}, {}, {}, 0 })
+end
+
+T["connect"]["a connection without open() is connected once it's created"] = function()
+  local session, count = opening(nil)
+  eq(session:connect():wait(1000), true)
+  session:prompt({ content = "hi" }):wait(1000)
+  eq(count.connects, 1)
+end
+
+T["connect"]["an error raised while connecting is returned, and the next prompt connects again"] = function()
+  local session, count = opening(function()
+    error("no network", 0)
+  end)
+  local ok, err = session:connect():wait(1000)
+  eq({ ok, err:find("no network", 1, true) ~= nil }, { nil, true })
+  eq(count, { closes = 1, connects = 1 })
+
+  local _, prompt_err = session:prompt({ content = "hi" }):wait(1000)
+  eq({ prompt_err, count.connects }, { nil, 2 })
+end
+
+T["connect"]["a failure leaves a prompt that's using the connection alone"] = function()
+  local fail
+  local session, count = opening(function()
+    return vim.async.await(function(callback)
+      fail = callback
+    end)
+  end)
+  local task = session:connect()
+  local prompt = session:prompt({ content = "hi" })
+  vim.wait(1000, function()
+    return fail ~= nil
+  end)
+  fail(nil, "no network")
+  local _, err = prompt:wait(1000)
+  eq({ err, count.closes, (task:wait(1000)) }, { nil, 0, nil })
+end
+
+T["connect"]["an MCP server the user hasn't set up is an error"] = function()
+  local _, session = make(nil, { mcp_servers = { "missing" } })
+  local ok, err = session:connect():wait(1000)
+  eq({ ok, err:find('no MCP server named "missing"', 1, true) ~= nil }, { nil, true })
+end
+
+T["connect"]["raises on a closed session"] = function()
+  local _, session = make()
+  session:close()
+  MiniTest.expect.error(function()
+    session:connect()
+  end, "the session is closed")
+end
+
+T["connect"]["closing the session straight away connects nothing"] = function()
+  local session, count = opening(nil)
+  local task = session:connect()
+  session:close()
+  eq({ (task:wait(1000)), count.connects }, { nil, 0 })
+  vim.wait(20)
+  eq(count.connects, 0)
+end
+
+T["connect"]["a connecting or connected session can't resume, but one that failed can"] = function()
+  local _, session = make()
+  local function resume()
+    session:resume({ id = "past" })
+  end
+  local task = session:connect()
+  MiniTest.expect.error(resume, "already started")
+  task:wait(1000)
+  MiniTest.expect.error(resume, "already started")
+
+  session = opening(function()
+    return nil, "no network"
+  end)
+  session:connect():wait(1000)
+  MiniTest.expect.no_error(resume)
+end
+
 return T

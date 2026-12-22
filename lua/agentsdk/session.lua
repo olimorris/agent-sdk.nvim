@@ -30,6 +30,7 @@ local M = {}
 
 ---@class agentsdk.Connection
 ---@field close fun(self: agentsdk.Connection)
+---@field open (async fun(self: agentsdk.Connection): boolean?, string?)? Connects before there's a request to send
 ---@field request fun(self: agentsdk.Connection, opts: agentsdk.RequestOpts): fun()?
 ---@field resume (fun(self: agentsdk.Connection, opts: agentsdk.ReopenOpts): fun()?)? Reopens a past session
 
@@ -82,6 +83,7 @@ local M = {}
 ---@class agentsdk.Session
 ---@field adapter agentsdk.Adapter
 ---@field closed boolean
+---@field connecting table? The early connect in progress, which every `session:connect()` waits on
 ---@field id integer
 ---@field mcp agentsdk.MCP.Loaded? The MCP servers' tools, once the first prompt has loaded them
 ---@field mcp_servers string[]?
@@ -842,6 +844,84 @@ local function connect(session)
   close_all_on_exit()
 end
 
+---Look up the MCP servers the user gave the plugin, without starting them
+---@param session agentsdk.Session
+---@return boolean ok, string? err
+local function find_servers(session)
+  if not session.mcp_servers or session.servers then
+    return true
+  end
+  local err
+  session.servers, err = mcp_servers.find(session.mcp_servers)
+  return session.servers ~= nil, err
+end
+
+---End an early connect, and tell every task waiting on it
+---@param attempt table
+---@param session agentsdk.Session
+---@param err string?
+local function finish_connecting(attempt, session, err)
+  if attempt.finished then
+    return
+  end
+  attempt.finished, attempt.err = true, err
+  session.connecting = nil
+  for _, waiter in ipairs(attempt.waiters) do
+    waiter(err)
+  end
+end
+
+---Connect a session that has no prompt to send yet
+---@param attempt table
+---@param session agentsdk.Session
+local function start_connecting(attempt, session)
+  if attempt.finished then
+    return
+  end
+
+  local created = false
+  local function fail(err)
+    log.error(session.adapter.name, err)
+    -- The next prompt connects afresh, unless one is already using this connection
+    if created and not session.turn then
+      disconnect(session)
+    end
+    finish_connecting(attempt, session, err)
+  end
+
+  local found, find_err = find_servers(session)
+  if not found then
+    return fail(find_err)
+  end
+  if not session.connection then
+    local ok, err = pcall(connect, session)
+    if not ok then
+      return fail(tostring(err))
+    end
+    created = true
+  end
+
+  local connection = session.connection
+  if type(connection.open) ~= "function" then
+    return finish_connecting(attempt, session)
+  end
+  attempt.task = vim.async.run(function()
+    return connection:open()
+  end)
+  attempt.task:on_complete(function(crash, ok, err)
+    vim.schedule(function()
+      if attempt.finished then
+        return
+      end
+      if ok then
+        return finish_connecting(attempt, session)
+      end
+      local unknown = ("AgentSDK: the adapter %s couldn't connect"):format(tostring(session.adapter.name))
+      fail(tostring(err or crash or unknown))
+    end)
+  end)
+end
+
 local function connect_and_send(session, turn)
   if turn.finished or turn.stopping then
     return
@@ -863,12 +943,9 @@ local function start(session, turn)
   if turn.finished or turn.stopping then
     return
   end
-  if session.mcp_servers and not session.servers then
-    local err
-    session.servers, err = mcp_servers.find(session.mcp_servers)
-    if not session.servers then
-      return emit({ type = "error", message = err }, session, turn)
-    end
+  local found, err = find_servers(session)
+  if not found then
+    return emit({ type = "error", message = err }, session, turn)
   end
   -- An agent runs the servers itself
   local loads = session.servers and session.adapter.type == "http" and session.adapter.capabilities.tools
@@ -898,7 +975,7 @@ local function start(session, turn)
   end)
 end
 
----Start a session, which connects on its first prompt
+---Start a session, which connects on its first prompt or when asked
 ---@param opts agentsdk.SessionOpts
 ---@return agentsdk.Session
 function M.new(opts)
@@ -971,6 +1048,39 @@ local function run(session, turn)
   return task
 end
 
+---Connect before the first prompt, and return the task that waits for it
+---@return table task
+function Session:connect()
+  if self.closed then
+    error("AgentSDK: the session is closed", 2)
+  end
+
+  local attempt = self.connecting
+  if not attempt then
+    attempt = { finished = false, waiters = {} }
+    self.connecting = attempt
+    -- Scheduled so it belongs to no task of the plugin's, as closing one mustn't stop a connection a prompt may use
+    vim.schedule(function()
+      start_connecting(attempt, self)
+    end)
+  end
+
+  return vim.async.run(function()
+    local err = vim.async.await(function(callback)
+      -- A task can start after the connection it waits for has finished
+      if attempt.finished then
+        callback(attempt.err)
+      else
+        table.insert(attempt.waiters, callback)
+      end
+    end)
+    if err then
+      return nil, err
+    end
+    return true
+  end)
+end
+
 ---Send a prompt and return its task, which stops the reply when closed
 ---@param opts agentsdk.PromptOpts
 ---@return table task
@@ -1003,7 +1113,7 @@ function Session:resume(opts)
   if self.turn then
     error("AgentSDK: a reply is already in progress", 2)
   end
-  if self.connection or #self.messages > 0 then
+  if self.connection or self.connecting or #self.messages > 0 then
     error("AgentSDK: this session has already started, so resume in a new one", 2)
   end
   return run(self, new_resume(opts))
@@ -1059,6 +1169,13 @@ function Session:close()
     cancel_turn(self, self.turn)
   end
   disconnect(self)
+  local attempt = self.connecting
+  if attempt then
+    finish_connecting(attempt, self, "AgentSDK: the session was closed before it connected")
+    if attempt.task then
+      attempt.task:close()
+    end
+  end
 end
 
 return M

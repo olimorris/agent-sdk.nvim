@@ -35,7 +35,7 @@ AgentSDK is a headless library that does this once. Users configure their adapte
 - Take the user's choice as one `adapter` option: a name, or `{ name = ..., model = ... }`
 - May override the model for a session
 - May read an adapter's `name`, `type` (`"http"` or `"acp"`) and capabilities (tools, vision, reasoning, models). Capabilities are read-only
-- `capabilities.models` is empty until the SDK knows the models: for an ACP agent, until a session has started. An HTTP adapter starts with the keys of its `models` map. `openai`'s `handlers.lifecycle.fetch_models` asks the endpoint's `/models` on a session's first prompt, without holding up the prompt, and replaces the session adapter's list with what it gets. A failure keeps the static list and goes only to the debug log. An extension through `base` inherits the fetcher, and setting `models` drops it unless the extension sets its own
+- `capabilities.models` is empty until the SDK knows the models: for an ACP agent, until a session has connected. An HTTP adapter starts with the keys of its `models` map. `openai`'s `handlers.lifecycle.fetch_models` asks the endpoint's `/models` when a session connects, without holding up the prompt, and replaces the session adapter's list with what it gets. A failure keeps the static list and goes only to the debug log. An extension through `base` inherits the fetcher, and setting `models` drops it unless the extension sets its own
 - `adapter:has_model(model)` returns `false` only when the adapter knows its models and `model` isn't one of them, so a plugin never warns about a model it can't check yet
 - May deep copy an adapter's config and change the copy. They can never change the user's config
 
@@ -53,7 +53,8 @@ The SDK is the connection layer only:
 Every adapter is used through a session and `session:prompt()`.
 
 - `sdk.session({ adapter, model, system_prompt, on })` takes the adapter object, not its name, so a plugin can pass a modified deep copy
-- `sdk.session()` returns straight away. Nothing is sent until the first prompt
+- `sdk.session()` returns straight away. Nothing is sent until the first prompt, or `session:connect()`
+- `session:connect()` connects before the first prompt, for a plugin that shows the models when a chat opens. It returns a task that ends with `true` or `nil, err`, and runs no handlers. The first prompt uses the same connection ([0036](adr/0036-a-session-connects-on-its-first-prompt-or-earlier-if-the.md))
 - Handlers in `on` apply to every prompt in the session. Handlers passed to `session:prompt()` replace the session's handler for that event, for that prompt only
 - A prompt is a string, or a list of content blocks (`{ type = "text", text = ... }`)
 - `session:prompt()` returns a `vim.async` task. Closing it stops the reply
@@ -75,7 +76,7 @@ Every adapter is used through a session and `session:prompt()`.
 
 - The agent owns its history. `session.messages` is a read-only record of what the SDK saw, as in CodeCompanion, and is never sent back to the agent
 - `session:set_messages(...)` changes nothing and returns `false, err`. It doesn't raise, so a plugin that was only tested on HTTP keeps working on an agent
-- One agent process per session, started on the first prompt. The SDK kills it when the session ends and on `VimLeavePre`
+- One agent process per session, started on the first prompt or by `session:connect()`. The SDK kills it when the session ends and on `VimLeavePre`
 - `sdk.past_sessions(adapter)` lists the past sessions on either transport, and `session:resume({ id })` reopens one, replaying it through the plugin's handlers ([0030](adr/0030-a-past-session-replays-through-the-plugins-handlers.md))
 - `system_prompt` is added to the agent's own instructions. On HTTP, it is the whole system prompt
 - An agent is never told the editor can run terminals. It's told the editor can read or write text files only when the session's `on` has `on.request.read_file` or `on.request.write_file`, decided once when the agent starts

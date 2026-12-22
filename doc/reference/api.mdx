@@ -1,7 +1,7 @@
 ---
 title: "AgentSDK Lua API reference"
 sidebarTitle: "API"
-description: "Every public function, field, and handler in AgentSDK: use, setup, adapter, session, prompt, ask, close, handlers, and the rules they follow."
+description: "Every public function, field, and handler in AgentSDK: use, setup, adapter, session, connect, prompt, ask, close, handlers, and the rules they follow."
 keywords: ["api", "reference", "setup", "adapter", "session", "handlers", "data"]
 ---
 
@@ -49,9 +49,9 @@ The `http` options apply only to HTTP adapters. ACP agents make their own reques
 
 `capabilities.reasoning` is `true` when the adapter can deliver reasoning to your [`reasoning`](#reasoning) handler. The current model may still send none. It's `false` on `openai`, as Chat Completions has no standard field for reasoning. An extension that reads a provider's own field [sets it to `true`](/configure/custom-adapters#say-what-the-adapter-supports).
 
-`capabilities.tools` is `true` when the adapter's model can call your plugin's tools. For an ACP agent, it's `false` until the first prompt has started the agent, and stays `false` if the agent [can't call them](/reference/tool-calls#acp-agents).
+`capabilities.tools` is `true` when the adapter's model can call your plugin's tools. For an ACP agent, it's `false` until the session has connected, and stays `false` if the agent [can't call them](/reference/tool-calls#acp-agents).
 
-`capabilities.models` is empty until the SDK knows the models. For an ACP agent, that's once a session has started. An HTTP adapter lists the models in its config. `openai` replaces that list with the endpoint's models on the session's first prompt, and so does an adapter that extends it without its own `models`. The new list lands on the adapter object you passed to `sdk.session()`. If that request fails, the list stays as it was. `has_model()` never returns `false` for a model it can't check yet, so a plugin never warns the user wrongly.
+`capabilities.models` is empty until the SDK knows the models. For an ACP agent, that's once the session has connected. An HTTP adapter lists the models in its config. `openai` replaces that list with the endpoint's models when the session connects, and so does an adapter that extends it without its own `models`. The new list lands on the adapter object you passed to `sdk.session()`. If that request fails, the list stays as it was. `has_model()` never returns `false` for a model it can't check yet, so a plugin never warns the user wrongly.
 
 ## Sessions
 
@@ -69,14 +69,15 @@ local session = sdk.session({
 })
 ```
 
-`sdk.session()` returns straight away. Nothing is sent until the first prompt.
+`sdk.session()` returns straight away. Nothing is sent until the first prompt, unless you call `session:connect()`.
 
 | Call | |
 | --- | --- |
+| `session:connect()` | Optional. [Connects before the first prompt](/reference/sessions#connect-before-the-first-prompt) and returns a `vim.async` task, which finishes with `true` or `nil, err`. Closing the task only stops the wait. Added in 0.2 |
 | `session:prompt(opts)` | Sends a prompt and returns a `vim.async` task. Closing the task stops the reply |
 | `session:ask(opts)` | The same, inside a `vim.async` task. Returns `reply, err` |
 | `session:resume(opts)` | Reopens a [past session](#past-sessions) and returns a `vim.async` task. Only in a session that hasn't started |
-| `session:close()` | Stops any reply in progress and ends the session. For ACP, stops the agent's process |
+| `session:close()` | Stops any reply in progress, or connecting, and ends the session. For ACP, stops the agent's process |
 | `session.id` | A number that identifies the session, as in [User events](/reference/events) |
 | `session.adapter` | The adapter the session uses, read-only |
 | `session.model` | The model the session asks for, read-only. `nil` when neither the plugin nor the adapter names one |

@@ -1106,4 +1106,153 @@ T["the ACP support page lists exactly the methods the SDK uses as supported"] = 
   eq(documented, used)
 end
 
+T["connect"] = MiniTest.new_set()
+
+---Wait until the agent has been sent a method
+local function sent(method)
+  vim.wait(1000, function()
+    return #agent.methods(method) > 0
+  end)
+  eq(#agent.methods(method), 1)
+end
+
+T["connect"]["starts the agent's session with no prompt, and reports its models and tool support"] = function()
+  agent.mcp_capabilities = { acp = true }
+  agentsdk.setup({
+    adapters = { agent = acp() },
+    mcp_servers = { db = { command = { vim.v.progpath, "--serve" } } },
+  })
+  local session = sdk.session({
+    adapter = sdk.adapter("agent"),
+    mcp_servers = { "db" },
+    tools = { { name = "weather", description = "Get the weather" } },
+  })
+  eq({ session.adapter.capabilities.models, session.adapter.capabilities.tools }, { {}, false })
+
+  local ok, err = session:connect():wait(1000)
+  eq({ ok, err }, { true, nil })
+  eq(#agent.methods("session/prompt"), 0)
+  eq(session.adapter.capabilities.models, { "opus", "sonnet" })
+  eq(session.adapter.capabilities.tools, true)
+  local servers = vim.tbl_map(function(server)
+    return server.name
+  end, agent.methods("session/new")[1].params.mcpServers)
+  eq(servers, { "db", "agentsdk" })
+end
+
+T["connect"]["the first prompt uses the open connection, and connecting again starts nothing"] = function()
+  agent.on_prompt = finish
+  local session = make()
+  local first, second = session:connect(), session:connect()
+  eq({ first:wait(1000), second:wait(1000) }, { true, true })
+  eq(session:connect():wait(1000), true)
+
+  local _, err = session:prompt({ content = "hi" }):wait(1000)
+  eq(err, nil)
+  eq({ #agent.spawns, #agent.methods("session/new"), #agent.methods("session/prompt") }, { 1, 1, 1 })
+end
+
+T["connect"]["a prompt sent while connecting waits for the same agent, with its options applied"] = function()
+  agent.on_prompt = finish
+  local session = make({ model = "sonnet" })
+  local task = session:connect()
+  sent("session/set_config_option")
+  local _, err = session:prompt({ content = "hi" }):wait(1000)
+
+  eq({ task:wait(1000), err }, { true, nil })
+  eq({ #agent.spawns, #agent.methods("session/new") }, { 1, 1 })
+end
+
+T["connect"]["a prompt isn't sent until the agent has answered the options"] = function()
+  agent.silent["session/set_config_option"] = true
+  local session = make({ model = "sonnet" })
+  session:connect()
+  sent("session/set_config_option")
+  session:prompt({ content = "hi" })
+  vim.wait(50)
+  eq(#agent.methods("session/prompt"), 0)
+  session:close()
+end
+
+T["connect"]["joins a prompt that's already connecting"] = function()
+  agent.on_prompt = finish
+  local session = make()
+  local prompt = session:prompt({ content = "hi" })
+  eq(session:connect():wait(1000), true)
+  prompt:wait(1000)
+  eq({ #agent.spawns, #agent.methods("session/new") }, { 1, 1 })
+end
+
+T["connect"]["a failure returns its message, and the next prompt connects again"] = function()
+  agent.session_new_error = "Overloaded"
+  local session = make()
+  local ok, err = session:connect():wait(1000)
+  eq({ ok, err }, { nil, "AgentSDK: the agent couldn't start a session: Overloaded" })
+  eq(agent.job.killed, "sigterm")
+
+  agent.session_new_error = nil
+  agent.on_prompt = finish
+  local _, prompt_err = session:prompt({ content = "hi" }):wait(1000)
+  eq(prompt_err, nil)
+  eq(#agent.spawns, 2)
+end
+
+T["connect"]["an agent that exits while its options are set is started again on the next prompt"] = function()
+  for _, with_prompt in ipairs({ false, true }) do
+    agent.sent, agent.spawns = {}, {}
+    agent.silent["session/set_config_option"] = true
+    local session = make({ model = "sonnet" })
+    local task = session:connect()
+    sent("session/set_config_option")
+    local prompt = with_prompt and session:prompt({ content = "one" })
+    vim.wait(20)
+    agent.exit(1, "crashed\n")
+    local ok, err = task:wait(1000)
+    eq({ ok, err:find("the agent exited with code 1: crashed", 1, true) ~= nil }, { nil, true })
+    if prompt then
+      eq(select(2, prompt:wait(1000)).message, err)
+    end
+
+    agent.silent["session/set_config_option"] = nil
+    agent.on_prompt = finish
+    local _, again = session:prompt({ content = "two" }):wait(1000)
+    eq(again, nil)
+    eq(#agent.spawns, 2)
+  end
+end
+
+T["connect"]["closing the session stops the agent and finishes the task"] = function()
+  agent.silent.initialize = true
+  local session = make()
+  local task = session:connect()
+  sent("initialize")
+  session:close()
+  local ok, err = task:wait(1000)
+  eq({ ok, err }, { nil, "AgentSDK: the session was closed before it connected" })
+  eq(agent.job.killed, "sigterm")
+end
+
+T["connect"]["closing the session while a credential is read starts no agent"] = function()
+  local session = make(nil, acp({ env = { TOKEN = "cmd:sleep 0.1; printf slow-token" } }))
+  local task = session:connect()
+  vim.wait(20)
+  session:close()
+  eq((task:wait(1000)), nil)
+  vim.wait(250)
+  eq(#agent.spawns, 0)
+end
+
+T["connect"]["closing the task leaves the agent connecting"] = function()
+  agent.on_prompt = finish
+  local session = make()
+  local outer = vim.async.run(function()
+    vim.async.await(session:connect())
+  end)
+  vim.wait(5)
+  outer:close()
+  eq(session:connect():wait(1000), true)
+  session:prompt({ content = "hi" }):wait(1000)
+  eq({ #agent.spawns, #agent.methods("session/new"), agent.job.killed }, { 1, 1, nil })
+end
+
 return T
