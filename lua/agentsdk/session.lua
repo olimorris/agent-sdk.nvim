@@ -1,4 +1,5 @@
 local log = require("agentsdk.log")
+local mcp_servers = require("agentsdk.mcp.servers")
 local store = require("agentsdk.store")
 
 local M = {}
@@ -53,6 +54,7 @@ local M = {}
 
 ---@class agentsdk.SessionOpts
 ---@field adapter agentsdk.Adapter
+---@field mcp_servers string[]? The names of the MCP servers the user gave the plugin
 ---@field mode string?
 ---@field model string?
 ---@field on agentsdk.Handlers?
@@ -80,6 +82,8 @@ local M = {}
 ---@field adapter agentsdk.Adapter
 ---@field closed boolean
 ---@field id integer
+---@field mcp agentsdk.MCP.Loaded? The MCP servers' tools, once the first prompt has loaded them
+---@field mcp_servers string[]?
 ---@field messages table[]
 ---@field mode string?
 ---@field model string?
@@ -121,6 +125,8 @@ end
 
 -- What a model or agent is told, as the Lua error can hold paths and other details from the user's machine
 local HANDLER_FAILED = "The plugin failed while handling this request"
+
+local NOT_ALLOWED = "This tool call wasn't allowed"
 
 ---@return boolean ok
 local function call(arg, handler)
@@ -170,7 +176,7 @@ local function normalise(content)
 end
 
 local function new_round()
-  return { text = {}, reasoning = {}, tool_calls = {}, results = {}, owed = 0, answered = 0 }
+  return { text = {}, reasoning = {}, tool_calls = {}, results = {}, mcp_calls = {}, owed = 0, answered = 0 }
 end
 
 -- Reopens a past session, whose events are the old conversation rather than a reply
@@ -192,6 +198,16 @@ local function new_resume(opts)
   }
 end
 
+---The plugin's tools and the MCP servers', or nil when there are none
+---@param session agentsdk.Session
+---@return agentsdk.Tool[]?
+local function all_tools(session)
+  if not session.mcp then
+    return session.tools
+  end
+  return vim.list_extend(vim.list_extend({}, session.tools or {}), session.mcp.tools)
+end
+
 ---@param opts agentsdk.PromptOpts
 ---@param session agentsdk.Session
 ---@return table
@@ -208,6 +224,7 @@ local function new_turn(opts, session)
     tool_calls = {},
     round = new_round(),
     messages = { { role = "user", content = opts.content } },
+    mcp_tasks = {},
   }
   turn.request = {
     content = normalise(opts.content),
@@ -216,7 +233,7 @@ local function new_turn(opts, session)
     stream = turn.stream,
     system_prompt = session.system_prompt,
     thought_level = session.thought_level,
-    tools = session.tools,
+    tools = all_tools(session),
   }
   if session.adapter.type == "http" then
     turn.request.messages = vim.deepcopy(session.messages)
@@ -476,7 +493,7 @@ local function send_tool_results(session, turn)
     stream = turn.stream,
     system_prompt = session.system_prompt,
     thought_level = session.thought_level,
-    tools = session.tools,
+    tools = all_tools(session),
   }
   send(session, turn)
 end
@@ -522,6 +539,10 @@ local function end_round(raw, session, turn)
     return finish(session, turn, nil, build_reply(turn))
   end
   flush(session, turn)
+  -- After the flush, so the plugin hears about a call before it's asked to allow it
+  for _, start_call in ipairs(round.mcp_calls) do
+    start_call()
+  end
   send_tool_results(session, turn)
 end
 
@@ -537,6 +558,54 @@ local function update_tool_call(turn, update)
   end
 end
 
+local request_permission
+
+---Run a call to an MCP server's tool, once the user or the plugin allows it
+---@param opts { answer: fun(content: any, is_error: boolean?), call: table, tool: agentsdk.MCP.Tool }
+---@param session agentsdk.Session
+---@param turn table
+local function run_mcp_call(opts, session, turn)
+  local answer, tool_call, tool = opts.answer, opts.call, opts.tool
+  local function run_tool()
+    if turn.finished or turn.stopping then
+      return
+    end
+    local task = vim.async.run(function()
+      return tool.client:call({ arguments = tool_call.arguments, name = tool.name })
+    end)
+    table.insert(turn.mcp_tasks, task)
+    task:on_complete(function(crash, result, err)
+      -- Outside the task, as the request that follows would end with it
+      vim.schedule(function()
+        if result then
+          answer(result.content, result.is_error or nil)
+        else
+          answer(tostring(err or crash), true)
+        end
+      end)
+    end)
+  end
+
+  if tool.allowed then
+    return run_tool()
+  end
+  request_permission({
+    type = "permission_request",
+    tool_call = vim.deepcopy(tool_call),
+    options = {
+      { id = "allow", name = "Allow", kind = "allow_once" },
+      { id = "reject", name = "Reject", kind = "reject_once" },
+    },
+    respond = function(option_id)
+      if option_id == "allow" then
+        run_tool()
+      else
+        answer(NOT_ALLOWED, true)
+      end
+    end,
+  }, session, turn)
+end
+
 local function tool_call_event(raw, session, turn)
   -- The adapter's opaque `_data` goes back in the history's call, and never to the plugin
   local data = raw._data
@@ -545,6 +614,12 @@ local function tool_call_event(raw, session, turn)
   -- An agent's call to one of the plugin's tools carries its own way to answer
   local respond, fail = raw.respond, raw.fail
   raw.respond, raw.fail = nil, nil
+  local http = session.adapter.type == "http"
+  local mcp_tool = http and not turn.resume and session.mcp and session.mcp.by_name[raw.name] or nil
+  if mcp_tool then
+    -- What an agent sends for an MCP tool
+    raw.kind, raw.title = "other", ("%s (%s)"):format(mcp_tool.name, mcp_tool.client.name)
+  end
   local tool_call = vim.tbl_extend("force", {}, raw)
   tool_call.type = nil
   local round = turn.round
@@ -554,10 +629,9 @@ local function tool_call_event(raw, session, turn)
   round.data[index] = data
   turn.tool_calls[#turn.tool_calls + 1] = vim.deepcopy(tool_call)
 
-  local http = session.adapter.type == "http"
+  local function ignore() end
   -- A replayed call has already run, so running it again could change the user's files
   if turn.resume or (not http and not respond) then
-    local function ignore() end
     return vim.tbl_extend("force", raw, { needs_result = false, respond = ignore, fail = ignore })
   end
 
@@ -587,6 +661,13 @@ local function tool_call_event(raw, session, turn)
     end
   end
 
+  if mcp_tool then
+    table.insert(round.mcp_calls, function()
+      run_mcp_call({ answer = answer, call = tool_call, tool = mcp_tool }, session, turn)
+    end)
+    return vim.tbl_extend("force", raw, { needs_result = false, respond = ignore, fail = ignore })
+  end
+
   return vim.tbl_extend("force", raw, {
     needs_result = true,
     respond = function(content)
@@ -609,7 +690,7 @@ local function reject(options, respond)
   respond(nil)
 end
 
-local function request_permission(raw, session, turn)
+function request_permission(raw, session, turn)
   local transport_respond = raw.respond
   local responded = false
   local function respond(option_id)
@@ -735,6 +816,9 @@ local function cancel_turn(session, turn)
   if turn.cancel then
     pcall(turn.cancel)
   end
+  for _, task in ipairs(turn.mcp_tasks or {}) do
+    task:close()
+  end
   enqueue(stopped_event(), session, turn)
 end
 
@@ -755,7 +839,7 @@ local function connect(session)
   close_all_on_exit()
 end
 
-local function start(session, turn)
+local function connect_and_send(session, turn)
   if turn.finished or turn.stopping then
     return
   end
@@ -767,6 +851,47 @@ local function start(session, turn)
     end
   end
   send(session, turn)
+end
+
+---Send a turn, once the session's MCP servers have listed their tools
+---@param session agentsdk.Session
+---@param turn table
+local function start(session, turn)
+  if turn.finished or turn.stopping then
+    return
+  end
+  if turn.resume or session.mcp or not session.mcp_servers then
+    return connect_and_send(session, turn)
+  end
+
+  local servers, err = mcp_servers.find(session.mcp_servers)
+  if not servers then
+    return emit({ type = "error", message = err }, session, turn)
+  end
+  if session.adapter.type ~= "http" or not session.adapter.capabilities.tools then
+    return connect_and_send(session, turn)
+  end
+
+  local task = vim.async.run(function()
+    return mcp_servers.load(servers)
+  end)
+  turn.cancel = function()
+    task:close()
+  end
+  task:on_complete(function(crash, loaded)
+    vim.schedule(function()
+      if turn.finished or turn.stopping then
+        return
+      end
+      turn.cancel = nil
+      if not loaded then
+        return emit({ type = "error", message = "AgentSDK: " .. tostring(crash) }, session, turn)
+      end
+      session.mcp = loaded
+      turn.request.tools = all_tools(session)
+      connect_and_send(session, turn)
+    end)
+  end)
 end
 
 ---Start a session, which connects on its first prompt
@@ -788,11 +913,16 @@ function M.new(opts)
     end
   end
 
+  if opts.mcp_servers ~= nil and not vim.islist(opts.mcp_servers) then
+    error('AgentSDK: mcp_servers must be a list of names, like { "fetch" }', 2)
+  end
+
   last_id = last_id + 1
   return setmetatable({
     adapter = adapter,
     closed = false,
     id = last_id,
+    mcp_servers = opts.mcp_servers and vim.deepcopy(opts.mcp_servers),
     messages = {},
     mode = opts.mode,
     model = opts.model or adapter.model,

@@ -1,5 +1,5 @@
 -- An MCP server, run by the tests as `nvim -l tests/fake_mcp.lua` so they cover a real process
--- MCP_ERA picks how it speaks, and MCP_LOG is a file that gets every line it's sent
+-- MCP_LIST names the tools it offers, MCP_ERA picks how it speaks, and MCP_LOG is a file that gets every line it's sent
 local era, path = os.getenv("MCP_ERA") or "modern", os.getenv("MCP_LOG")
 
 local function send(message)
@@ -59,6 +59,11 @@ local function on_request(message)
     return send({ id = id, result = { protocolVersion = params.protocolVersion, capabilities = { tools = {} } } })
   elseif legacy and not initialized or era == "modern" and not modern then
     return send({ id = id, error = { code = -32600, message = "Not ready" } })
+  elseif method == "tools/list" and os.getenv("MCP_LIST") then
+    local listed = vim.tbl_map(function(name)
+      return { name = name, inputSchema = { type = "object" } }
+    end, vim.split(os.getenv("MCP_LIST"), ","))
+    return send({ id = id, result = { tools = listed } })
   elseif method == "tools/list" then
     return send({ id = id, result = PAGES[params.cursor or "first"] })
   elseif method == "tools/call" and params.name == "crash" then

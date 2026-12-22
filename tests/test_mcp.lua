@@ -120,11 +120,11 @@ T["a missing command is an error, not a crash"] = function()
   eq(vim.startswith(err, "the MCP server gone couldn't start: "), true)
 end
 
-T["a crash fails the call with the reason, and the next call restarts the server"] = function()
+T["a crash fails the call without the server's stderr, and the next call restarts the server"] = function()
   local client = connect()
   local result, err = call(client, "crash")
   eq(result, nil)
-  eq(err, "the MCP server fake exited with code 3: out of memory")
+  eq(err, "the MCP server fake exited with code 3")
   eq(call(client, "echo", { text = "back" }).is_error, false)
   eq(#sent("server/discover"), 2)
 end

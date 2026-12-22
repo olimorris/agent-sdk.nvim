@@ -258,8 +258,9 @@ function Client:_on_exit(opts)
     return
   end
   local last = vim.trim(self._stderr):match("([^\n]*)$")
-  local message = self:_error(("exited with code %d%s"):format(opts.code, last ~= "" and ": " .. last or ""))
-  log.warn(message)
+  local message = self:_error(("exited with code %d"):format(opts.code))
+  -- Only logged, as the message can reach a model and stderr can hold a credential
+  log.warn(message, last)
   self:_reset(message)
 end
 

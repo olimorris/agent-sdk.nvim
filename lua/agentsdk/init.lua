@@ -6,6 +6,7 @@ local M = {}
 ---@field adapters? table<string, table|string>
 ---@field http? agentsdk.Config.HTTP Options for every HTTP adapter request, which ACP agents ignore
 ---@field log_level? vim.log.levels|"trace"|"debug"|"info"|"warn"|"error"|"off"
+---@field mcp_servers? table<string, agentsdk.Config.MCPServer>
 
 ---@class agentsdk.Config.HTTP
 ---@field allow_insecure? boolean Skip TLS certificate checks. Becomes curl's --insecure. Default false
@@ -22,13 +23,14 @@ local function to_level(level)
   end
 end
 
----Configure the user's adapters, HTTP options and log level
+---Configure the user's adapters, MCP servers, HTTP options and log level
 ---@param opts agentsdk.Config?
 ---@return boolean ok, string|nil err
 function M.setup(opts)
   opts = opts or {}
   adapters.configure(opts.adapters)
   require("agentsdk.utils.curl").configure(opts.http)
+  require("agentsdk.mcp.servers").configure(opts.mcp_servers)
   if opts.log_level ~= nil then
     local level = to_level(opts.log_level)
     if not level then
