@@ -61,6 +61,23 @@ T["an unset env variable isn't passed to the agent as its own name"] = function(
   eq(agent.spawns[1].opts.env, { AGENTSDK_SET = "token" })
 end
 
+T["an env value set to an empty string reaches the agent as an empty string"] = function()
+  agent.on_prompt = finish
+  make(nil, acp({ env = { AGENTSDK_EMPTY = "" } })):prompt({ content = "hi" }):wait(1000)
+  eq(agent.spawns[1].opts.env, { AGENTSDK_EMPTY = "" })
+end
+
+T["an env value that resolves to an empty string isn't passed to the agent"] = function()
+  agent.on_prompt = finish
+  local env = {
+    AGENTSDK_EMPTY = function()
+      return ""
+    end,
+  }
+  make(nil, acp({ env = env })):prompt({ content = "hi" }):wait(1000)
+  eq(agent.spawns[1].opts.env, {})
+end
+
 T["auth"] = MiniTest.new_set()
 
 T["auth"]["without an auth method the agent signs in with what it has"] = function()

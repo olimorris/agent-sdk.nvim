@@ -227,7 +227,10 @@ function M.get_env_vars(opts)
 
   for k, v in pairs(adapter.env or {}) do
     local value, err
-    if type(v) == "string" and is_cmd(v) then
+    if v == "" then
+      -- As a schema path, an empty string would resolve to the adapter itself
+      value = v
+    elseif type(v) == "string" and is_cmd(v) then
       value, err = run_cmd({ var = v, timeout = opts.timeout or 30000 })
     elseif type(v) == "string" and is_file(v) then
       value, err = read_file(v)
