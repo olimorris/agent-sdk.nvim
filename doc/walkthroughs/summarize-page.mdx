@@ -9,7 +9,9 @@ This page builds a web page summarizer in **61 lines of Lua**.
 
 A model over HTTP can't open a link. You could write a tool that downloads a page and turns it into text, but there's already an [MCP server](/configure/mcp-servers) that does.
 
-An **MCP server** is a program that offers tools to a model. The user sets one up in AgentSDK, then chooses which plugins get it. AgentSDK does the rest, so there's no MCP code in your plugin.
+The [Model Context Protocol](https://modelcontextprotocol.io) (MCP) is a standard way to give a model tools, so you can use one somebody else has written instead of writing your own. An **MCP server** is a program that offers those tools.
+
+The user sets up a server in AgentSDK, then chooses which plugins get it. AgentSDK does the rest, so there's no MCP code in your plugin.
 
 The user runs `:Summarize` with a link, and a summary appears below the cursor:
 
