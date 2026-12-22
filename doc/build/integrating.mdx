@@ -19,8 +19,9 @@ Use only the API in the [reference](/reference/api). When the plugin needs somet
     - Where the reply goes, and whether it streams or must arrive whole (because the plugin parses it)
     - Whether the user can ask a follow-up, or stop a reply
     - What ends it
+    - Whether the user can [come back to it later](/reference/sessions#resuming-a-past-session)
 
-    **Done when** every feature that talks to a model maps to a conversation with all four answered.
+    **Done when** every feature that talks to a model maps to a conversation with all five answered.
   </Step>
   <Step title="Add the user's config">
     Add one `adapter` option to the plugin's setup. It takes the adapter's name as a string, or a table with a name and a model:
@@ -30,7 +31,7 @@ Use only the API in the [reference](/reference/api). When the plugin needs somet
     require("your_plugin").setup({ adapter = { name = "claude", model = "claude-opus-5" } })
     ```
 
-    The name is the one the user gave the adapter in `agentsdk.setup()`. If conversations need different adapters, give each its own option with the same shape. In the plugin's README, show the user both forms and link to [Configure adapters](/configure/adapters).
+    The name is the one the user gave the adapter in `agentsdk.setup()`. API keys, URLs and adapter definitions live there, so your plugin's config holds only the name and the model. If conversations need different adapters, give each its own option with the same shape. In the plugin's README, show the user both forms and link to [Configure adapters](/configure/adapters).
 
     `sdk.adapter()` takes only the name, so [unpack the table](/configure/adapters#choosing-a-model-in-a-plugin) in your plugin.
 
@@ -41,7 +42,7 @@ Use only the API in the [reference](/reference/api). When the plugin needs somet
 
     1. Resolve the adapter with `sdk.adapter(name)`. If it returns `nil, err`, show `err` with `vim.notify` at `ERROR` and stop
     2. If the user set a model, check it with `adapter:has_model(model)` and warn if it returns `false`. Pass it to `sdk.session()` as `model`
-    3. Turn off features the adapter can't support, using `adapter.capabilities`. `capabilities.reasoning` says whether the adapter can deliver reasoning, not whether the current model reasons
+    3. Turn off features the adapter can't support, using `adapter.capabilities`. `capabilities.reasoning` says whether the adapter can deliver reasoning, not whether the current model reasons. Leave tools on for an agent, as `capabilities.tools` is `false` until its first prompt
     4. Start a session with `sdk.session()`, with the session's handlers in `on`, and the conversation's [tools](/reference/tool-calls) in `tools` if the model needs to call any
 
     Resolve the adapter when the conversation starts, not in the plugin's setup. The user may call `agentsdk.setup()` after the plugin's.

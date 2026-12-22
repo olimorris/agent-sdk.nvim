@@ -7,8 +7,8 @@ keywords: ["errors", "troubleshooting", "timed out", "curl", "agent exited", "er
 
 An error reaches your plugin in one of three ways:
 
-- **Returned**, as `nil, err` from `sdk.adapter()` or `false, err` from `setup()` and `session:set_messages()`
-- **In the `error` handler**, as `data.message`, when a prompt fails
+- **Returned**, as `nil, err` from `sdk.adapter()` and `sdk.past_sessions()`, or `false, err` from `setup()` and `session:set_messages()`
+- **In the `error` handler**, as `data.message`, when a prompt or a resume fails
 - **Raised**, when your plugin breaks one of the API's rules
 
 Many start with `AgentSDK:`, left out below. A `...` stands for text that varies. To see what was sent before a failure, turn up the [log](/configure/logging).
@@ -60,6 +60,18 @@ These end the first prompt that needs the credential. See [Credentials](/configu
 | `The agent declined this request` | The agent refused to answer. Change the prompt |
 | `the agent ended its turn without a stop reason` | The agent broke ACP. Update the agent |
 
+## Past sessions
+
+Returned by `sdk.past_sessions()`, or in the `error` handler from `session:resume()`. Any error in [ACP agents](#acp-agents) can arrive here too, as both start the agent.
+
+| Error | Cause and fix |
+| --- | --- |
+| `the adapter ... doesn't keep past sessions` or `the adapter ... can't reopen past sessions` | It's a [complete adapter](/configure/custom-adapters#write-a-complete-adapter) for an agent, and doesn't supply `past_sessions` or `connection:resume()` |
+| `couldn't reopen the session: ...` | A session the SDK saved is missing or damaged. The reason follows |
+| `the agent can't list its past sessions` or `the agent can't reopen past sessions` | The agent doesn't support it. Updating the agent may help |
+| `the agent couldn't list its past sessions: ...` | The agent's own message follows |
+| `the agent couldn't reopen the session: ...` | The agent's own message follows. Often the session was deleted, or belongs to another directory |
+
 ## Stopped replies
 
 `The reply was stopped` means your plugin closed the task or the session. `The agent stopped the reply` means the agent did. Both have `data.cancelled` set to `true`, so your handler can skip them.
@@ -73,8 +85,11 @@ These are bugs in the plugin, so they're raised where the call was made:
 | `sdk.session() needs an adapter from sdk.adapter()` | Pass the adapter itself, not its name |
 | `adapter has no connect function` | The adapter has no `base`, and no `type` or `connect`. See [Write an adapter](/configure/custom-adapters#write-a-complete-adapter) |
 | `tool "..." needs a description`, or another message about `tools` | Fix the [tool's definition](/reference/tool-calls#giving-the-model-your-tools) |
-| `a reply is already in progress` | Wait for `done` or `error` before the next `prompt()`, `ask()` or `set_messages()` |
+| `a reply is already in progress` | Wait for `done` or `error` before the next `prompt()`, `ask()`, `resume()` or `set_messages()` |
 | `the session is closed` | Start a new session |
+| `sdk.past_sessions() needs an adapter from sdk.adapter()` | Pass the adapter itself, not its name |
+| `session:resume() needs the id of a session from sdk.past_sessions()` | Pass `{ id = ... }` |
+| `this session has already started, so resume in a new one` | Call `resume()` on a session that has sent no prompt |
 
 `session:set_messages()` doesn't raise on an ACP agent. It returns `false` and `an ACP agent owns its history, so the messages were not changed`.
 

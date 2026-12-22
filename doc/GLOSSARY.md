@@ -111,6 +111,14 @@ _Avoid_: Thinking, thoughts, except in a **provider's** own names
 A **reply** that ended early because the **plugin** or the **agent** stopped it. Its field is `data.cancelled`.
 _Avoid_: Aborted, killed, interrupted
 
+**Past session**:
+A **session** that was kept after it ended and can be resumed. An **agent** keeps its own, and the SDK keeps an HTTP one when the **plugin** asks.
+_Avoid_: Saved chat, old session, thread
+
+**Resume**:
+To reopen a **past session**, so the next **prompt** carries on from it.
+_Avoid_: Load, restore, continue
+
 **Failed prompt**:
 A **prompt** that ended in an `error`. It adds only its finished **tool calls** to the **history**, with the **prompt** they belong to.
 _Avoid_: Failed request, failed message
@@ -134,7 +142,7 @@ Something a **handler** must answer before the **reply** carries on, such as a *
 _Avoid_: Question, callback
 
 **Tool call**:
-A model or **agent** using a tool. Over HTTP the **plugin** runs the tool. Over ACP the **agent** does.
+A model or **agent** using a tool. The **plugin** runs its own tools, and an **agent** runs the ones it came with.
 _Avoid_: Function call, tool use
 
 **Permission request**:

@@ -12,7 +12,7 @@ AgentSDK is a headless library that does this once. Users configure their adapte
 - Built for Oli's plugins first, starting with [bottleneck.nvim](../bottleneck.nvim), then for other plugin authors
 - Requires Neovim 0.13 or later because it is built on `vim.async`
 - The Lua module is `agentsdk`
-- `README.md` introduces the SDK and links to the docs site. `INTEGRATING.md` is the full reference, written for a plugin author to hand to their coding agent
+- `README.md` introduces the SDK and links to the docs site. Plugin authors hand their coding agent the prompt in `build/quickstart.mdx`, which sends it to the integration checklist and the site's `llms.txt`
 - The reasons behind the decisions in this document are recorded in [adr/](adr/)
 
 ## Relationship to CodeCompanion
@@ -65,6 +65,7 @@ Every adapter is used through a session and `session:prompt()`.
 - The plugin sends prompts and tool results. The SDK adds the assistant's reply to the history when the request is done
 - Plugins read `session.messages` and change it only with `session:set_messages(...)`
 - History is stored in CodeCompanion's provider-neutral message format and converted per adapter on every request
+- `save = true` writes the history to disk after each reply, so HTTP sessions can be resumed as an agent's can ([0032](adr/0032-http-and-acp-get-the-same-capabilities-where-its-sensible.md))
 - Reasoning is stored as CodeCompanion stores it, with provider data such as Anthropic's or Gemini's signature in `reasoning._data`, and adapters rebuild the provider's blocks from it
 - A tool call can carry provider data too: an adapter's `format_calls` puts it in the call's `_data`, such as Gemini's tool call signature. The session keeps it on the history's `tools.calls[i]._data` and never shows it to the plugin in the `tool_call` event or the reply
 - Tool call ids must pair up within each request, as some adapters re-mint ids for historical tool calls
@@ -74,6 +75,7 @@ Every adapter is used through a session and `session:prompt()`.
 - The agent owns its history. `session.messages` is a read-only record of what the SDK saw, as in CodeCompanion, and is never sent back to the agent
 - `session:set_messages(...)` changes nothing and returns `false, err`. It doesn't raise, so a plugin that was only tested on HTTP keeps working on an agent
 - One agent process per session, started on the first prompt. The SDK kills it when the session ends and on `VimLeavePre`
+- `sdk.past_sessions(adapter)` lists the past sessions on either transport, and `session:resume({ id })` reopens one, replaying it through the plugin's handlers ([0030](adr/0030-a-past-session-replays-through-the-plugins-handlers.md))
 - `system_prompt` is added to the agent's own instructions. On HTTP, it is the whole system prompt
 - An agent is never told the editor can run terminals. It's told the editor can read or write text files only when the session's `on` has `on.request.read_file` or `on.request.write_file`, decided once when the agent starts
 - `fs/read_text_file` and `fs/write_text_file` go to those handlers with ACP's fields (`path`, `line`, `limit`, `content`), as HTTP has no counterpart. A request still unanswered when the prompt ends or is stopped gets an error, like an unanswered permission request
@@ -87,6 +89,7 @@ Every adapter emits the same events, so plugins never see provider-specific chun
 
 Events tell the plugin something, and ask nothing of it:
 
+- `on.prompt` (while a past session resumes)
 - `on.text`
 - `on.reasoning`
 - `on.usage`
@@ -108,7 +111,7 @@ A plugin gives the model its tools in the session's `tools`: a list of `{ name, 
 - The schema is sent unchanged. Gemini takes it in `parameters`, as the Interactions API defines its tools, with `additionalProperties` and `strict` removed as CodeCompanion does
 - `sdk.session()` raises on a tool every API wouldn't accept: a bad or duplicate name, no description, or `parameters` that isn't an object schema
 - Tools are fixed for the session, as Anthropic refuses a request whose history holds tool calls but which defines no tools
-- An ACP agent ignores `tools`
+- An ACP agent that supports MCP over ACP can call them too, through an MCP server the SDK answers for. Any other agent ignores `tools` ([0031](adr/0031-an-agent-calls-a-plugins-tools-through-mcp-over-acp.md))
 
 Tool calls are passed straight through to the plugin's `on.request.tool_call` handler.
 
@@ -117,7 +120,7 @@ Tool calls are passed straight through to the plugin's `on.request.tool_call` ha
 - The SDK pairs the ids, so the history never holds a tool call without its result
 - A request handler that never answers leaves the reply hanging. With no `tool_call` handler, the SDK fails the call. With no `permission` handler, it rejects the request
 - When a request handler raises before it answers, the SDK answers for it. It fails a tool call or file request, and rejects a permission request. The model or agent gets a generic message, never the Lua error
-- On ACP the agent runs the tool itself, so `data.respond` and `data.fail` do nothing
+- On ACP the agent runs its own tools itself, so for those `data.respond` and `data.fail` do nothing
 
 - Every handler receives one table, `data` (`data.text`, `data.message`), so every handler has the same shape
 - Handlers run on the main loop, so they can write to buffers and windows directly
@@ -125,7 +128,7 @@ Tool calls are passed straight through to the plugin's `on.request.tool_call` ha
 - `done` receives the whole reply: `reply.text`, `reply.reasoning` and `reply.usage`. `done` always means a reply was added to the history
 - Stopping a reply ends the prompt with an `error` whose `data.cancelled` is `true`
 - A prompt that ends in `error` keeps its finished tool calls in the history, along with the prompt, and drops the unfinished reply. If no tool call finished, it adds nothing. `data.retry` holds the `content` to pass to `session:prompt()` to try again, and `data.prompt` holds the original prompt, to return to the user ([0025](adr/0025-a-failed-prompt-keeps-its-finished-tool-calls.md))
-- Tool calls carry `needs_result`. It is `true` on HTTP, where the plugin owes a result, and `false` on ACP, where the agent runs the tool itself
+- Tool calls carry `needs_result`. It is `true` for the plugin's tools, where the plugin owes a result, and `false` for an agent's own, which the agent runs itself
 - `reply.tool_calls` lists every tool call in the prompt, and `reply.usage` adds up every request the prompt made
 
 ## Async
