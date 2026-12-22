@@ -40,6 +40,8 @@ Some differences can't be hidden, because one side can't do what the other does.
 | Tool calls | `needs_result = true`. Your plugin runs the tool and answers | `needs_result = false`. The agent runs the tool, and `data.respond()` and `data.fail()` do nothing |
 | `data.name` | The name from your tool's definition | The agent's own name for the tool, or `nil` if it sends none. `data.title` is always there to show the user |
 | Files and commands | Only through your plugin's tools | The agent reads, writes and runs commands itself, behind [permission requests](/reference/permissions). It reads and writes through your plugin only with [file handlers](/reference/files) |
+| Subagents | None, so `data.parent_id` is always `nil` | `data.parent_id` names the call that [started the subagent](/reference/tool-calls#subagent-calls), when the agent reports it |
+| `usage.output_tokens` | Includes the model's reasoning | Can leave it out, as Gemini CLI does |
 | First reply | Sent straight away | Slower, as the SDK starts the agent's process on the first prompt |
 
 ### Agents work from disk

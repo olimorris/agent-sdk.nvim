@@ -1,7 +1,7 @@
 ---
 date: 2026-12-22
 topics: ["sessions", "acp", "history"]
-paths: ["lua/agentsdk/session.lua", "lua/agentsdk/store.lua", "lua/agentsdk/acp/**", "lua/agentsdk/http/**", "doc/INTEGRATING.md"]
+paths: ["lua/agentsdk/session.lua", "lua/agentsdk/store.lua", "lua/agentsdk/acp/**", "lua/agentsdk/http/**", "doc/transports.mdx"]
 amends: [3]
 ---
 
@@ -20,7 +20,7 @@ Past sessions showed the cost. An agent keeps its sessions, so `/resume` worked 
   - The SDK already has what it needs, such as the HTTP history it owns (ADR 0005)
   - It works the same for every plugin, so it isn't a choice that belongs to the plugin (ADR 0001)
   - It doesn't weaken what the user is protected from, such as commands run without a permission request (ADR 0011)
-- When one doesn't hold, ADR 0003's no-op stands, and `doc/INTEGRATING.md` lists the difference
+- When one doesn't hold, ADR 0003's no-op stands, and `doc/transports.mdx` lists the difference
 - A capability that writes the user's data to disk is off until the plugin asks for it
 - A new capability on one transport comes with an answer for the other: built, planned, or listed as a difference with the reason
 
