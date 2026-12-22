@@ -1,0 +1,288 @@
+---
+title: "Build a code review plugin"
+sidebarTitle: "Build a code review plugin"
+description: "Build the first part of a code review in Neovim on AgentSDK: ask about a file or a selection, stream the answers into a split and send follow-up questions."
+keywords: ["walkthrough", "plugin", "code review", "explain", "selection", "session", "history"]
+---
+
+An agent has just written a new file. Before you can review it, you need to understand it. This page builds that first part of a code review in 70 lines of Lua.
+
+The user opens the file and asks about it:
+
+- `:Explain` explains the whole file
+- `:'<,'>Explain` explains the selected lines
+- `:Explain why is this a weak table?` asks a question of their own, about the file or the selection
+
+The answers stream into a split next to the code. The user can ask follow-up questions, and can move to another file and back without losing the conversation.
+
+In this plugin, a **review** is the conversation about one file. It's made up of a session, which talks to the model or agent, and a buffer, which shows the answers.
+
+AgentSDK handles the adapter, credentials, history and transport. Your plugin owns the command, the split and what goes in each prompt.
+
+New to LLMs and agents? Read [Core concepts](/concepts) first. To try the plugin yourself, you need an adapter in your own config. See [Installation](/installation#set-up-an-adapter-to-develop-with).
+
+## Build the plugin
+
+Everything goes in one file, `lua/your_plugin.lua`.
+
+<Steps>
+  <Step title="Keep a review for each file">
+    A user reads several files in a code review, and often goes back to one. To pick up where they left off, the plugin needs to remember the review for each file.
+
+    `reviews` stores them by the file's buffer number. `win` is the split, which every review shares so that the screen doesn't fill up with windows:
+
+    ```lua
+    local sdk = require("agentsdk")
+
+    local M = {}
+
+    local config = {}
+    local reviews = {}
+    local win
+    ```
+  </Step>
+  <Step title="Create a buffer for the answers">
+    AgentSDK has no UI, so the plugin needs somewhere to put the answers. Each review gets a buffer of its own, which keeps the answers about one file apart from the next.
+
+    An answer arrives in small pieces as the model writes it. `append` adds each piece to the end of the buffer:
+
+    ```lua
+    local function start()
+      local buf = vim.api.nvim_create_buf(false, true)
+      vim.bo[buf].filetype = "markdown"
+
+      local function append(text)
+        vim.api.nvim_buf_set_text(buf, -1, -1, -1, -1, vim.split(text, "\n", { plain = true }))
+      end
+    ```
+
+    The buffer is markdown, as that's how most models format their answers.
+  </Step>
+  <Step title="Start a session">
+    A [session](/reference/sessions) is one conversation with a model or agent, and it keeps the history. Each review has its own. This allows you to send follow-up questions, such as "why is this needed?"
+
+    The session takes the adapter the user chose, instructions for the model, and handlers that run as the reply arrives:
+
+    ```lua
+      local session = sdk.session({
+        adapter = assert(sdk.adapter(config.adapter)),
+        system_prompt = "You explain code to a developer who is reading it for the first time. Be brief.",
+        on = {
+          text = function(data)
+            append(data.text)
+          end,
+          done = function()
+            append("\n\n")
+          end,
+          error = function(data)
+            append("\n\n")
+            vim.notify(data.message, vim.log.levels.ERROR)
+          end,
+          request = {
+            permission = sdk.permissions.allow({ "read", "search" }),
+          },
+        },
+      })
+
+      return { append = append, buf = buf, session = session }
+    end
+    ```
+
+    - `adapter` is the user's adapter, looked up by name. If they haven't set one up by that name, `assert` raises the SDK's error
+    - `system_prompt` tells the model what its job is, for every prompt in the session
+    - `text` runs for each piece of the answer as it [streams](/concepts#streaming)
+    - `done` runs once the answer is complete, and leaves a gap before the next one
+    - `error` runs instead of `done` if the prompt fails. This plugin shows the message as a notification
+    - `request.permission` answers an agent that asks before it acts. Explaining code never needs to change it, so this [permission policy](/reference/permissions) allows reading and searching, and rejects the rest
+
+    Nothing is sent yet. That happens on the first prompt.
+  </Step>
+  <Step title="Start or resume a review">
+    `explain()` runs each time the user runs `:Explain`. First, it needs the review for the file they're in.
+
+    If they've asked about this file before, it carries on with the same review, so the model still knows what was said. If not, it starts one:
+
+    ```lua
+    local function explain(args)
+      local file = vim.api.nvim_get_current_buf()
+      reviews[file] = reviews[file] or start()
+      local review = reviews[file]
+    ```
+  </Step>
+  <Step title="Create the split">
+    To display the output, the plugin streams it into a split. The user can then read the answer and the code side by side.
+
+    The first `:Explain` creates the split. Later ones reuse it, and swap in the buffer for the current file's review:
+
+    ```lua
+      if not (win and vim.api.nvim_win_is_valid(win)) then
+        win = vim.api.nvim_open_win(review.buf, false, { split = "right" })
+        vim.wo[win].wrap = true
+      end
+      vim.api.nvim_win_set_buf(win, review.buf)
+    ```
+
+    The `false` in `nvim_open_win()` keeps the user in their file, so they can carry on reading or select the next lines to ask about. `wrap` keeps long lines of the answer in view.
+  </Step>
+  <Step title="Collect the question and the code">
+    A model can't see what's open in Neovim, so the prompt has to include the code. It also needs a question, and falls back to a default if the user didn't type one.
+
+    Neovim gives the command a range of lines. That's the selection, or the whole file if there isn't one, so the same code handles both:
+
+    ```lua
+      local question = args.args ~= "" and args.args or "Explain what this code does"
+      local source = ("%s, lines %d-%d"):format(vim.fn.expand("%:."), args.line1, args.line2)
+      local code = table.concat(vim.api.nvim_buf_get_lines(file, args.line1 - 1, args.line2, false), "\n")
+    ```
+
+    `source` is the file's path and the line numbers. An agent can use them to find the code in the project and read what's around it.
+  </Step>
+  <Step title="Send the prompt">
+    The split builds up several answers over a review, so each one needs its question above it. The plugin adds the question as a heading, then scrolls it to the top of the split to leave room for the answer.
+
+    Then it sends the question and the code:
+
+    ```lua
+      review.append("## " .. question .. "\n\n")
+      vim.fn.win_execute(win, "normal! Gkkzt")
+      review.session:prompt(("%s\n\n%s:\n\n%s"):format(question, source, code))
+    end
+    ```
+
+    `session:prompt()` returns straight away, so the user can keep working. The answer arrives in the handlers from the session.
+  </Step>
+  <Step title="Add the command">
+    Last, the user needs a way to choose an adapter and run the plugin. `setup()` stores their options and creates `:Explain`:
+
+    ```lua
+    function M.setup(opts)
+      config = vim.tbl_extend("force", config, opts or {})
+
+      vim.api.nvim_create_user_command("Explain", explain, {
+        nargs = "*",
+        range = "%",
+        desc = "Explain the file or the selected lines",
+      })
+    end
+
+    return M
+    ```
+
+    - `nargs = "*"` lets the user type a question after the command, or leave it out
+    - `range = "%"` lets them select lines first, and uses the whole file if they don't
+
+    There's no cleanup to write, as AgentSDK closes every session when Neovim exits.
+  </Step>
+</Steps>
+
+## The whole plugin
+
+<Accordion title="lua/your_plugin.lua">
+```lua
+local sdk = require("agentsdk")
+
+local M = {}
+
+local config = {}
+local reviews = {}
+local win
+
+local function start()
+  local buf = vim.api.nvim_create_buf(false, true)
+  vim.bo[buf].filetype = "markdown"
+
+  local function append(text)
+    vim.api.nvim_buf_set_text(buf, -1, -1, -1, -1, vim.split(text, "\n", { plain = true }))
+  end
+
+  local session = sdk.session({
+    adapter = assert(sdk.adapter(config.adapter)),
+    system_prompt = "You explain code to a developer who is reading it for the first time. Be brief.",
+    on = {
+      text = function(data)
+        append(data.text)
+      end,
+      done = function()
+        append("\n\n")
+      end,
+      error = function(data)
+        append("\n\n")
+        vim.notify(data.message, vim.log.levels.ERROR)
+      end,
+      request = {
+        permission = sdk.permissions.allow({ "read", "search" }),
+      },
+    },
+  })
+
+  return { append = append, buf = buf, session = session }
+end
+
+local function explain(args)
+  local file = vim.api.nvim_get_current_buf()
+  reviews[file] = reviews[file] or start()
+  local review = reviews[file]
+
+  if not (win and vim.api.nvim_win_is_valid(win)) then
+    win = vim.api.nvim_open_win(review.buf, false, { split = "right" })
+    vim.wo[win].wrap = true
+  end
+  vim.api.nvim_win_set_buf(win, review.buf)
+
+  local question = args.args ~= "" and args.args or "Explain what this code does"
+  local source = ("%s, lines %d-%d"):format(vim.fn.expand("%:."), args.line1, args.line2)
+  local code = table.concat(vim.api.nvim_buf_get_lines(file, args.line1 - 1, args.line2, false), "\n")
+
+  review.append("## " .. question .. "\n\n")
+  vim.fn.win_execute(win, "normal! Gkkzt")
+  review.session:prompt(("%s\n\n%s:\n\n%s"):format(question, source, code))
+end
+
+function M.setup(opts)
+  config = vim.tbl_extend("force", config, opts or {})
+
+  vim.api.nvim_create_user_command("Explain", explain, {
+    nargs = "*",
+    range = "%",
+    desc = "Explain the file or the selected lines",
+  })
+end
+
+return M
+```
+</Accordion>
+
+## Try it
+
+Set up your plugin in your config, after `agentsdk.setup()`:
+
+```lua
+require("your_plugin").setup({ adapter = "claude_code" })
+```
+
+1. Open a file and run `:Explain`
+2. Select a few lines, press `:` and type `Explain what does this do?`. Neovim adds the `'<,'>` for you
+3. Ask a follow-up question, such as `:Explain why is this needed?`
+
+<Note>
+With a selection, the plugin sends only those lines. An agent can read the rest of the file itself. A model over HTTP sees only what you've sent it in this session, so run `:Explain` on the whole file first.
+</Note>
+
+## What's left out
+
+To stay short, this plugin leaves out a few things yours may want:
+
+- **Asking during a reply:** a second `:Explain` on the same file raises an error until the first one ends. See [Sending a prompt](/reference/sessions#sending-a-prompt)
+- **Stopping a reply:** keep the task that `session:prompt()` returns, and [close it](/reference/sessions#stopping-a-reply)
+- **Ending a review early:** with an agent, each review keeps a process running until Neovim exits. Call [`session:close()`](/reference/sessions#closing) when the user is done with the file
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="Build a chat plugin" icon="messages-square" href="/walkthroughs/chat-plugin">
+    Show reasoning, stop a reply and let the user write in the buffer.
+  </Card>
+  <Card title="Test your plugin" icon="flask-conical" href="/build/testing">
+    Script replies, with no network or API keys.
+  </Card>
+</Columns>

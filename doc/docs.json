@@ -62,7 +62,7 @@
         "group": "Walkthroughs",
         "pages": [
           "walkthroughs/chat-plugin",
-          "walkthroughs/code-explainer",
+          "walkthroughs/code-review",
           "walkthroughs/handle-a-reply"
         ]
       },
