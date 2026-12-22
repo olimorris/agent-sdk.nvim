@@ -1,0 +1,21 @@
+name: StyLua
+
+on:
+  pull_request:
+  push:
+    branches:
+      - feat/initial-release
+      - main
+
+jobs:
+  stylua:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check formatting
+        uses: JohnnyMorganz/stylua-action@v5
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          version: 2.6.0
+          args: --check tests/ lua/ -f ./stylua.toml
