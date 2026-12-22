@@ -30,6 +30,10 @@ Architecture decisions live in `doc/adr/`. Before planning or changing code, run
 
 When you make a decision that's expensive to reverse, or replace an earlier one, record it in the same PR with `python3 doc/adr/adr.py new` (see `new --help`), then run `python3 doc/adr/adr.py check`.
 
+## Docs changes regenerate the vimdoc
+
+`doc/agentsdk.txt` is what users read in `:help agentsdk`, and it's generated from the docs site's pages. After changing any page in `doc/**/*.mdx`, `doc/docs.json`, or `scripts/*vimdoc*`, run `make vimdoc` and commit the result in the same PR. When you rename a heading, check `SKIP` in `scripts/panvimdoc-mdx.lua` for its old anchor. If `doc/agentsdk.txt` conflicts, resolve the pages first, then run `make vimdoc` again.
+
 ## Docs follow the style guide
 
 Before writing or editing `README.md` or any page in `doc/**/*.mdx`, read [`doc/STYLE.md`](doc/STYLE.md). It sets who each page addresses, how it opens, its headings, and its shape. Vale checks none of those.

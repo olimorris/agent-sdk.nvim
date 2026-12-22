@@ -24,7 +24,7 @@ You need Neovim 0.13 or later, plus a tool for each kind of change:
 | `make check_contracts` | Checks that no released contract has changed |
 | `make lint_docs` | Lints `README.md` and the docs site's pages |
 | `make docs` | Serves the docs site locally |
-| `make vimdoc` | Generates `doc/agentsdk.txt`, the `:help` pages, from the docs site's reference and configuration pages. `SKIP` in `scripts/panvimdoc-mdx.lua` lists what's left out. Run before a release, not in each pull request, as two that both change it conflict |
+| `make vimdoc` | Generates `doc/agentsdk.txt`, the `:help` pages, from the docs site's reference and configuration pages. `SKIP` in `scripts/panvimdoc-mdx.lua` lists what's left out. Run it in every pull request that changes the docs site's pages. If the file conflicts, resolve the pages first, then run it again |
 
 The tests need no API keys or agents.
 
@@ -80,7 +80,7 @@ A contract uses only what the docs promise, never the SDK's internals. The reaso
 1. Add a test for new behaviour
 2. Update the docs in the same pull request when the public API changes, in `doc/reference/`, and in `doc/transports.mdx` when HTTP and ACP differ. Follow the [style guide](doc/STYLE.md)
 3. Run `make format`, `make lint`, `make check_contracts` and `make test`. GitHub Actions checks all four
-4. Run `make lint_docs` if you edited the docs, until it reports 0 errors and 0 warnings. GitHub Actions checks this too
+4. Run `make lint_docs` if you edited the docs, until it reports 0 errors and 0 warnings. GitHub Actions checks this too. Then run `make vimdoc` and commit `doc/agentsdk.txt`
 5. If it adds to the API or changes it, follow [Change the API](#change-the-api)
 6. Title it like the existing commits: `feat: ...`, `fix: ...`, `docs: ...` or `test: ...`
 7. Fill in the pull request template, including how you used AI. If a coding agent opens the pull request, tell it to use `.github/pull_request_template.md`

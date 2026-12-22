@@ -15,3 +15,4 @@
 - [ ] I've read [CONTRIBUTING.md](https://github.com/olimorris/agentsdk.nvim/blob/HEAD/CONTRIBUTING.md), and this doesn't add an adapter
 - [ ] I understand every line and can answer review comments myself
 - [ ] `make format`, `make lint` and `make test` pass
+- [ ] If this changes the docs, `make lint_docs` passes and I've committed the result of `make vimdoc`
