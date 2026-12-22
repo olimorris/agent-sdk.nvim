@@ -39,7 +39,6 @@ The tests need no API keys or agents.
 | `tests/` | The tests. `fake_http.lua` and `fake_acp.lua` stand in for curl and an agent |
 | `doc/**/*.mdx` | The docs site |
 | `doc/GLOSSARY.md` | The terms to use in code, docs, and pull requests |
-| `doc/INTEGRATING.md` | The API and the HTTP and ACP differences on one page, for coding agents |
 | `doc/DESIGN.md` | How the SDK is designed |
 | `doc/adr/` | Why it's designed that way. `python3 doc/adr/adr.py find <path>` lists the decisions behind a file |
 
@@ -54,7 +53,7 @@ The tests need no API keys or agents.
 ## Open a pull request
 
 1. Add a test for new behaviour
-2. Update the docs in the same pull request when the public API changes, in both `doc/reference/` and `doc/INTEGRATING.md`
+2. Update the docs in the same pull request when the public API changes, in `doc/reference/`, and in `doc/transports.mdx` when HTTP and ACP differ
 3. Run `make format`, `make lint` and `make test`. GitHub Actions checks all three
 4. Run `make lint_docs` if you edited the docs, until it reports 0 errors and 0 warnings
 5. Title it like the existing commits: `feat: ...`, `fix: ...`, `docs: ...` or `test: ...`
