@@ -381,8 +381,10 @@ T["cached tokens come from copilot_usage, and from the base adapter's usage with
     },
   }
   local reply = make({ "data: " .. vim.json.encode({ choices = {}, copilot_usage = sidecar }) }):prompt("hi"):wait(1000)
-  eq(reply.usage.cache_read_input_tokens, 900)
-  eq(reply.usage.cache_creation_input_tokens, 20)
+  eq(
+    reply.usage,
+    { input_tokens = 950, output_tokens = 5, cache_read_input_tokens = 900, cache_creation_input_tokens = 20 }
+  )
 
   local usage = { prompt_tokens = 20, total_tokens = 24, prompt_tokens_details = { cached_tokens = 12 } }
   fake.calls = {}

@@ -125,20 +125,47 @@ T["streams text and reasoning, then done with usage"] = function()
   eq(reply.usage, { input_tokens = 10, output_tokens = 4 })
 end
 
-T["usage uses the same field names as HTTP adapters"] = function()
+-- What each agent sends for a prompt of 930 tokens, 900 of them read from the cache and 20 written to it
+T["usage counts cached tokens in input_tokens, as HTTP adapters do"] = MiniTest.new_set({
+  parametrize = {
+    -- Claude Code and Codex leave them out of inputTokens, but not out of totalTokens
+    { { inputTokens = 10, outputTokens = 4, cachedReadTokens = 900, cachedWriteTokens = 20, totalTokens = 934 } },
+    -- ACP's draft says to include them
+    { { inputTokens = 930, outputTokens = 4, cachedReadTokens = 900, cachedWriteTokens = 20, totalTokens = 934 } },
+    -- With no total, more cached tokens than input can only mean they were left out
+    { { inputTokens = 10, outputTokens = 4, cachedReadTokens = 900, cachedWriteTokens = 20 } },
+  },
+})
+
+T["usage counts cached tokens in input_tokens, as HTTP adapters do"]["whether or not the agent did"] = function(usage)
   agent.on_prompt = function(message)
-    finish(message, {
-      stopReason = "end_turn",
-      usage = { inputTokens = 10, outputTokens = 4, cachedReadTokens = 900, cachedWriteTokens = 20 },
-    })
+    finish(message, { stopReason = "end_turn", usage = usage })
   end
   local reply = make():prompt("hi"):wait(1000)
   eq(reply.usage, {
-    input_tokens = 10,
+    input_tokens = 930,
     output_tokens = 4,
     cache_read_input_tokens = 900,
     cache_creation_input_tokens = 20,
   })
+end
+
+T["null cached counts in usage are left out"] = function()
+  agent.on_prompt = function(message)
+    finish(message, {
+      stopReason = "end_turn",
+      usage = {
+        inputTokens = 10,
+        outputTokens = 4,
+        cachedReadTokens = vim.NIL,
+        cachedWriteTokens = vim.NIL,
+        totalTokens = 14,
+      },
+    })
+  end
+  local reply, err = make():prompt("hi"):wait(1000)
+  eq(err, nil)
+  eq(reply.usage, { input_tokens = 10, output_tokens = 4 })
 end
 
 T["the prompt is sent as content blocks to the agent's session"] = function()

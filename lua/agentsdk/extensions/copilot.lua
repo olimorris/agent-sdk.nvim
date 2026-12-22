@@ -387,8 +387,8 @@ return {
               cache_write = (cache_write or 0) + count
             end
           end
-          -- The session reports output tokens as the total minus this
-          self.temp.input_tokens = input
+          -- The session reports output tokens as the total minus this. The cached tokens have rows of their own
+          self.temp.input_tokens = input + (cache_read or 0) + (cache_write or 0)
           self.temp.cache_read_input_tokens = cache_read or self.temp.cache_read_input_tokens
           self.temp.cache_creation_input_tokens = cache_write or self.temp.cache_creation_input_tokens
           return total

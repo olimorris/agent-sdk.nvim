@@ -124,7 +124,13 @@ T["each API format"]["reports the cached tokens the provider sent"] = function(n
   eq(usage.cache_read_input_tokens, 900)
   -- Gemini has no count for cache writes
   eq(usage.cache_creation_input_tokens, name ~= "gemini" and 20 or nil)
-  eq(usage.output_tokens, name == "anthropic" and stream and 4 or 2)
+  eq(usage.output_tokens, 2)
+end
+
+-- Anthropic's own count leaves the cached tokens out: 10 fresh, 900 read and 20 written. The rest report the whole 1000
+T["each API format"]["input_tokens is everything sent, cached or not"] = function(name, stream)
+  local usage = usage_for(name, FORMATS[name].cached, stream)
+  eq(usage.input_tokens, name == "anthropic" and 930 or 1000)
 end
 
 T["each API format"]["leaves out the counts the provider didn't send"] = function(name, stream)
@@ -142,7 +148,7 @@ T["anthropic: null counts are left out"]["when streaming or not"] = function(str
     cache_read_input_tokens = vim.NIL,
     cache_creation_input_tokens = vim.NIL,
   }
-  eq(usage_for("anthropic", counts, stream), { input_tokens = 10, output_tokens = stream and 4 or 2 })
+  eq(usage_for("anthropic", counts, stream), { input_tokens = 10, output_tokens = 2 })
 end
 
 T["anthropic: the running totals in message_delta replace message_start's"] = function()
@@ -151,8 +157,12 @@ T["anthropic: the running totals in message_delta replace message_start's"] = fu
     { type = "message_delta", delta = {}, usage = { output_tokens = 2, cache_read_input_tokens = 1500 } },
   })
   local reply = make({ base = "anthropic" }, { text }):prompt("hi"):wait(1000)
-  eq(reply.usage.cache_read_input_tokens, 1500)
-  eq(reply.usage.cache_creation_input_tokens, 20)
+  eq(reply.usage, {
+    input_tokens = 1530,
+    output_tokens = 2,
+    cache_read_input_tokens = 1500,
+    cache_creation_input_tokens = 20,
+  })
 end
 
 T["counts add up across a tool call's requests and don't leak into the next"] = function()

@@ -8,13 +8,19 @@ local tool_formats = require("agentsdk.adapters.tools")
 ---Opaque `_data` is tagged with the API format that wrote it, so another adapter's is never sent
 local FORMAT = "anthropic"
 
----Keep the cached token counts. They are running totals, so a later event's replace an earlier one's
+---Keep the input counts. They are running totals, so a later event's replace an earlier one's
 ---@param self agentsdk.HTTPAdapter
 ---@param usage table
-local function keep_cached_tokens(self, usage)
+local function keep_input_tokens(self, usage)
+  local temp = self.temp
+  temp.uncached_input_tokens = usage.input_tokens or temp.uncached_input_tokens
   for _, field in ipairs({ "cache_read_input_tokens", "cache_creation_input_tokens" }) do
-    self.temp[field] = usage[field] or self.temp[field]
+    temp[field] = usage[field] or temp[field]
   end
+  -- Anthropic leaves the cached tokens out of `input_tokens`
+  temp.input_tokens = (temp.uncached_input_tokens or 0)
+    + (temp.cache_read_input_tokens or 0)
+    + (temp.cache_creation_input_tokens or 0)
 end
 
 ---@type agentsdk.HTTPAdapter
@@ -306,19 +312,10 @@ return {
 
         if ok and type(json) == "table" then
           if json.type == "message_start" then
-            keep_cached_tokens(self, json.message.usage)
-            self.temp.input_tokens = (json.message.usage.input_tokens or 0)
-              + (json.message.usage.cache_creation_input_tokens or 0)
-              + (json.message.usage.cache_read_input_tokens or 0)
-
-            self.temp.output_tokens = json.message.usage.output_tokens or 0
-          elseif json.type == "message_delta" then
-            keep_cached_tokens(self, json.usage)
-            return (self.temp.input_tokens + self.temp.output_tokens + json.usage.output_tokens)
-          elseif json.type == "message" then
-            keep_cached_tokens(self, json.usage)
-            self.temp.input_tokens = json.usage.input_tokens
-            return (json.usage.input_tokens + json.usage.output_tokens)
+            keep_input_tokens(self, json.message.usage)
+          elseif json.type == "message_delta" or json.type == "message" then
+            keep_input_tokens(self, json.usage)
+            return self.temp.input_tokens + json.usage.output_tokens
           end
         end
       end,

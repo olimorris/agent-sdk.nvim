@@ -124,10 +124,10 @@ Token counts, once per request.
 
 | Field | |
 | --- | --- |
-| `data.input_tokens` | Tokens sent to the model |
+| `data.input_tokens` | All the tokens sent to the model, cached or not |
 | `data.output_tokens` | Tokens the model wrote |
-| `data.cache_read_input_tokens` | Input tokens read from the provider's cache, or `nil` |
-| `data.cache_creation_input_tokens` | Input tokens written to the provider's cache, or `nil` |
+| `data.cache_read_input_tokens` | How many of `input_tokens` were read from the provider's cache, or `nil` |
+| `data.cache_creation_input_tokens` | How many of `input_tokens` were written to the provider's cache, or `nil` |
 
 A cached count is `nil` when the provider or agent doesn't report it, and `0` only when it reports `0`:
 
@@ -138,7 +138,7 @@ A cached count is `nil` when the provider or agent doesn't report it, and `0` on
 | `gemini` | Yes | Never |
 | `acp` | When the agent reports them | When the agent reports them |
 
-Whether `input_tokens` includes cached tokens depends on the adapter or agent. Don't add the cached counts to it or subtract them from it.
+`input_tokens` means the same on every adapter, so don't add the cached counts to it. `output_tokens` includes the model's reasoning, except on Gemini CLI, which leaves it out.
 
 ### `tool_update`
 

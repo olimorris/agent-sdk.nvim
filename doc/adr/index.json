@@ -1,11 +1,11 @@
 {
   "topics": {
-    "acp": ["0003", "0011", "0014", "0016", "0017", "0021", "0024"],
+    "acp": ["0003", "0011", "0014", "0016", "0017", "0021", "0024", "0028"],
     "adapters": ["0002", "0012", "0014", "0015", "0016", "0017", "0018", "0019", "0022", "0023"],
     "handlers": ["0006", "0009", "0020", "0021"],
     "history": ["0005", "0007", "0008", "0014"],
     "scope": ["0001", "0011", "0015", "0017"],
-    "sessions": ["0003", "0004", "0005", "0007", "0008", "0009", "0020"],
+    "sessions": ["0003", "0004", "0005", "0007", "0008", "0009", "0020", "0028"],
     "testing": ["0013"],
     "tools": ["0001", "0007", "0019", "0024"]
   },
@@ -33,6 +33,7 @@
     "0021": {"title": "Plugins can answer an ACP agent's file requests", "file": "0021-plugins-can-answer-an-agents-file-requests.md", "paths": ["lua/agentsdk/acp/**", "lua/agentsdk/session.lua", "doc/reference/files.mdx"]},
     "0022": {"title": "Extensions the SDK ships are plain tables", "file": "0022-shipped-extensions-are-plain-tables.md", "paths": ["lua/agentsdk/extensions/**", "lua/agentsdk/adapters/init.lua"]},
     "0023": {"title": "HTTP adapters can ask the endpoint for its models", "file": "0023-http-adapters-ask-the-endpoint-for-its-models.md", "paths": ["lua/agentsdk/adapters/http/**", "lua/agentsdk/adapters/init.lua", "lua/agentsdk/http/**", "lua/agentsdk/extensions/copilot/models.lua"]},
-    "0024": {"title": "An agent's own `_meta` can fill a shared field", "file": "0024-an-agents-own-meta-can-fill-a-shared-field.md", "paths": ["lua/agentsdk/acp/init.lua", "doc/reference/tool-calls.mdx"]}
+    "0024": {"title": "An agent's own `_meta` can fill a shared field", "file": "0024-an-agents-own-meta-can-fill-a-shared-field.md", "paths": ["lua/agentsdk/acp/init.lua", "doc/reference/tool-calls.mdx"]},
+    "0028": {"title": "Input tokens include cached tokens", "file": "0028-input-tokens-include-cached-tokens.md", "paths": ["lua/agentsdk/acp/init.lua", "lua/agentsdk/http/init.lua", "lua/agentsdk/adapters/http/*.lua", "lua/agentsdk/extensions/copilot.lua"]}
   }
 }
