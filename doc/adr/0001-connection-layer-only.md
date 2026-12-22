@@ -2,6 +2,7 @@
 date: 2026-11-15
 topics: ["scope", "tools"]
 paths: ["lua/agentsdk/**"]
+amended_by: [33]
 ---
 # The SDK is the connection layer only
 
