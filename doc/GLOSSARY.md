@@ -145,6 +145,10 @@ _Avoid_: Question, callback
 A model or **agent** using a tool. The **plugin** runs its own tools, and an **agent** runs the ones it came with.
 _Avoid_: Function call, tool use
 
+**MCP server**:
+A program that offers tools over the Model Context Protocol. The **user** defines it and chooses which **plugins** get it.
+_Avoid_: MCP tool for the server itself, MCP plugin
+
 **Permission request**:
 An **agent** asking the **plugin** before it runs a tool.
 _Avoid_: Approval, confirmation
