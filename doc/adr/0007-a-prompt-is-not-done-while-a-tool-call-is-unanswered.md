@@ -2,6 +2,7 @@
 date: 2026-11-15
 topics: ["tools", "sessions", "history"]
 paths: ["lua/agentsdk/session.lua"]
+amended_by: [25]
 ---
 # A prompt isn't done while a tool call is unanswered
 

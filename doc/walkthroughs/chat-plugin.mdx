@@ -193,7 +193,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
     end, { buffer = buf, desc = "Stop the reply" })
     ```
 
-    A stopped prompt ends in `error` with `data.cancelled` set to `true`, so the chat shows `_Stopped_`. It adds nothing to the history.
+    A stopped prompt ends in `error` with `data.cancelled` set to `true`, so the chat shows `_Stopped_`. The unfinished reply isn't added to the history.
   </Step>
   <Step title="Close the session">
     When the buffer goes, so does the conversation. For an ACP agent like `claude_code`, closing the session also stops the agent's process:
