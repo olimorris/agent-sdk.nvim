@@ -38,7 +38,9 @@ You need:
 With `vim.pack`:
 
 ```lua
-vim.pack.add({ "https://github.com/olimorris/agentsdk.nvim" })
+vim.pack.add({
+  { src = "https://github.com/olimorris/agentsdk.nvim", version = vim.version.range("0.1") },
+})
 ```
 
 With [lazy.nvim](https://github.com/folke/lazy.nvim), as a dependency of your plugin:
@@ -46,9 +48,13 @@ With [lazy.nvim](https://github.com/folke/lazy.nvim), as a dependency of your pl
 ```lua
 {
   "you/your_plugin",
-  dependencies = { "olimorris/agentsdk.nvim" },
+  dependencies = {
+    { "olimorris/agentsdk.nvim", version = "0.1.*" },
+  },
 }
 ```
+
+Both stay on version `0.1`, so an update brings fixes and never the breaking changes in `0.2`.
 
 ## Usage
 
