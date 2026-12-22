@@ -24,6 +24,10 @@ _Avoid_: End user, customer
 
 ### Models and agents
 
+**Model**:
+An LLM, such as Claude Opus. A **provider** serves one over HTTP, and an **agent** uses one to do its work. Write "LLM" where a page introduces the idea, then "model".
+_Avoid_: AI, using "model" for an **agent**
+
 **Provider**:
 A company or server that serves models over HTTP, such as Anthropic, OpenRouter, or Ollama.
 _Avoid_: Vendor, except in **vendor adapter**
@@ -142,15 +146,15 @@ Something a **handler** must answer before the **reply** carries on, such as a *
 _Avoid_: Question, callback
 
 **Tool call**:
-A model or **agent** using a tool. The **plugin** runs its own tools, and an **agent** runs the ones it came with.
+A model or **agent** using a tool. The **plugin** runs its own tools, and an **agent** runs the ones it came with. An **MCP server's** tools are run by the SDK over HTTP, and by the **agent** over ACP.
 _Avoid_: Function call, tool use
 
 **MCP server**:
-A program that offers tools over the Model Context Protocol. The **user** defines it and chooses which **plugins** get it.
+A program that offers tools over the Model Context Protocol. The **user** defines it and chooses which **plugins** get it, though a **plugin** that needs one can ask for it by default.
 _Avoid_: MCP tool for the server itself, MCP plugin
 
 **Permission request**:
-An **agent** asking the **plugin** before it runs a tool.
+An **agent** asking the **plugin** before it runs a tool, or the SDK asking before it runs an **MCP server's**.
 _Avoid_: Approval, confirmation
 
 **Permission policy**:

@@ -35,6 +35,8 @@ Use only the API in the [reference](/reference/api). When the plugin needs somet
 
     `sdk.adapter()` takes only the name, so [unpack the table](/configure/adapters#choosing-a-model-in-a-plugin) in your plugin.
 
+    If the model could use tools from the user's [MCP servers](/configure/mcp-servers), add an `mcp_servers` option too. It takes a list of names, which you pass to `sdk.session()` as `mcp_servers`. Leave it empty by default, unless the plugin can't work without a server.
+
     **Done when** setup accepts both forms, and the plugin's config holds nothing about credentials or providers.
   </Step>
   <Step title="Start each conversation">

@@ -36,6 +36,7 @@ require("your_plugin").setup({ adapter = "claude_code", mcp_servers = { "databas
 The plugin passes the names on, in `sdk.session({ mcp_servers = config.mcp_servers })`. It never defines a server.
 
 - **No names, no servers:** a session only gets the servers it's given
+- **A plugin can default to a name,** such as `fetch`, when it can't work without that server. The user still defines the server, and can pass other names. Any other plugin leaves it to the user
 - **An unknown name** ends the prompt in an `error` that says so, so the user sees their mistake in any plugin
 - **On HTTP,** the SDK runs the server, offers its tools beside the plugin's own and runs each call. The plugin sees the call as it sees an agent's: `needs_result = false`, `kind = "other"`, the name `mcp__<server>__<tool>` and a `tool_update`
 - **On ACP,** the SDK gives the server to the agent when the session starts, and the agent runs it

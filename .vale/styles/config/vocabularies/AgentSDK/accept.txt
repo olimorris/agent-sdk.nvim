@@ -9,6 +9,7 @@ Copilot
 copilot\.lua
 copilot\.vim
 DeepSeek
+[Ee]xtmarks?
 [Dd]otfiles
 Gemini
 GitHub Copilot
@@ -21,6 +22,7 @@ OpenAI Responses
 OpenRouter
 [Qq]uickfix
 [Ss]ubagents?
+uv
 copilot\.vim
 copilot\.lua
 GitHub Copilot

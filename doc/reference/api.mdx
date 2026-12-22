@@ -23,6 +23,7 @@ An adapter in `setup()` with `base = "name"` copies that built-in adapter and ov
 | `http.proxy` | `nil` | Sends every HTTP adapter request through this proxy, as `[protocol://]host[:port]`. Becomes curl's `--proxy` |
 | `http.allow_insecure` | `false` | Skips TLS certificate checks on HTTP adapter requests. Becomes curl's `--insecure` |
 | `log_level` | `"warn"` | The SDK's log level |
+| `mcp_servers` | `{}` | The user's [MCP servers](/configure/mcp-servers), by name |
 
 The `http` options apply only to HTTP adapters. ACP agents make their own requests, so they need their own proxy settings, for example in the agent's environment.
 
@@ -48,6 +49,7 @@ The `http` options apply only to HTTP adapters. ACP agents make their own reques
 ```lua
 local session = sdk.session({
   adapter = adapter, -- from sdk.adapter()
+  mcp_servers = { "database" }, -- optional, the names of the user's MCP servers, see /configure/mcp-servers
   mode = "plan", -- optional, ACP agents only
   model = "claude-opus-5", -- optional, nil keeps the user's default
   on = { ... }, -- handlers for every prompt in the session
@@ -71,7 +73,7 @@ local session = sdk.session({
 | `session.model` | The model the session asks for, read-only. `nil` when neither the plugin nor the adapter names one |
 | `session.closed` | `true` once the session is closed, read-only |
 | `session.messages` | The history, read-only. On ACP, a record of what the SDK saw |
-| `session.tools` | The session's tools, read-only |
+| `session.tools` | Your plugin's tools, read-only. Leaves out an MCP server's |
 | `session:set_messages(messages)` | Replaces the history and returns `true`. On ACP, changes nothing and returns `false, err` |
 
 `opts`:
@@ -164,7 +166,7 @@ A cached count is `nil` when the provider or agent doesn't report it, and `0` on
 
 ### `tool_update`
 
-The progress of a [tool call](/reference/tool-calls). On HTTP, sent when your plugin answers the call.
+The progress of a [tool call](/reference/tool-calls). On HTTP, sent when your plugin answers the call, or an MCP server's tool finishes.
 
 | Field | |
 | --- | --- |
@@ -209,15 +211,15 @@ The model asks your plugin to run a tool. See [Tool calls](/reference/tool-calls
 | `data.respond(content)` | Answers with the tool's result |
 | `data.fail(message)` | Answers with an error |
 
-On ACP, also `data.title`, `data.kind`, `data.status`, and `data.meta` for the agent's own extras.
+For an [MCP server's tool](/reference/tool-calls#tools-from-mcp-servers), also `data.title` and `data.kind`. On ACP, also `data.title`, `data.kind`, `data.status`, and `data.meta` for the agent's own extras.
 
 ### `request.permission`
 
-An agent asks before it acts. `sdk.permissions.allow(kinds)` returns a handler that allows the listed tool kinds and rejects the rest. See [Permissions](/reference/permissions).
+An agent asks before it acts, or the SDK asks before it runs an MCP server's tool over HTTP. `sdk.permissions.allow(kinds)` returns a handler that allows the listed tool kinds and rejects the rest. See [Permissions](/reference/permissions).
 
 | Field | |
 | --- | --- |
-| `data.tool_call` | What the agent wants to do, with `id`, `title` and `kind` |
+| `data.tool_call` | The tool call to allow or reject, with `id`, `title` and `kind` |
 | `data.options` | The answers on offer, each with `id`, `name` and `kind` |
 | `data.respond(option_id)` | Answers with one option's `id`. `nil` cancels |
 
