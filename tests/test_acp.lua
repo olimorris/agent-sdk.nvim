@@ -1467,4 +1467,227 @@ T["options"]["are known by the time a resume is done"] = function()
   eq({ log, #session.options }, { { "options", "done" }, 2 })
 end
 
+T["session updates"] = MiniTest.new_set()
+
+local COMMANDS = {
+  sessionUpdate = "available_commands_update",
+  availableCommands = {
+    { name = "plan", description = "Plan a change", input = { hint = "what to plan" }, _meta = { x = 1 } },
+    { name = "clear", description = "Start again", input = vim.NIL },
+  },
+}
+local TITLE = { sessionUpdate = "session_info_update", title = "Fix auth", updatedAt = "2026-12-01T10:00:00Z" }
+local USAGE = {
+  sessionUpdate = "usage_update",
+  used = 1200,
+  size = 200000,
+  cost = { amount = 0.1, currency = "USD" },
+}
+
+local SEEN = {
+  {
+    "available_commands",
+    {
+      available_commands = {
+        { name = "plan", description = "Plan a change", input = { hint = "what to plan" } },
+        { name = "clear", description = "Start again" },
+      },
+    },
+  },
+  { "title", { title = "Fix auth" } },
+  { "context_usage", { used = 1200, context_window = 200000 } },
+}
+
+local function send_all()
+  for _, update in ipairs({ COMMANDS, TITLE, USAGE }) do
+    agent.update(update)
+  end
+end
+
+---Record the three handlers, and any the session didn't have the value for yet
+local function watcher()
+  local log, watched = {}, {}
+  local on = {}
+  for _, name in ipairs({ "available_commands", "title", "context_usage" }) do
+    on[name] = function(data)
+      local current = vim.deep_equal(watched.session[name], name == "context_usage" and data or data[name])
+      log[#log + 1] = current and { name, data } or { name, "the session didn't have it yet" }
+    end
+  end
+  return log, on, watched
+end
+
+local function watched_session(opts)
+  local log, on, watched = watcher()
+  watched.session = make(vim.tbl_extend("force", { on = on }, opts or {}))
+  return watched.session, log
+end
+
+local function wait_for(log, count)
+  vim.wait(1000, function()
+    return #log >= count
+  end)
+  vim.wait(20)
+  eq(#log, count)
+end
+
+T["session updates"]["nothing is known until the agent says"] = function()
+  local session = make()
+  eq({ session.available_commands, session.title, session.context_usage }, { {}, nil, nil })
+end
+
+T["session updates"]["reach the plugin after an early connect, with no prompt sent"] = function()
+  local session, log = watched_session()
+  session:connect():wait(1000)
+  send_all()
+  wait_for(log, 3)
+  eq(log, SEEN)
+  eq(#agent.methods("session/prompt"), 0)
+end
+
+T["session updates"]["reach the plugin during a prompt and between prompts, and leave the reply alone"] = function()
+  local session, log = watched_session()
+  agent.on_prompt = function(message)
+    send_all()
+    agent.update(chunk("Hello"))
+    finish(message, { stopReason = "end_turn", usage = { inputTokens = 5, outputTokens = 2 } })
+  end
+  local reply = session:prompt({ content = "hi" }):wait(1000)
+  eq(log, SEEN)
+  eq({ reply.usage.input_tokens, reply.usage.output_tokens }, { 5, 2 })
+  eq(session.messages, { { role = "user", content = "hi" }, { role = "llm", content = "Hello" } })
+
+  send_all()
+  wait_for(log, 6)
+  eq(vim.list_slice(log, 4), SEEN)
+end
+
+T["session updates"]["reach the plugin after a prompt is stopped, before and after the agent ends its turn"] = function()
+  local session, log = watched_session()
+  local prompt
+  agent.on_prompt = function(message)
+    prompt = message
+  end
+  local task = session:prompt({ content = "hi" })
+  vim.wait(1000, function()
+    return prompt ~= nil
+  end)
+  task:close()
+  vim.wait(20)
+  send_all()
+  wait_for(log, 3)
+
+  finish(prompt, { stopReason = "cancelled" })
+  send_all()
+  wait_for(log, 6)
+  eq(vim.list_slice(log, 4), SEEN)
+end
+
+T["session updates"]["don't wait for the reply when it isn't streamed, and the prompt's handler wins"] = function()
+  local session, log = watched_session()
+  local prompt
+  agent.on_prompt = function(message)
+    prompt = message
+    agent.update(chunk("Hello"))
+    send_all()
+  end
+  local titles, texts = {}, {}
+  local task = session:prompt({
+    content = "hi",
+    on = {
+      text = function(data)
+        texts[#texts + 1] = data.text
+      end,
+      title = function(data)
+        titles[#titles + 1] = data.title
+      end,
+    },
+    stream = false,
+  })
+  wait_for(log, 2)
+  eq({ log[1][1], log[2][1], titles, texts }, { "available_commands", "context_usage", { "Fix auth" }, {} })
+
+  finish(prompt)
+  task:wait(1000)
+  eq(texts, { "Hello" })
+  agent.update(TITLE)
+  wait_for(log, 3)
+  eq({ log[3], titles }, { SEEN[2], { "Fix auth" } })
+end
+
+T["session updates"]["a new list of commands replaces the old one"] = function()
+  local session, log = watched_session()
+  session:connect():wait(1000)
+  agent.update(COMMANDS)
+  agent.update({
+    sessionUpdate = "available_commands_update",
+    availableCommands = { { name = "test", description = "Run the tests" } },
+  })
+  wait_for(log, 2)
+  eq(session.available_commands, { { name = "test", description = "Run the tests" } })
+end
+
+T["session updates"]["a null title clears it, and a missing one changes nothing"] = function()
+  local session, log = watched_session()
+  session:connect():wait(1000)
+  agent.update(TITLE)
+  agent.update({ sessionUpdate = "session_info_update", updatedAt = "2026-12-02T10:00:00Z" })
+  wait_for(log, 1)
+  eq(session.title, "Fix auth")
+
+  agent.update({ sessionUpdate = "session_info_update", title = vim.NIL })
+  wait_for(log, 2)
+  eq({ session.title, log[2] }, { nil, { "title", {} } })
+end
+
+T["session updates"]["an unknown context window is nil"] = function()
+  local session, log = watched_session()
+  session:connect():wait(1000)
+  for _, size in ipairs({ vim.NIL, 0 }) do
+    agent.update({ sessionUpdate = "usage_update", used = 10, size = size })
+  end
+  wait_for(log, 2)
+  eq({ log[1][2], log[2][2] }, { { used = 10 }, { used = 10 } })
+end
+
+T["session updates"]["a closed session hears nothing more"] = function()
+  local session, log = watched_session()
+  session:connect():wait(1000)
+  send_all()
+  session:close()
+  vim.wait(20)
+  eq(log, {})
+end
+
+T["session updates"]["what a failed connect said doesn't carry over to the next agent"] = function()
+  agent.silent["session/set_config_option"] = true
+  local session, log = watched_session({ model = "sonnet" })
+  local task = session:connect()
+  sent("session/set_config_option")
+  send_all()
+  wait_for(log, 3)
+  agent.exit(1)
+  task:wait(1000)
+  eq({ session.available_commands, session.title, session.context_usage }, { {}, nil, nil })
+end
+
+T["session updates"]["arrive while connecting, alongside the options"] = function()
+  local log, on, watched = watcher()
+  on.options = function()
+    log[#log + 1] = { "options" }
+  end
+  agent.silent["session/set_config_option"] = true
+  watched.session = make({ model = "sonnet", on = on })
+  local task = watched.session:connect()
+  sent("session/set_config_option")
+  send_all()
+  wait_for(log, 3)
+  eq(log, SEEN)
+
+  local request = agent.methods("session/set_config_option")[1]
+  agent.send({ id = request.id, result = { configOptions = agent.config_options } })
+  eq(task:wait(1000), true)
+  eq(log[4], { "options" })
+end
+
 return T

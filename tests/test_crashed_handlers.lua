@@ -260,4 +260,27 @@ T["acp answers"]["a late answer from a handler that raised is ignored"] = functi
   expect_generic(read.error.message)
 end
 
+T["a title handler that throws leaves the reply and the session's title alone"] = function()
+  agentsdk.setup({
+    adapters = {
+      scripted = require("agentsdk.test").adapter({
+        type = "acp",
+        replies = { { { type = "title", title = "Fix auth" }, { type = "text", text = "Hi" }, { type = "done" } } },
+      }),
+    },
+  })
+  local session = sdk.session({
+    adapter = sdk.adapter("scripted"),
+    on = {
+      title = function()
+        error("broken handler")
+      end,
+    },
+  })
+  local reply = session:prompt({ content = "hi" }):wait(1000)
+  eq({ reply.text, session.title }, { "Hi", "Fix auth" })
+  vim.wait(20)
+  eq({ #surfaced, surfaced[1]:find("broken handler", 1, true) ~= nil }, { 1, true })
+end
+
 return T

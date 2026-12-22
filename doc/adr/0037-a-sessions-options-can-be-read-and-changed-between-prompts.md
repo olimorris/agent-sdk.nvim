@@ -26,7 +26,7 @@ An ACP agent already lists its options, takes changes to them, and reports its o
 - Each built-in HTTP adapter lists its provider's levels in `thought_levels`. It's one list per adapter, and an extension can replace it, or drop it with `false`
 - An adapter with its own `connect` has no options, unless it hands the work to the SDK's
 
-This adds to 0016, whose settings still apply when a session starts. It replaces 0036's "Connecting runs no handlers": `session:connect()` now runs `on.options`, and still no others.
+This adds to 0016, whose settings still apply when a session starts. It replaces 0036's "Connecting runs no handlers": `session:connect()` now runs `on.options`. The handlers for a session's title, context usage and slash commands can run then too ([0038](0038-a-sessions-commands-title-and-context-usage-belong-to-it-not.md)), and still no others.
 
 ## Alternatives rejected
 

@@ -379,4 +379,128 @@ T["over HTTP, on.options hears the fetched models, and any model can be set"] = 
   eq({ values(session.options).model, session.model }, { "unlisted", "unlisted" })
 end
 
+---Record what each handler for the session's own details receives
+local function watch()
+  local seen, on = {}, {}
+  for _, name in ipairs({ "available_commands", "title", "context_usage" }) do
+    on[name] = function(data)
+      seen[#seen + 1] = { name, data }
+    end
+  end
+  return seen, on
+end
+
+T["on ACP, an agent's commands, title and context usage arrive with no prompt"] = function()
+  local agent = fake_acp.install()
+  MiniTest.finally(agent.restore)
+  agentsdk.setup({ adapters = { mine = { base = "acp", commands = { default = { "some-agent" } } } } })
+  local seen, on = watch()
+  local session = sdk.session({ adapter = assert(sdk.adapter("mine")), on = on })
+  eq({ session.available_commands, session.title, session.context_usage }, { {}, nil, nil })
+
+  session:connect():wait(1000)
+  agent.update({
+    sessionUpdate = "available_commands_update",
+    availableCommands = {
+      { name = "plan", description = "Plan a change", input = { hint = "what to plan" } },
+      { name = "clear", description = "Start again" },
+    },
+  })
+  agent.update({ sessionUpdate = "session_info_update", title = "Fix auth" })
+  agent.update({ sessionUpdate = "usage_update", used = 1200, size = 200000 })
+  agent.update({ sessionUpdate = "session_info_update", title = vim.NIL })
+  vim.wait(1000, function()
+    return #seen == 4
+  end)
+
+  eq(
+    vim.tbl_map(function(entry)
+      return entry[1]
+    end, seen),
+    { "available_commands", "title", "context_usage", "title" }
+  )
+  local plan, clear = unpack(seen[1][2].available_commands)
+  eq({ plan.name, plan.description, plan.input.hint }, { "plan", "Plan a change", "what to plan" })
+  eq({ clear.name, clear.input }, { "clear", nil })
+  eq({ seen[2][2].title, seen[4][2].title }, { "Fix auth", nil })
+  eq({ seen[3][2].used, seen[3][2].context_window }, { 1200, 200000 })
+
+  eq(session.available_commands[1].name, "plan")
+  eq(session.title, nil)
+  eq({ session.context_usage.used, session.context_usage.context_window }, { 1200, 200000 })
+end
+
+T["over HTTP, the title is the first prompt's first line, and context usage the latest request's"] = function()
+  local fake = fake_http.install()
+  MiniTest.finally(fake.restore)
+  fake.on_call = function(call)
+    fake_http.deliver(call, fake_http.read("tests/stubs/openai_streaming.txt"))
+  end
+  agentsdk.setup({
+    adapters = {
+      mine = {
+        base = "openai",
+        env = { api_key = "cmd:printf key" },
+        models = { known = { meta = { context_window = 128000 } }, unknown = {} },
+      },
+    },
+  })
+  for model, context_window in pairs({ known = 128000, unknown = false }) do
+    local seen, on = watch()
+    local session = sdk.session({ adapter = assert(sdk.adapter("mine")), model = model, on = on })
+    session:prompt({ content = "Fix the login bug\nIt fails" }):wait(1000)
+
+    eq({ seen[1][1], seen[1][2].title }, { "title", "Fix the login bug" })
+    eq({ seen[2][1], seen[2][2].used }, { "context_usage", 412 })
+    eq(seen[2][2].context_window or false, context_window)
+    eq({ #seen, session.title, session.context_usage.used }, { 2, "Fix the login bug", 412 })
+    eq(session.available_commands, {})
+  end
+end
+
+both["a prompt's handler replaces the session's for a title"] = function(kind)
+  agentsdk.setup({
+    adapters = {
+      mine = require("agentsdk.test").adapter({
+        type = kind,
+        replies = { { { type = "title", title = "Named" }, { type = "done" } } },
+      }),
+    },
+  })
+  local seen, on = watch()
+  local titles = {}
+  local session = sdk.session({ adapter = assert(sdk.adapter("mine")), on = on })
+  session
+    :prompt({
+      content = "hi",
+      on = {
+        title = function(data)
+          titles[#titles + 1] = data.title
+        end,
+      },
+    })
+    :wait(1000)
+  eq({ titles[#titles], session.title, seen }, { "Named", "Named", {} })
+end
+
+T["a complete adapter can report on its session at any time, through connect's emit"] = function()
+  local emit
+  agentsdk.setup({
+    adapters = {
+      mine = {
+        type = "acp",
+        connect = function(opts)
+          emit = opts.emit
+          return { close = function() end, request = function() end }
+        end,
+      },
+    },
+  })
+  local seen, on = watch()
+  local session = sdk.session({ adapter = assert(sdk.adapter("mine")), on = on })
+  session:connect():wait(1000)
+  emit({ type = "context_usage", used = 10, context_window = 100 })
+  eq({ #seen, session.context_usage.used, session.context_usage.context_window }, { 1, 10, 100 })
+end
+
 return T

@@ -81,6 +81,9 @@ local session = sdk.session({
 | `session.id` | A number that identifies the session, as in [User events](/reference/events) |
 | `session.adapter` | The adapter the session uses, read-only |
 | `session.model` | The model the session asks for, read-only. `nil` when neither the plugin nor the adapter names one |
+| `session.title` | The session's [title](#title), read-only. `nil` until there is one. Added in 0.2 |
+| `session.context_usage` | How full the context is, read-only, with the fields of [`context_usage`](#context_usage). `nil` until it's known. Added in 0.2 |
+| `session.available_commands` | The agent's [slash commands](#available_commands), read-only. `{}` until any arrive, and always on HTTP. Added in 0.2 |
 | `session.closed` | `true` once the session is closed, read-only |
 | `session.messages` | The history, read-only. On ACP, a record of what the SDK saw |
 | `session.tools` | Your plugin's tools, read-only. Leaves out an MCP server's |
@@ -91,7 +94,7 @@ local session = sdk.session({
 `opts`:
 
 - `content`: the prompt, as a string or a list of blocks like `{ type = "text", text = "..." }`. Required
-- `stream`: `false` runs every handler in one burst once the reply is complete. A reply with a tool call arrives as one burst up to the tool call, and another once the call is answered. Defaults to `true`
+- `stream`: `false` runs the reply's handlers in one burst once the reply is complete. A reply with a tool call arrives as one burst up to the tool call, and another once the call is answered. [`title`, `context_usage`, and `available_commands`](/reference/sessions#title-context-usage-and-slash-commands) never wait for the reply. Defaults to `true`
 - `on`: [handlers](#handlers) for this prompt only. Each replaces the session's handler of the same name
 
 ### Options
@@ -130,6 +133,9 @@ on = {
   reasoning = function(data) end,
   usage = function(data) end,
   tool_update = function(data) end,
+  title = function(data) end,
+  context_usage = function(data) end,
+  available_commands = function(data) end,
   done = function(data) end,
   error = function(data) end,
   options = function(data) end,
@@ -201,6 +207,35 @@ The progress of a [tool call](/reference/tool-calls). With an HTTP adapter, sent
 | `data.output` | The tool's output |
 
 On ACP, also `name`, `title`, `kind`, `content`, `locations`, `arguments`, and `meta`.
+
+### `title`
+
+The session has a new title. Added in 0.2. An agent writes its own, and can change it at any time. On HTTP, it's the first line of the first prompt, cut to 80 characters.
+
+| Field | |
+| --- | --- |
+| `data.title` | The title. `nil` when it's cleared |
+
+### `context_usage`
+
+How full the context is. Added in 0.2. An agent reports it at any time. On HTTP, it follows each request.
+
+| Field | |
+| --- | --- |
+| `data.used` | The tokens in the context now. On HTTP, the latest request's `input_tokens` plus `output_tokens` |
+| `data.context_window` | The most tokens the context holds, or `nil` when unknown |
+
+It isn't the same as [`usage`](#usage), which counts the tokens a prompt spent. Over several requests, `usage` adds up and `context_usage` doesn't.
+
+### `available_commands`
+
+The agent's slash commands. Added in 0.2. Each list replaces the last. It never runs on HTTP.
+
+| Field | |
+| --- | --- |
+| `data.available_commands` | Every command, each with `name`, `description`, and, when it takes input, `input.hint` |
+
+`name` has no slash. To run a command, send it as a prompt, like `/plan add a login page`.
 
 ### `done`
 

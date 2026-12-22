@@ -150,7 +150,7 @@ With `type = "http"` and no `connect`, the adapter uses the SDK's own HTTP clien
 
 ### `connect` options
 
-`opts.adapter` is the resolved adapter. `opts` also holds the session's `mode`, `model`, `system_prompt`, `thought_level`, and `tools`. Its `file_requests` has `read_file` and `write_file`, which are `true` when the plugin answers those [file requests](/reference/files).
+`opts.adapter` is the resolved adapter. `opts` also holds the session's `mode`, `model`, `system_prompt`, `thought_level`, and `tools`. Its `file_requests` has `read_file` and `write_file`, which are `true` when the plugin answers those [file requests](/reference/files). Its `emit(event)` reports a change to the [session's title, context usage, or slash commands](#events) at any time.
 
 An error raised in `connect` or `request` ends the prompt in an `error` with its message. One raised in `connect` or `open` during `session:connect()` goes to that call's task instead.
 
@@ -186,10 +186,15 @@ Every request ends in one `done` or one `error`. Before it, emit any of these:
 | `usage` | `input_tokens`, all the tokens sent, cached or not, and `output_tokens`. Optionally `cache_read_input_tokens` and `cache_creation_input_tokens`, which are part of `input_tokens` |
 | `tool_call` | `id`, `name`, `arguments` as a table. With `type = "acp"`, also `title`, `kind`, and `status`, and `name` is optional. When the agent calls one of the plugin's tools, add `respond(content)` and `fail(message)` functions |
 | `tool_update` | `id`, `status`, and `output`. Only with `type = "acp"`, as the SDK sends it on HTTP |
+| `title` | `title`, or `nil` to clear it. Only with `type = "acp"`, as the SDK works it out on HTTP |
+| `context_usage` | `used`, and `context_window` if it's known. Only with `type = "acp"`, as the SDK works it out from `usage` on HTTP |
+| `available_commands` | `available_commands`, the whole list. Each has `name`, `description`, and optionally `input.hint`. Only with `type = "acp"` |
 | `permission_request` | `tool_call`, `options`, and a `respond(option_id)` function that takes the plugin's answer |
 | `read_file` | `path`, `line`, `limit`, `respond(text)`, and `fail(err)` functions |
 | `write_file` | `path`, `content`, `respond()`, and `fail(err)` functions |
 | `done` | None |
 | `error` | `message` |
+
+`title`, `context_usage`, and `available_commands` describe the session, not the reply, so they can be sent with no request running. Send them with the `emit` from the [`connect` options](#connect-options), which takes only these three.
 
 With `type = "http"`, emit `done` after the reply's tool calls. Once the plugin answers them, the SDK calls `request` again with the results.

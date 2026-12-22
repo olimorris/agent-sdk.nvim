@@ -3,7 +3,7 @@ date: 2026-12-22
 topics: ["sessions", "acp", "adapters"]
 paths: ["lua/agentsdk/session.lua", "lua/agentsdk/acp/init.lua", "lua/agentsdk/http/init.lua", "doc/configure/custom-adapters.mdx"]
 amends: [27, 31]
-amended_by: [37]
+amended_by: [37, 38]
 ---
 
 # A session connects on its first prompt, or earlier if the plugin asks

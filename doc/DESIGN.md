@@ -54,13 +54,14 @@ Every adapter is used through a session and `session:prompt()`.
 
 - `sdk.session({ adapter, model, system_prompt, on })` takes the adapter object, not its name, so a plugin can pass a modified deep copy
 - `sdk.session()` returns straight away. Nothing is sent until the first prompt, or `session:connect()`
-- `session:connect()` connects before the first prompt, for a plugin that shows the models when a chat opens. It returns a task that ends with `true` or `nil, err`, and runs only `on.options`. The first prompt uses the same connection ([0036](adr/0036-a-session-connects-on-its-first-prompt-or-earlier-if-the.md))
+- `session:connect()` connects before the first prompt, for a plugin that shows the models when a chat opens. It returns a task that ends with `true` or `nil, err`, and the only handlers it can run are `on.options`, `on.title`, `on.context_usage` and `on.available_commands`. The first prompt uses the same connection ([0036](adr/0036-a-session-connects-on-its-first-prompt-or-earlier-if-the.md))
 - `session.options` lists the session's options once it has connected, and `session:set_option({ id, value })` changes one between prompts. A prompt sent straight after waits for the change. The options are the agent's own on ACP. Over HTTP the SDK lists the model and thought level ([0037](adr/0037-a-sessions-options-can-be-read-and-changed-between-prompts.md))
 - Handlers in `on` apply to every prompt in the session. Handlers passed to `session:prompt()` replace the session's handler for that event, for that prompt only
 - A prompt is a string, or a list of content blocks (`{ type = "text", text = ... }`)
 - `session:prompt()` returns a `vim.async` task. Closing it stops the reply
 - One prompt at a time. Calling `session:prompt()` or `session:ask()` while a reply is in progress raises an error
 - `session:close()` stops any reply in progress and ends the session
+- `session.title`, `session.context_usage` and `session.available_commands` hold what's known about the session, and each has a handler of the same name. An agent sends them at any time. On HTTP the SDK works out the first two, and there are no slash commands ([0038](adr/0038-a-sessions-commands-title-and-context-usage-belong-to-it-not.md))
 
 ### HTTP
 
@@ -97,6 +98,7 @@ Events tell the plugin something, and ask nothing of it:
 - `on.reasoning`
 - `on.usage`
 - `on.tool_update`
+- `on.title`, `on.context_usage` and `on.available_commands` (the last on ACP only)
 - `on.done`
 - `on.error`
 - `on.options` (when the session's options are first known, or change)
@@ -107,7 +109,7 @@ Requests ask the plugin for something, and the reply waits for its answer. They 
 - `on.request.permission` (ACP, and MCP servers' tools on HTTP)
 - `on.request.read_file` and `on.request.write_file` (ACP)
 
-Every adapter supports `stream = false`. The plugin gets the same events in one burst once the reply is complete, so its code doesn't change between modes. A reply with a tool call arrives as one burst up to the tool call, and another once the call is answered. Where a provider supports only one mode, the SDK covers the other: it collects a stream into one reply, or sends a complete reply as one burst of events.
+Every adapter supports `stream = false`. The plugin gets the same events in one burst once the reply is complete, so its code doesn't change between modes. Only a session's title, context usage and slash commands don't wait, as they aren't part of the reply. A reply with a tool call arrives as one burst up to the tool call, and another once the call is answered. Where a provider supports only one mode, the SDK covers the other: it collects a stream into one reply, or sends a complete reply as one burst of events.
 
 A plugin gives the model its tools in the session's `tools`: a list of `{ name, description, parameters }`, with `parameters` a JSON Schema ([0019](adr/0019-tools-are-defined-once-in-the-format-the-apis-share.md)).
 

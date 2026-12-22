@@ -21,6 +21,7 @@ local M = {}
 
 ---@class agentsdk.ConnectOpts
 ---@field adapter agentsdk.Adapter
+---@field emit fun(event: table) Called with what changes about the session, whether or not a reply is in progress
 ---@field file_requests { read_file: boolean, write_file: boolean }? The file requests the plugin answers
 ---@field mcp_servers table<string, agentsdk.MCP.Server>? The servers an agent should run
 ---@field mode string?
@@ -60,7 +61,18 @@ local M = {}
 ---@field tool_call fun(data: table)?
 ---@field write_file fun(data: table)?
 
+---@class agentsdk.AvailableCommand
+---@field description string
+---@field input { hint: string? }? Set when the command takes input
+---@field name string
+
+---@class agentsdk.ContextUsage
+---@field context_window integer? The most tokens the context holds, or nil when unknown
+---@field used integer The tokens in the context now
+
 ---@class agentsdk.Handlers
+---@field available_commands fun(data: { available_commands: agentsdk.AvailableCommand[] })?
+---@field context_usage fun(data: agentsdk.ContextUsage)?
 ---@field done fun(data: agentsdk.Reply)?
 ---@field error fun(data: table)?
 ---@field options fun(data: { options: agentsdk.Option[] })? Called with the whole list when it changes
@@ -68,6 +80,7 @@ local M = {}
 ---@field reasoning fun(data: table)?
 ---@field request agentsdk.RequestHandlers?
 ---@field text fun(data: table)?
+---@field title fun(data: { title: string? })?
 ---@field tool_update fun(data: table)?
 ---@field usage fun(data: table)?
 
@@ -100,10 +113,13 @@ local M = {}
 ---@class agentsdk.Session
 ---@field adapter agentsdk.Adapter
 ---@field after_changes fun()? Sends the prompt that's waiting for the option changes
+---@field available_commands agentsdk.AvailableCommand[] An agent's slash commands
 ---@field changes table[] The option changes still to be made, in order
 ---@field changing boolean Whether an option change is in progress
 ---@field closed boolean
 ---@field connecting table? The early connect in progress, which every `session:connect()` waits on
+---@field context_usage agentsdk.ContextUsage?
+---@field emit fun(event: table)? Takes what the current connection says about the session
 ---@field id integer
 ---@field mcp agentsdk.MCP.Loaded? The MCP servers' tools, once the first prompt has loaded them
 ---@field mcp_servers string[]?
@@ -116,6 +132,7 @@ local M = {}
 ---@field servers table<string, agentsdk.MCP.Server>? What `mcp_servers` names, once the first prompt has looked
 ---@field system_prompt string?
 ---@field thought_level string?
+---@field title string?
 ---@field tools agentsdk.Tool[]?
 local Session = {}
 Session.__index = Session
@@ -284,7 +301,66 @@ local function handler_for(kind, session, turn)
   if request then
     return (turn.on.request or {})[request] or (session.on.request or {})[request]
   end
-  return turn.on[kind] or session.on[kind]
+  return turn and turn.on[kind] or session.on[kind]
+end
+
+-- What describes the session rather than one reply. Each kind is also its handler and its field on the session
+local SESSION_EVENTS = { available_commands = true, context_usage = true, title = true }
+
+---Set what's known about the session, then tell the plugin
+---@param event table
+---@param session agentsdk.Session
+---@param turn table? The prompt or resume in progress
+local function change(event, session, turn)
+  local kind, data = event.type, nil
+  if kind == "context_usage" then
+    data = { context_window = event.context_window, used = event.used }
+    session.context_usage = data
+  elseif kind == "available_commands" then
+    data = { available_commands = event.available_commands or {} }
+    session.available_commands = data.available_commands
+  else
+    data = { title = event.title }
+    session.title = data.title
+  end
+  local handler = handler_for(kind, session, turn)
+  if handler then
+    call(data, handler)
+  end
+end
+
+---Title an HTTP session from its first prompt, as an agent titles its own
+---@param messages table[]
+---@param session agentsdk.Session
+---@param turn table?
+local function retitle(messages, session, turn)
+  if session.adapter.type ~= "http" then
+    return
+  end
+  local title = store.title_of(messages)
+  if title ~= session.title then
+    change({ type = "title", title = title }, session, turn)
+  end
+end
+
+---Work out how full an HTTP session's context is, for the model it uses now
+---@param session agentsdk.Session
+---@param used integer The tokens in its latest request and reply
+---@param turn table?
+local function measure_context(session, used, turn)
+  local models = session.adapter.models
+  local model = type(models) == "table" and session.model and models[session.model]
+  local meta = type(model) == "table" and model.meta or {}
+  local event = {
+    type = "context_usage",
+    context_window = meta.context_window,
+    used = used,
+  }
+  -- Some providers repeat the same count through a reply
+  local last = session.context_usage
+  if not last or last.used ~= event.used or last.context_window ~= event.context_window then
+    change(event, session, turn)
+  end
 end
 
 local function deliver(event, session, turn)
@@ -417,11 +493,20 @@ end
 
 local function disconnect(session)
   live[session] = nil
+  session.emit = nil
   if session.connection then
     pcall(session.connection.close, session.connection)
     session.connection = nil
     refresh_options(session)
   end
+end
+
+---Drop a connection that failed to open, with what it said about its session
+---@param session agentsdk.Session
+local function abandon(session)
+  -- First, as disconnecting can run the plugin's options handler
+  session.available_commands, session.context_usage, session.title = {}, nil, nil
+  disconnect(session)
 end
 
 ---End a resume, which adds the whole conversation to the history or none of it
@@ -435,13 +520,14 @@ local function finish_resume(session, turn, err, reply)
     if session.saved_as then
       session.saved_as.id = turn.resume
     end
+    retitle(session.messages, session, turn)
     local handler = handler_for("done", session, turn)
     if handler then
       call(reply, handler)
     end
   else
     -- The next prompt or resume starts afresh, rather than in a half-opened session
-    disconnect(session)
+    abandon(session)
     deliver(err, session, turn)
   end
 end
@@ -500,9 +586,13 @@ local function emit(event, session, turn)
 end
 
 local function send(session, turn)
-  local connection = session.connection
+  local connection, emit_change = session.connection, session.emit
   local opts = {
     emit = function(event)
+      -- Still true of the session once the prompt has been stopped
+      if SESSION_EVENTS[event.type] then
+        return emit_change(event)
+      end
       emit(event, session, turn)
     end,
   }
@@ -830,6 +920,10 @@ local function process(raw, session, turn)
     local fields = vim.tbl_extend("force", {}, raw)
     fields.type = nil
     round.usage = vim.tbl_extend("force", round.usage or {}, fields)
+    local input, output = round.usage.input_tokens, round.usage.output_tokens
+    if session.adapter.type == "http" and (input or output) then
+      measure_context(session, (input or 0) + (output or 0), turn)
+    end
   elseif kind == "tool_call" then
     event = tool_call_event(raw, session, turn)
   elseif kind == "tool_update" then
@@ -854,7 +948,7 @@ local function drain(session)
   session.draining = true
   while #session.queue > 0 do
     local item = table.remove(session.queue, 1)
-    local ok, err = pcall(process, item.event, session, item.turn)
+    local ok, err = pcall(item.run or process, item.event, session, item.turn)
     if not ok then
       vim.schedule(function()
         error(err, 0)
@@ -864,8 +958,7 @@ local function drain(session)
   session.draining = false
 end
 
-function enqueue(event, session, turn)
-  session.queue[#session.queue + 1] = { turn = turn, event = event }
+local function schedule_drain(session)
   if vim.in_fast_event() then
     vim.schedule(function()
       drain(session)
@@ -873,6 +966,28 @@ function enqueue(event, session, turn)
   else
     drain(session)
   end
+end
+
+function enqueue(event, session, turn)
+  session.queue[#session.queue + 1] = { turn = turn, event = event }
+  schedule_drain(session)
+end
+
+---Queue a change to the session behind any events already waiting
+---@param event table
+---@param session agentsdk.Session
+---@param emit_change fun(event: table) The connection it came from
+local function enqueue_change(event, session, emit_change)
+  session.queue[#session.queue + 1] = {
+    event = event,
+    run = function()
+      -- A connection that has been closed no longer speaks for the session
+      if session.emit == emit_change then
+        change(event, session, session.turn)
+      end
+    end,
+  }
+  schedule_drain(session)
 end
 
 local function cancel_turn(session, turn)
@@ -891,9 +1006,16 @@ end
 
 local function connect(session)
   local request = session.on.request or {}
+  local function emit_change(event)
+    if SESSION_EVENTS[event.type] then
+      enqueue_change(event, session, emit_change)
+    end
+  end
+  session.emit = emit_change
   local connection
   connection = session.adapter.connect({
     adapter = session.adapter,
+    emit = emit_change,
     file_requests = { read_file = request.read_file ~= nil, write_file = request.write_file ~= nil },
     mcp_servers = session.servers,
     mode = session.mode,
@@ -954,7 +1076,7 @@ local function start_connecting(attempt, session)
     log.error(session.adapter.name, err)
     -- The next prompt connects afresh, unless one is already using this connection
     if created and not session.turn then
-      disconnect(session)
+      abandon(session)
     end
     finish_connecting(attempt, session, err)
   end
@@ -1035,6 +1157,10 @@ local function make_change(change, session, done)
       session[id] = value
     end
     refresh_options(session)
+    -- Another model can hold more or less of the same conversation
+    if id == "model" and session.adapter.type == "http" and session.context_usage then
+      measure_context(session, session.context_usage.used)
+    end
     done(true)
   end
   -- Over HTTP, the session's settings go with every request, so there's nothing else to change
@@ -1159,6 +1285,7 @@ function M.new(opts)
   last_id = last_id + 1
   return setmetatable({
     adapter = adapter,
+    available_commands = {},
     changes = {},
     changing = false,
     closed = false,
@@ -1203,6 +1330,9 @@ local function run(session, turn)
 
   -- A handler could run before the plugin has the task if the request started here
   vim.schedule(function()
+    if not turn.resume and not turn.finished and not turn.stopping then
+      retitle(vim.list_extend(vim.list_extend({}, session.messages), turn.messages), session, turn)
+    end
     start(session, turn)
   end)
 
@@ -1348,6 +1478,10 @@ function Session:set_messages(messages)
   if self.saved_as and #messages == 0 then
     self.saved_as.id = store.new_id()
   end
+  if #messages == 0 then
+    self.context_usage = nil
+  end
+  retitle(self.messages, self)
   return true
 end
 
