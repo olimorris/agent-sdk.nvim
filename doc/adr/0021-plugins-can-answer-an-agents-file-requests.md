@@ -1,3 +1,9 @@
+---
+date: 2026-12-21
+topics: ["acp", "handlers"]
+paths: ["lua/agentsdk/acp/**", "lua/agentsdk/session.lua", "doc/reference/files.mdx"]
+amends: [11]
+---
 # Plugins can answer an ACP agent's file requests
 
 ADR 0011 kept `on.request.read_file` and `on.request.write_file` reserved and unbuilt. An agent read from disk, so it never saw a buffer's unsaved changes. A plugin that shows the user an edited buffer and asks an agent about it got answers about the saved file instead.

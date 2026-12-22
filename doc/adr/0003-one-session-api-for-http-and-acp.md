@@ -1,3 +1,8 @@
+---
+date: 2026-11-15
+topics: ["sessions", "acp"]
+paths: ["lua/agentsdk/session.lua", "lua/agentsdk/acp/**", "lua/agentsdk/http/**", "doc/INTEGRATING.md"]
+---
 # One session API for HTTP adapters and ACP agents
 
 An HTTP adapter and an ACP agent work very differently: one is a stateless request, the other a long-running process that keeps its own history and runs its own tools. The user picks the adapter, so a plugin can't know which it will get. Both are used through the same `sdk.session()` and `session:prompt()`, with the same handlers, and the SDK absorbs the differences.

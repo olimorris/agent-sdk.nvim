@@ -1,3 +1,8 @@
+---
+date: 2026-11-15
+topics: ["handlers"]
+paths: ["lua/agentsdk/session.lua", "lua/agentsdk/acp/prompt.lua"]
+---
 # Handlers are split into events and requests
 
 Some things a model or agent sends tell the plugin something. Others ask the plugin for something, and the reply can't continue until the plugin answers. A flat list of handlers hid that difference, so a plugin author couldn't tell which handlers they must answer.

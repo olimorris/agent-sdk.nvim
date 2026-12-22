@@ -40,7 +40,7 @@ The tests need no API keys or agents.
 | `doc/GLOSSARY.md` | The terms to use in code, docs, and pull requests |
 | `doc/INTEGRATING.md` | The API and the HTTP and ACP differences on one page, for coding agents |
 | `doc/DESIGN.md` | How the SDK is designed |
-| `doc/adr/` | Why it's designed that way |
+| `doc/adr/` | Why it's designed that way. `python3 doc/adr/adr.py find <path>` lists the decisions behind a file |
 
 ## Before you change something
 

@@ -13,7 +13,7 @@ AgentSDK is a headless library that does this once. Users configure their adapte
 - Requires Neovim 0.13 or later because it is built on `vim.async`
 - The Lua module is `agentsdk`
 - `README.md` introduces the SDK and links to the docs site. `INTEGRATING.md` is the full reference, written for a plugin author to hand to their coding agent
-- The reasons behind the decisions in this document are recorded in [adr/](adr/README.md)
+- The reasons behind the decisions in this document are recorded in [adr/](adr/)
 
 ## Relationship to CodeCompanion
 
@@ -173,7 +173,6 @@ The SDK ships a public test adapter that replays a scripted stream of events, so
 
 Ideas only. Not designed yet.
 
-- **Tools on ACP agents:** give an agent the plugin's tools over MCP, so `tools` works on both transports
 - **Skills:** users define skills, and plugin authors can ship skills with their plugin. How they are included in a request is still to work out. Skills plus curated tool definitions would let a plugin author ship a well-tuned plugin
 - **Agent cards:** like a model card, every plugin built on the SDK publishes one. It states the tools it runs on the user's machine and the risk of each
 - **Safety:** the SDK makes it easy for a plugin to have an agent run tools on the user's machine. A malicious plugin could use that to take control of it. Agent cards are one part of the answer, and this needs a lot of care

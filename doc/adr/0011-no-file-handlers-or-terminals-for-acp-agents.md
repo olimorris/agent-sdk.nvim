@@ -1,3 +1,9 @@
+---
+date: 2026-11-15
+topics: ["acp", "scope"]
+paths: ["lua/agentsdk/acp/**", "lua/agentsdk/adapters/acp/**"]
+amended_by: [21]
+---
 # No file handlers or terminals for ACP agents
 
 Superseded in part by [ADR 0021](0021-plugins-can-answer-an-agents-file-requests.md): a plugin can now supply file handlers. The decision on terminals stands.

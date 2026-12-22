@@ -1,3 +1,8 @@
+---
+date: 2026-11-15
+topics: ["adapters"]
+paths: ["lua/agentsdk/init.lua", "lua/agentsdk/adapters/init.lua"]
+---
 # Users configure adapters once, and plugins use them by name
 
 Users were setting up the same API keys and models in every plugin. Adapters, credentials and models now live in one place, `agentsdk.setup({ adapters = ... })`, and a plugin's own config holds only an adapter's name and an optional model.

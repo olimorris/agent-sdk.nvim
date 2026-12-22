@@ -1,3 +1,10 @@
+---
+date: 2026-11-16
+topics: ["adapters", "scope"]
+paths: ["lua/agentsdk/adapters/**", "lua/agentsdk/extensions/**", "doc/configure/**"]
+amends: [12]
+amended_by: [22]
+---
 # The SDK ships one adapter per API format
 
 The SDK ships an adapter only for an API format that needs its own code. Over HTTP that's OpenAI, OpenAI Responses, Anthropic, Gemini and Copilot. Every other provider, like Ollama or OpenRouter, extends one of them, either in the user's config or in its own plugin. Pull requests that add a vendor adapter are declined, and point to extending instead.

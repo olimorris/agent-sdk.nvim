@@ -1,3 +1,9 @@
+---
+date: 2026-11-17
+topics: ["acp", "adapters", "scope"]
+paths: ["lua/agentsdk/adapters/acp/**", "lua/agentsdk/acp/**"]
+amended_by: [24]
+---
 # One ACP adapter, and agents are config
 
 The SDK ships one `acp` adapter, and every agent, like Claude Code, Codex or Gemini CLI, is the user's config extending it: a command, credentials in `env`, and an auth method if the agent needs one. Each agent gets a Configure page that a user, or their coding agent, follows to install it and sign in.
