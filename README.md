@@ -1,6 +1,9 @@
 <!-- panvimdoc-ignore-start -->
 <p align="center">
-<img src="https://github.com/user-attachments/assets/8f4576e6-8313-401a-b114-db0f7f3b793b" alt="AgentSDK.nvim" />
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="doc/images/banner-dark.png" />
+<img src="doc/images/banner-light.png" alt="AgentSDK.nvim. The SDK for connecting Neovim plugins to LLMs and agents, over HTTP and ACP" />
+</picture>
 </p>
 
 <!-- panvimdoc-ignore-end -->
