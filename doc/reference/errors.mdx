@@ -78,10 +78,15 @@ Returned by `sdk.past_sessions()`, or in the `error` handler from `session:resum
 
 ## Raised errors
 
-These are bugs in the plugin, so they're raised where the call was made:
+`use()` raises `... needs AgentSDK ..., but ... is installed` when the installed AgentSDK doesn't support the plugin's version. The user fixes it by updating whichever one the message names.
+
+The rest are bugs in the plugin, so they're raised where the call was made:
 
 | Error | Fix |
 | --- | --- |
+| `use() needs your plugin's name` | Pass `plugin` |
+| `... asked for version ...` | Pass a version like `"0.1"`, not a range |
+| `get ... from require("agentsdk").use(...)` | Call it on what `use()` returns, not on `require("agentsdk")` |
 | `sdk.session() needs an adapter from sdk.adapter()` | Pass the adapter itself, not its name |
 | `adapter has no connect function` | The adapter has no `base`, and no `type` or `connect`. See [Write an adapter](/configure/custom-adapters#write-a-complete-adapter) |
 | `tool "..." needs a description`, or another message about `tools` | Fix the [tool's definition](/reference/tool-calls#giving-the-model-your-tools) |

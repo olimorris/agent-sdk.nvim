@@ -1,19 +1,28 @@
 ---
 title: "AgentSDK Lua API reference"
 sidebarTitle: "API"
-description: "Every public function, field and handler in AgentSDK: setup, adapter, session, prompt, ask, close, handlers and the rules they follow."
+description: "Every public function, field and handler in AgentSDK: use, setup, adapter, session, prompt, ask, close, handlers and the rules they follow."
 keywords: ["api", "reference", "setup", "adapter", "session", "handlers", "data"]
 ---
 
 The full public API of AgentSDK. Plugins use only what's on this page.
 
 ```lua
-local sdk = require("agentsdk")
+local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
 ```
+
+`use(opts)` returns the API your plugin calls, `sdk` on this page. It's the only way to get it.
+
+| Option | Default | |
+| --- | --- | --- |
+| `plugin` | | Your plugin's name, for error messages. Required |
+| `version` | `"latest"` | The AgentSDK version you built your plugin for, like `"0.1"` or `"0.1.4"`. `"latest"` skips the check |
+
+It raises an error when the installed AgentSDK is older than `version`, or no longer supports it. See [Say which version you built for](/installation#say-which-version-you-built-for).
 
 ## Setup
 
-`sdk.setup({ adapters = { ... } })` registers the user's adapters. Plugins don't call it, except in tests. See [Configure adapters](/configure/adapters).
+`require("agentsdk").setup({ adapters = { ... } })` registers the user's adapters. Plugins don't call it, except in tests. See [Configure adapters](/configure/adapters).
 
 An adapter in `setup()` with `base = "name"` copies that built-in adapter and overrides any part of it. One without `base` is a complete adapter, used as it is.
 

@@ -1,4 +1,5 @@
-local sdk = require("agentsdk")
+local agentsdk = require("agentsdk")
+local sdk = agentsdk.use({ plugin = "tests" })
 local fake_http = dofile("tests/fake_http.lua")
 
 local eq = MiniTest.expect.equality
@@ -19,7 +20,7 @@ end
 local function make(opts)
   opts = opts or {}
   local config = vim.tbl_deep_extend("force", documented_config(), opts.overrides or {})
-  sdk.setup({ adapters = { ollama = config } })
+  agentsdk.setup({ adapters = { ollama = config } })
   fake.on_call = function(call, number)
     fake_http.deliver(call, (opts.replies or {})[number] or fake_http.read("tests/stubs/openai_streaming.txt"))
   end

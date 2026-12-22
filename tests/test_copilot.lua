@@ -1,4 +1,5 @@
-local sdk = require("agentsdk")
+local agentsdk = require("agentsdk")
+local sdk = agentsdk.use({ plugin = "tests" })
 local fake_http = dofile("tests/fake_http.lua")
 local models = require("agentsdk.extensions.copilot.models")
 local token = require("agentsdk.extensions.copilot.token")
@@ -85,7 +86,7 @@ end
 
 local function make(replies, opts)
   opts = opts or {}
-  sdk.setup({ adapters = { copilot = opts.adapter or require("agentsdk.extensions.copilot") } })
+  agentsdk.setup({ adapters = { copilot = opts.adapter or require("agentsdk.extensions.copilot") } })
   fake.on_call = function(call, number)
     fake_http.deliver(call, replies[number], opts.status)
   end

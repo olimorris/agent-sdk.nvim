@@ -1,4 +1,5 @@
-local sdk = require("agentsdk")
+local agentsdk = require("agentsdk")
+local sdk = agentsdk.use({ plugin = "tests" })
 local test = require("agentsdk.test")
 
 local eq = MiniTest.expect.equality
@@ -21,7 +22,7 @@ local function responses_for(kinds, options)
   table.insert(events, { type = "done" })
 
   local scripted = test.adapter({ type = "acp", replies = { events } })
-  sdk.setup({ adapters = { scripted = scripted } })
+  agentsdk.setup({ adapters = { scripted = scripted } })
   local session = sdk.session({
     adapter = sdk.adapter("scripted"),
     on = { request = { permission = sdk.permissions.allow({ "read", "search" }) } },

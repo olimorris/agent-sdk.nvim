@@ -37,48 +37,51 @@ function M.setup(opts)
           vim.inspect(opts.log_level)
         )
     end
-    vim.log.set_level(M.log, level)
+    vim.log.set_level(require("agentsdk.log"), level)
   end
   return true
 end
 
----Get an adapter by the name the user gave it in setup()
----@param name string
----@return agentsdk.Adapter?, string?
-function M.adapter(name)
-  return adapters.resolve(name)
-end
+---@class agentsdk.UseOpts
+---@field plugin string The plugin's name, for error messages
+---@field version? string The AgentSDK version the plugin was built for, like "0.1". Default "latest"
 
----List the sessions an agent kept for the current directory
----@async
----@param adapter agentsdk.Adapter
----@return agentsdk.PastSession[]? sessions
----@return string? err
-function M.past_sessions(adapter)
-  if type(adapter) ~= "table" then
-    error("AgentSDK: sdk.past_sessions() needs an adapter from sdk.adapter()", 2)
+---Get the API for a plugin, or raise an error if its version isn't supported
+---@param opts agentsdk.UseOpts
+---@return agentsdk.Plugin
+function M.use(opts)
+  if type(opts) ~= "table" or type(opts.plugin) ~= "string" then
+    error('AgentSDK: use() needs your plugin\'s name, as in use({ plugin = "your_plugin", version = "0.1" })', 2)
   end
-  if type(adapter.past_sessions) ~= "function" then
-    return nil, ("AgentSDK: the adapter %s doesn't keep past sessions"):format(tostring(adapter.name))
+
+  local wanted = opts.version
+  if wanted == nil or wanted == "latest" then
+    return require("agentsdk.plugin")
   end
-  return adapter.past_sessions(adapter)
+
+  local parsed = type(wanted) == "string" and wanted:match("^%d+%.%d+[%d.]*$") and vim.version.parse(wanted)
+  if not parsed then
+    error(('AgentSDK: %s asked for version %s. Use one like "0.1"'):format(opts.plugin, vim.inspect(wanted)), 2)
+  end
+
+  -- Raised rather than returned, so a plugin can't carry on with an API it wasn't built for.
+  -- Level 0 drops the file and line, as the user reads this one
+  local version = require("agentsdk.version")
+  local outdated = vim.version.gt(parsed, version.current) and "AgentSDK"
+    or vim.version.lt(parsed, version.oldest) and opts.plugin
+  if outdated then
+    local message = "%s needs AgentSDK %s, but %s is installed. Update %s"
+    error(message:format(opts.plugin, wanted, version.current, outdated), 0)
+  end
+  return require("agentsdk.plugin")
 end
 
----Start a session with an adapter
----@param opts agentsdk.SessionOpts
----@return agentsdk.Session
-function M.session(opts)
-  return require("agentsdk.session").new(opts)
-end
+local plugin_api = { adapter = true, log = true, past_sessions = true, permissions = true, session = true }
 
--- Loaded on first use, so requiring the SDK doesn't create the log directory
 return setmetatable(M, {
   __index = function(_, key)
-    if key == "log" then
-      return require("agentsdk.log")
-    end
-    if key == "permissions" then
-      return require("agentsdk.permissions")
+    if plugin_api[key] then
+      error(('AgentSDK: get %s from require("agentsdk").use({ plugin = "your_plugin" })'):format(key), 2)
     end
   end,
 })

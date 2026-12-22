@@ -1,4 +1,5 @@
-local sdk = require("agentsdk")
+local agentsdk = require("agentsdk")
+local sdk = agentsdk.use({ plugin = "tests" })
 local fake_http = dofile("tests/fake_http.lua")
 
 local eq = MiniTest.expect.equality
@@ -18,7 +19,7 @@ local function anthropic(overrides)
 end
 
 local function make(on, adapter)
-  sdk.setup({ adapters = { anthropic = adapter or anthropic() } })
+  agentsdk.setup({ adapters = { anthropic = adapter or anthropic() } })
   return sdk.session({ adapter = sdk.adapter("anthropic"), on = on })
 end
 
@@ -220,7 +221,7 @@ T["a request that fails every retry ends in the last attempt's error"] = MiniTes
 
 -- Hands the request the client built to the real curl module, with vim.system stubbed, and returns curl's args
 local function curl_args(http)
-  sdk.setup({ http = http, adapters = { anthropic = anthropic() } })
+  agentsdk.setup({ http = http, adapters = { anthropic = anthropic() } })
   local args
   fake.on_call = function(call)
     local system = vim.system

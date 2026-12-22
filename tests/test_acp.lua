@@ -1,4 +1,5 @@
-local sdk = require("agentsdk")
+local agentsdk = require("agentsdk")
+local sdk = agentsdk.use({ plugin = "tests" })
 local fake_acp = dofile("tests/fake_acp.lua")
 
 local eq = MiniTest.expect.equality
@@ -18,7 +19,7 @@ local function acp(overrides)
 end
 
 local function make(session_opts, adapter)
-  sdk.setup({ adapters = { agent = adapter or acp() } })
+  agentsdk.setup({ adapters = { agent = adapter or acp() } })
   session_opts = session_opts or {}
   session_opts.adapter = sdk.adapter("agent")
   return sdk.session(session_opts)

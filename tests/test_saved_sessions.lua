@@ -1,4 +1,5 @@
-local sdk = require("agentsdk")
+local agentsdk = require("agentsdk")
+local sdk = agentsdk.use({ plugin = "tests" })
 local store = require("agentsdk.store")
 local fake_http = dofile("tests/fake_http.lua")
 
@@ -56,7 +57,7 @@ local TOOLS = {
 
 local function adapter(name)
   local anthropic = { base = "anthropic", env = { api_key = "cmd:printf dummy-key" } }
-  sdk.setup({ adapters = { claude = anthropic, other = anthropic } })
+  agentsdk.setup({ adapters = { claude = anthropic, other = anthropic } })
   return assert(sdk.adapter(name or "claude"))
 end
 

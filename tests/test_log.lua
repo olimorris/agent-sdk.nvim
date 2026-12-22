@@ -1,4 +1,5 @@
-local sdk = require("agentsdk")
+local agentsdk = require("agentsdk")
+local sdk = agentsdk.use({ plugin = "tests" })
 local fake_acp = dofile("tests/fake_acp.lua")
 
 local eq = MiniTest.expect.equality
@@ -37,20 +38,23 @@ local function messages(level)
 end
 
 T["log_level takes a name or a vim.log.levels value"] = function()
-  sdk.setup({ log_level = "debug" })
+  agentsdk.setup({ log_level = "debug" })
   eq(vim.log.get_level(log), vim.log.levels.DEBUG)
-  sdk.setup({ log_level = vim.log.levels.ERROR })
+  agentsdk.setup({ log_level = vim.log.levels.ERROR })
   eq(vim.log.get_level(log), vim.log.levels.ERROR)
 end
 
 T["an unknown log_level is returned as an error"] = function()
-  local ok, err = sdk.setup({ log_level = "loud" })
+  local ok, err = agentsdk.setup({ log_level = "loud" })
   eq(ok, false)
   eq(err, 'AgentSDK: log_level "loud" isn\'t one of trace, debug, info, warn, error or off')
 end
 
 T["at debug, ACP messages are logged both ways"] = function()
-  sdk.setup({ adapters = { agent = { base = "acp", commands = { default = { "some-agent" } } } }, log_level = "debug" })
+  agentsdk.setup({
+    adapters = { agent = { base = "acp", commands = { default = { "some-agent" } } } },
+    log_level = "debug",
+  })
   agent.on_prompt = function(message)
     agent.send({ id = message.id, result = { stopReason = "end_turn" } })
   end
@@ -85,7 +89,7 @@ T["at debug, ACP messages are logged both ways"] = function()
 end
 
 T["a failed prompt is logged as an error, and nothing below warn by default"] = function()
-  sdk.setup({ adapters = { agent = { base = "acp" } }, log_level = "warn" })
+  agentsdk.setup({ adapters = { agent = { base = "acp" } }, log_level = "warn" })
   sdk.session({ adapter = sdk.adapter("agent") }):prompt({ content = "hi" }):wait(1000)
 
   eq(#messages(vim.log.levels.DEBUG), 0)
