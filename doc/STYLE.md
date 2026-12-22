@@ -29,6 +29,7 @@ A walkthrough opens with what it builds and how many lines it takes.
 
 - A task starts with a verb: "Send a prompt", not "Sending a prompt"
 - Reference material is a noun: "Built-in adapters", "Options"
+- Use the plain word a reader would scan for, in as few words as possible: "Security", not "Kept out of sight"
 - A heading makes sense without the page around it: "Change the log level", not "Turning it up"
 - A page's `title` follows the same rules. Its `sidebarTitle` can be shorter, like "Logging"
 - Headings use sentence case
