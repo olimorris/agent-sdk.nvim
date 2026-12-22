@@ -41,7 +41,7 @@ The `http` options apply only to HTTP adapters. ACP agents make their own reques
 
 `capabilities.tools` is `true` when the adapter's model can call your plugin's tools. For an ACP agent, it's `false` until the first prompt has started the agent, and stays `false` if the agent [can't call them](/reference/tool-calls#on-an-acp-agent).
 
-`capabilities.models` is empty until the SDK knows the models. For an ACP agent, that's once a session has started. An HTTP adapter lists the models in its config. `openai` replaces that list with the endpoint's models on the session's first prompt, and so does an adapter that extends it without its own `models`. If that request fails, the list stays as it was. `has_model()` never returns `false` for a model it can't check yet, so a plugin never warns the user wrongly.
+`capabilities.models` is empty until the SDK knows the models. For an ACP agent, that's once a session has started. An HTTP adapter lists the models in its config. `openai` replaces that list with the endpoint's models on the session's first prompt, and so does an adapter that extends it without its own `models`. The new list lands on the adapter object you passed to `sdk.session()`. If that request fails, the list stays as it was. `has_model()` never returns `false` for a model it can't check yet, so a plugin never warns the user wrongly.
 
 ## Sessions
 
@@ -194,6 +194,7 @@ The prompt failed or was stopped. See [Failed prompts](/reference/sessions#faile
 | `data.message` | What went wrong |
 | `data.cancelled` | `true` when your plugin or the agent stopped the reply |
 | `data.prompt` | The `content` passed to `session:prompt()` |
+| `data.retry` | The `content` to pass to `session:prompt()` to try again |
 
 ### `request.tool_call`
 
