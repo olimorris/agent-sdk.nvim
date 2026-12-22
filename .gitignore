@@ -5,3 +5,4 @@ todo.md
 .vale/docs/
 .vale/styles/.vale-config/
 .vale/styles/Microsoft/
+doc/tags*

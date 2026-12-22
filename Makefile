@@ -1,10 +1,34 @@
-.PHONY: docs lint lint_docs
+.PHONY: docs lint lint_docs vimdoc
 
 all: format lint test
 
 docs:
 	@echo Serving docs...
 	@cd doc && env -u THEME mint dev
+
+vimdoc: deps/panvimdoc
+	@echo Generating the vimdoc...
+	@pandoc \
+		--metadata="project:agentsdk" \
+		--metadata="vimversion:NVIM v0.13" \
+		--metadata="titledatepattern:%Y %B %d" \
+		--metadata="toc:true" \
+		--metadata="incrementheadinglevelby:0" \
+		--metadata="treesitter:true" \
+		--metadata="dedupsubheadings:true" \
+		--metadata="ignorerawblocks:true" \
+		--metadata="docmapping:false" \
+		--metadata="docmappingproject:true" \
+		--lua-filter scripts/panvimdoc-mdx.lua \
+		--lua-filter deps/panvimdoc/scripts/include-files.lua \
+		--lua-filter deps/panvimdoc/scripts/skip-blocks.lua \
+		--lua-filter scripts/panvimdoc-cleanup.lua \
+		-t deps/panvimdoc/scripts/panvimdoc.lua \
+		scripts/vimdoc.md \
+		-o doc/agentsdk.txt
+	@# Neovim ignores a tag with no space before it, which is how panvimdoc writes one after a long heading
+	@# The first line gains an *agentsdk* tag, so `:h agentsdk` opens at the top
+	@sed -E -i.bak -e '1s/^(\*agentsdk\.txt\*) {11}/\1 *agentsdk*/' -e 's/([^ ])([*|]agentsdk-[^ ]+[*|])$$/\1 \2/' doc/agentsdk.txt && rm doc/agentsdk.txt.bak
 
 lint_docs: .vale/styles/Microsoft
 	@echo Linting docs...
@@ -36,6 +60,10 @@ test_file: deps
 
 deps: deps/mini.nvim
 	@echo Pulling...
+
+deps/panvimdoc:
+	@mkdir -p deps
+	git clone --filter=blob:none https://github.com/kdheepak/panvimdoc --branch v4.0.1 $@
 
 deps/mini.nvim:
 	@mkdir -p deps
