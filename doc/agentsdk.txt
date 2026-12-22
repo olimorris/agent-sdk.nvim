@@ -143,7 +143,7 @@ Every Neovim plugin that talks to an LLM writes its own HTTP client, stream
 parser, history, and credential handling. Its users then set up their API keys
 again, once per plugin.
 
-AgentSDK does that work once. Your plugin decides what to send and what to
+AgentSDK.nvim does that work once. Your plugin decides what to send and what to
 show.
 
 Requires Neovim 0.13 or later.
