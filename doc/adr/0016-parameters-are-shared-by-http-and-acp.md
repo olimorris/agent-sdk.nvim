@@ -3,6 +3,7 @@ date: 2026-11-17
 topics: ["adapters", "acp"]
 paths: ["lua/agentsdk/adapters/parameters/**", "lua/agentsdk/adapters/acp/**", "lua/agentsdk/acp/config_options.lua", "doc/configure/parameters.mdx"]
 amends: [14]
+amended_by: [37]
 ---
 # HTTP adapters and ACP agents share `parameters`
 

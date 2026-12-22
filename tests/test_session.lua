@@ -1270,4 +1270,45 @@ T["connect"]["a connecting or connected session can't resume, but one that faile
   MiniTest.expect.no_error(resume)
 end
 
+T["options"] = MiniTest.new_set()
+
+T["options"]["an adapter with its own connect has none, and none can be set"] = function()
+  local heard = 0
+  local _, session = make({ replies = { { DONE } } }, {
+    on = {
+      options = function()
+        heard = heard + 1
+      end,
+    },
+  })
+  session:prompt({ content = "hi" }):wait(1000)
+  local ok, err = session:set_option({ id = "model", value = "x" }):wait(1000)
+  eq({ ok, err }, { false, "AgentSDK: the session has no model option" })
+  eq({ session.options, session.model, heard }, { {}, nil, 0 })
+end
+
+T["options"]["set_option() raises without an id and a value"] = function()
+  local _, session = make()
+  MiniTest.expect.error(function()
+    session:set_option({ id = "model" })
+  end, "needs an id and a value")
+end
+
+T["options"]["a handler can close the session as it connects"] = function()
+  agentsdk.setup({ adapters = { http = { base = "anthropic", env = { api_key = "cmd:printf key" } } } })
+  for _, method in ipairs({ "connect", "prompt" }) do
+    local session
+    session = sdk.session({
+      adapter = sdk.adapter("http"),
+      on = {
+        options = function()
+          session:close()
+        end,
+      },
+    })
+    local result = session[method](session, { content = "hi" }):wait(1000)
+    eq({ result, session.connection }, { nil, nil })
+  end
+end
+
 return T

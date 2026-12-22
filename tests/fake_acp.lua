@@ -62,6 +62,12 @@ function M.install()
     end)
   end
 
+  ---Every session starts from the test's options, whatever an earlier one changed
+  local function start_options()
+    agent.current_options = agent.config_options
+    return agent.current_options
+  end
+
   local function handle(message)
     agent.sent[#agent.sent + 1] = message
     local method = message.method
@@ -88,7 +94,7 @@ function M.install()
     elseif method == "session/new" and agent.session_new_error then
       agent.send({ id = message.id, error = { code = -32000, message = agent.session_new_error } })
     elseif method == "session/new" then
-      agent.send({ id = message.id, result = { sessionId = "s1", configOptions = agent.config_options } })
+      agent.send({ id = message.id, result = { sessionId = "s1", configOptions = start_options() } })
     elseif method == "session/list" then
       agent.send({ id = message.id, result = agent.pages[message.params.cursor or "first"] })
     elseif method == "session/load" and agent.load_error then
@@ -97,15 +103,19 @@ function M.install()
       for _, session_update in ipairs(agent.past) do
         agent.update(session_update)
       end
-      agent.send({ id = message.id, result = { configOptions = agent.config_options } })
+      agent.send({ id = message.id, result = { configOptions = start_options() } })
+    elseif method == "session/set_config_option" and agent.set_option_error then
+      agent.send({ id = message.id, error = { code = -32602, message = agent.set_option_error } })
     elseif method == "session/set_config_option" then
-      local updated = vim.deepcopy(agent.config_options)
+      local updated = vim.deepcopy(agent.current_options)
       for _, option in ipairs(updated) do
         if option.id == message.params.configId then
           option.currentValue = message.params.value
         end
       end
-      agent.send({ id = message.id, result = { configOptions = updated } })
+      -- Lets a test change other options along with this one
+      agent.current_options = agent.on_set_option and agent.on_set_option(updated, message.params) or updated
+      agent.send({ id = message.id, result = { configOptions = agent.current_options } })
     elseif method == "session/prompt" and agent.on_prompt then
       vim.schedule(function()
         agent.on_prompt(message)

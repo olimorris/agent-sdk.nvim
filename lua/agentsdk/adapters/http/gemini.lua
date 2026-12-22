@@ -173,6 +173,9 @@ return {
       opts = { can_reason = true, has_vision = true },
     },
   },
+  -- Not every model takes every level
+  -- Ref: https://aistudio.google.com/docs/thinking
+  thought_levels = { "default", "minimal", "low", "medium", "high", "xhigh" },
   handlers = {
     lifecycle = {
       setup = function(self)

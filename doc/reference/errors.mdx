@@ -8,7 +8,7 @@ keywords: ["errors", "troubleshooting", "timed out", "curl", "agent exited", "er
 Look up any error AgentSDK gives your plugin or its user, and how to fix it. An error arrives in one of four ways:
 
 - **Returned**, as `nil, err` from `sdk.adapter()` and `sdk.past_sessions()`, or `false, err` from `setup()` and `session:set_messages()`
-- **From the task**, as `nil, err`, when `session:connect()` fails
+- **From the task**, as `nil, err`, when `session:connect()` fails, or as `false, err`, when `session:set_option()` does
 - **In the `error` handler**, as `data.message`, when a prompt or a resume fails
 - **Raised**, when your plugin breaks one of the API's rules
 
@@ -80,6 +80,17 @@ A server that can't start isn't an error. See [Troubleshooting](/configure/mcp-s
 
 `the session was closed before it connected` comes from `session:connect()` when your plugin closes the session first. `the adapter ... couldn't connect` means a [complete adapter](/configure/custom-adapters#connection-methods) failed without saying why.
 
+## Options
+
+Returned as `false, err` by [`session:set_option()`](/reference/sessions#change-the-model-or-mode):
+
+| Error | Fix |
+| --- | --- |
+| `the session hasn't connected, so it has no options to change yet` | Wait for the first prompt or `session:connect()` |
+| `the session has no ... option` | Use an `id` from `session.options` |
+| `... isn't one of the agent's ... options: ...` | Use a value from the error's list |
+| `the agent couldn't set ... to ...: ...` | The agent's own message follows |
+
 ## Past sessions
 
 Returned by `sdk.past_sessions()`, or in the `error` handler from `session:resume()`. Any error in [ACP agents](#acp-agents) can arrive here too, as both start the agent.
@@ -114,10 +125,11 @@ The rest are bugs in the plugin, so they're raised where the call was made:
 | `adapter has no connect function` | The adapter has no `base`, and no `type` or `connect`. See [Write an adapter](/configure/custom-adapters#write-a-complete-adapter) |
 | `tool "..." needs a description`, or another message about `tools` | Fix the [tool's definition](/reference/tool-calls#define-tools) |
 | `mcp_servers must be a list of names` | Pass a list, even for one server |
-| `a reply is already in progress` | Wait for `done` or `error` before the next `prompt()`, `ask()`, `resume()`, or `set_messages()` |
+| `a reply is already in progress` | Wait for `done` or `error` before the next `prompt()`, `ask()`, `resume()`, `set_option()`, or `set_messages()` |
 | `the session is closed` | Start a new session |
 | `sdk.past_sessions() needs an adapter from sdk.adapter()` | Pass the adapter itself, not its name |
 | `session:resume() needs the id of a session from sdk.past_sessions()` | Pass `{ id = ... }` |
+| `set_option() needs an id and a value` | Pass both as strings, like `{ id = "model", value = "opus" }` |
 | `this session has already started, so resume in a new one` | Call `resume()` on a session that has sent no prompt and hasn't connected |
 
 `session:set_messages()` doesn't raise on an ACP agent. It returns `false` and `an ACP agent owns its history, so the messages were not changed`.

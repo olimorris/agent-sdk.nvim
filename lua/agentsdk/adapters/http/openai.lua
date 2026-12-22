@@ -212,6 +212,9 @@ return {
     ["gpt-4"] = {},
     ["gpt-3.5-turbo"] = {},
   },
+  -- Not every model takes every level
+  -- Ref: https://platform.openai.com/docs/guides/reasoning
+  thought_levels = { "default", "none", "minimal", "low", "medium", "high", "xhigh", "max" },
   handlers = {
     lifecycle = {
       setup = function(self)

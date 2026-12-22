@@ -1,5 +1,6 @@
 local log = require("agentsdk.log")
 local mcp_servers = require("agentsdk.mcp.servers")
+local parameters = require("agentsdk.adapters.parameters")
 local store = require("agentsdk.store")
 
 local M = {}
@@ -24,15 +25,30 @@ local M = {}
 ---@field mcp_servers table<string, agentsdk.MCP.Server>? The servers an agent should run
 ---@field mode string?
 ---@field model string?
+---@field on_options fun()? Called when the connection's options may have changed
 ---@field system_prompt string?
 ---@field thought_level string?
 ---@field tools agentsdk.Tool[]?
 
+---@class agentsdk.Option
+---@field choices { name: string, value: string }[]
+---@field id string `mode`, `model`, `thought_level`, or an agent's own id
+---@field name string
+---@field value string?
+
+---@class agentsdk.SetOptionOpts
+---@field id string An option's id, from `session.options`
+---@field value string
+
+---@alias agentsdk.SetOptionFn async fun(self: agentsdk.Connection, opts: agentsdk.SetOptionOpts): boolean, string?
+
 ---@class agentsdk.Connection
 ---@field close fun(self: agentsdk.Connection)
 ---@field open (async fun(self: agentsdk.Connection): boolean?, string?)? Connects before there's a request to send
+---@field options (fun(self: agentsdk.Connection, settings: table): agentsdk.Option[])? Lists the current options
 ---@field request fun(self: agentsdk.Connection, opts: agentsdk.RequestOpts): fun()?
 ---@field resume (fun(self: agentsdk.Connection, opts: agentsdk.ReopenOpts): fun()?)? Reopens a past session
+---@field set_option agentsdk.SetOptionFn?
 
 ---@class agentsdk.ReopenOpts
 ---@field emit fun(event: table) Called with each event of the past conversation
@@ -47,6 +63,7 @@ local M = {}
 ---@class agentsdk.Handlers
 ---@field done fun(data: agentsdk.Reply)?
 ---@field error fun(data: table)?
+---@field options fun(data: { options: agentsdk.Option[] })? Called with the whole list when it changes
 ---@field prompt fun(data: table)? Called with each of the user's earlier prompts as a past session reopens
 ---@field reasoning fun(data: table)?
 ---@field request agentsdk.RequestHandlers?
@@ -82,6 +99,9 @@ local M = {}
 
 ---@class agentsdk.Session
 ---@field adapter agentsdk.Adapter
+---@field after_changes fun()? Sends the prompt that's waiting for the option changes
+---@field changes table[] The option changes still to be made, in order
+---@field changing boolean Whether an option change is in progress
 ---@field closed boolean
 ---@field connecting table? The early connect in progress, which every `session:connect()` waits on
 ---@field id integer
@@ -91,6 +111,7 @@ local M = {}
 ---@field mode string?
 ---@field model string?
 ---@field on agentsdk.Handlers
+---@field options agentsdk.Option[] Empty until the session connects
 ---@field saved_as agentsdk.SavePlace? Where the session is saved, when the SDK saves it
 ---@field servers table<string, agentsdk.MCP.Server>? What `mcp_servers` names, once the first prompt has looked
 ---@field system_prompt string?
@@ -353,11 +374,53 @@ local function save(session)
   end
 end
 
+---@param id string
+---@param options agentsdk.Option[]
+---@return agentsdk.Option?
+local function find_option(id, options)
+  for _, option in ipairs(options) do
+    if option.id == id then
+      return option
+    end
+  end
+end
+
+---Read the connection's options again, and tell the plugin if they changed
+---@param session agentsdk.Session
+local function refresh_options(session)
+  if session.closed then
+    return
+  end
+  local connection, options = session.connection, {}
+  if connection and type(connection.options) == "function" then
+    options = connection:options({ model = session.model, thought_level = session.thought_level })
+  end
+  local previous = session.options
+  if vim.deep_equal(previous, options) then
+    return
+  end
+  session.options = options
+
+  -- An agent can change its own mode or model, and changing one option can change another
+  for _, id in ipairs(parameters.SHARED) do
+    local before, after = find_option(id, previous), find_option(id, options)
+    if before and after and before.value ~= after.value then
+      session[id] = after.value
+    end
+  end
+
+  local handler = handler_for("options", session, session.turn or { on = {} })
+  if handler then
+    call({ options = vim.deepcopy(options) }, handler)
+  end
+end
+
 local function disconnect(session)
   live[session] = nil
   if session.connection then
     pcall(session.connection.close, session.connection)
     session.connection = nil
+    refresh_options(session)
   end
 end
 
@@ -828,12 +891,18 @@ end
 
 local function connect(session)
   local request = session.on.request or {}
-  local connection = session.adapter.connect({
+  local connection
+  connection = session.adapter.connect({
     adapter = session.adapter,
     file_requests = { read_file = request.read_file ~= nil, write_file = request.write_file ~= nil },
     mcp_servers = session.servers,
     mode = session.mode,
     model = session.model,
+    on_options = function()
+      if session.connection == connection then
+        refresh_options(session)
+      end
+    end,
     system_prompt = session.system_prompt,
     thought_level = session.thought_level,
     tools = session.tools,
@@ -842,6 +911,7 @@ local function connect(session)
   session.connection = connection
   live[session] = true
   close_all_on_exit()
+  refresh_options(session)
 end
 
 ---Look up the MCP servers the user gave the plugin, without starting them
@@ -899,6 +969,10 @@ local function start_connecting(attempt, session)
       return fail(tostring(err))
     end
     created = true
+    -- The plugin's options handler can close the session
+    if attempt.finished then
+      return
+    end
   end
 
   local connection = session.connection
@@ -932,8 +1006,81 @@ local function connect_and_send(session, turn)
     if not ok then
       return emit({ type = "error", message = tostring(err) }, session, turn)
     end
+    -- The plugin's options handler can close the session
+    if turn.finished or turn.stopping then
+      return
+    end
   end
   send(session, turn)
+end
+
+---Make one option change, and call back with whether it worked
+---@param change table
+---@param session agentsdk.Session
+---@param done fun(ok: boolean, err: string?)
+local function make_change(change, session, done)
+  local connection, id = session.connection, change.id
+  if session.closed then
+    return done(false, "AgentSDK: the session was closed before the option was changed")
+  end
+  if not connection or (session.connecting and #session.options == 0) then
+    return done(false, "AgentSDK: the session hasn't connected, so it has no options to change yet")
+  end
+  if not find_option(id, session.options) then
+    return done(false, ("AgentSDK: the session has no %s option"):format(id))
+  end
+
+  local function apply(value)
+    if vim.list_contains(parameters.SHARED, id) then
+      session[id] = value
+    end
+    refresh_options(session)
+    done(true)
+  end
+  -- Over HTTP, the session's settings go with every request, so there's nothing else to change
+  if type(connection.set_option) ~= "function" then
+    return apply(change.value)
+  end
+
+  local task = vim.async.run(function()
+    return connection:set_option({ id = id, value = change.value })
+  end)
+  task:on_complete(function(crash, ok, result)
+    vim.schedule(function()
+      if ok then
+        apply(result)
+      else
+        done(false, tostring(result or crash))
+      end
+    end)
+  end)
+end
+
+---Make the waiting option changes in order, then send any waiting prompt
+---@param session agentsdk.Session
+local function run_changes(session)
+  if session.changing then
+    return
+  end
+  local change = table.remove(session.changes, 1)
+  if not change then
+    local resume = session.after_changes
+    session.after_changes = nil
+    if resume then
+      resume()
+    end
+    return
+  end
+
+  session.changing = true
+  make_change(change, session, function(ok, err)
+    session.changing = false
+    change.result = { ok, err }
+    if change.waiter then
+      change.waiter(ok, err)
+    end
+    run_changes(session)
+  end)
 end
 
 ---Send a turn, once the session's MCP servers have listed their tools
@@ -942,6 +1089,17 @@ end
 local function start(session, turn)
   if turn.finished or turn.stopping then
     return
+  end
+  if session.changing or #session.changes > 0 then
+    session.after_changes = function()
+      start(session, turn)
+    end
+    return
+  end
+  if turn.request then
+    for _, id in ipairs(parameters.SHARED) do
+      turn.request[id] = session[id]
+    end
   end
   local found, err = find_servers(session)
   if not found then
@@ -1001,6 +1159,8 @@ function M.new(opts)
   last_id = last_id + 1
   return setmetatable({
     adapter = adapter,
+    changes = {},
+    changing = false,
     closed = false,
     id = last_id,
     mcp_servers = opts.mcp_servers and vim.deepcopy(opts.mcp_servers),
@@ -1008,6 +1168,7 @@ function M.new(opts)
     mode = opts.mode,
     model = opts.model or adapter.model,
     on = opts.on or {},
+    options = {},
     queue = {},
     saved_as = opts.save and adapter.past_sessions == store.past_sessions and {
       adapter = adapter.name,
@@ -1137,6 +1298,38 @@ function Session:ask(opts)
   stopped.prompt = opts.content
   stopped.retry = opts.content
   return nil, stopped
+end
+
+---Change one of the session's options, and return the task that waits for it
+---@param opts agentsdk.SetOptionOpts
+---@return table task
+function Session:set_option(opts)
+  if type(opts) ~= "table" or type(opts.id) ~= "string" or type(opts.value) ~= "string" then
+    error('AgentSDK: set_option() needs an id and a value, as in { id = "model", value = "opus" }', 2)
+  end
+  if self.closed then
+    error("AgentSDK: the session is closed", 2)
+  end
+  if self.turn then
+    error("AgentSDK: a reply is already in progress", 2)
+  end
+
+  local change = { id = opts.id, value = opts.value }
+  table.insert(self.changes, change)
+  -- Scheduled so it belongs to no task of the plugin's, as closing one mustn't leave a change half made
+  vim.schedule(function()
+    run_changes(self)
+  end)
+
+  return vim.async.run(function()
+    return vim.async.await(function(callback)
+      if change.result then
+        callback(change.result[1], change.result[2])
+      else
+        change.waiter = callback
+      end
+    end)
+  end)
 end
 
 ---Replace the history, which only works over HTTP

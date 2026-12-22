@@ -34,6 +34,8 @@ Some differences can't be hidden, because one side can't do what the other does.
 | --- | --- | --- |
 | History | The SDK owns it and sends it on every request | The agent owns it. `session.messages` is a record of what the SDK saw, never sent back |
 | [`session:connect()`](/reference/sessions#connect-before-the-first-prompt) | Fetches the list of models. Does nothing on an adapter that can't fetch them | Starts the agent and opens its session, which fills in its models and whether it can call your tools |
+| [`session.options`](/reference/sessions#change-the-model-or-mode) | The model, and the thought level when the model can reason. The SDK makes the list from the adapter | Whatever the agent offers, such as its mode. The agent can change them itself |
+| `session:set_option()` | Sends nothing until the next prompt. Accepts a value that isn't listed | Asks the agent. Returns `false, err` for a value it doesn't offer |
 | `session:set_messages()` | Replaces the history and returns `true` | Changes nothing and returns `false, err` |
 | [Past sessions](/reference/sessions#resume-a-past-session) | The SDK keeps the ones your plugin starts with `save = true` | The agent keeps its own |
 | `system_prompt` | The whole system prompt | Added to the agent's own instructions |

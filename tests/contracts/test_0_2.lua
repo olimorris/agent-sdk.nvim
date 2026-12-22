@@ -176,4 +176,207 @@ T["a complete adapter's connection:open() runs on connect, and is optional"] = f
   eq({ connect(open) }, { nil, "no network" })
 end
 
+--=============================================================================
+-- Session options
+--=============================================================================
+
+---Set up an adapter whose session has a model and a thought level on either transport
+local OPTIONS = {
+  acp = function()
+    local agent = fake_acp.install()
+    MiniTest.finally(agent.restore)
+    agent.config_options = {
+      {
+        id = "agent-model",
+        name = "Model",
+        category = "model",
+        type = "select",
+        currentValue = "opus",
+        options = {
+          { group = "big", name = "Big", options = { { value = "opus", name = "Opus" } } },
+          { group = "small", name = "Small", options = { { value = "haiku", name = "haiku" } } },
+        },
+      },
+      {
+        id = "agent-effort",
+        name = "Thought level",
+        category = "thought_level",
+        type = "select",
+        currentValue = "default",
+        options = { { value = "default", name = "default" }, { value = "high", name = "high" } },
+      },
+    }
+    agent.on_prompt = function(message)
+      agent.send({ id = message.id, result = { stopReason = "end_turn" } })
+    end
+    agentsdk.setup({ adapters = { mine = { base = "acp", commands = { default = { "some-agent" } } } } })
+    return function()
+      local current = {}
+      for _, option in ipairs(agent.current_options) do
+        current[option.category] = option.currentValue
+      end
+      return { current.model, current.thought_level }
+    end
+  end,
+  http = function()
+    local fake = fake_http.install()
+    MiniTest.finally(fake.restore)
+    fake.on_call = function(call)
+      fake_http.deliver(call, fake_http.read("tests/stubs/openai_streaming.txt"))
+    end
+    agentsdk.setup({
+      adapters = {
+        mine = {
+          base = "openai",
+          env = { api_key = "cmd:printf key" },
+          parameters = { model = "opus" },
+          models = {
+            haiku = { opts = { can_reason = true } },
+            opus = { formatted_name = "Opus", opts = { can_reason = true } },
+          },
+          thought_levels = { "default", "high" },
+        },
+      },
+    })
+    return function()
+      local body = fake.calls[#fake.calls].body
+      return { body.model, body.reasoning_effort or "default" }
+    end
+  end,
+}
+
+---Start a session that records each list its options handler gets
+local function start_with_options()
+  local session, heard = nil, {}
+  session = sdk.session({
+    adapter = assert(sdk.adapter("mine")),
+    on = {
+      options = function(data)
+        eq(session.options, data.options)
+        heard[#heard + 1] = data.options
+      end,
+    },
+  })
+  return session, heard
+end
+
+---The options' values by id
+local function values(options)
+  local found = {}
+  for _, option in ipairs(options) do
+    found[option.id] = option.value
+  end
+  return found
+end
+
+both["session.options lists the choices once the first prompt connects, and on.options hears it"] = function(kind)
+  OPTIONS[kind]()
+  local session, heard = start_with_options()
+  eq(session.options, {})
+  session:prompt({ content = "hi" }):wait(1000)
+
+  local model, level = session.options[1], session.options[2]
+  eq({ model.id, model.name, model.value }, { "model", "Model", "opus" })
+  table.sort(model.choices, function(a, b)
+    return a.value < b.value
+  end)
+  eq(model.choices, { { value = "haiku", name = "haiku" }, { value = "opus", name = "Opus" } })
+  eq({ level.id, level.name, level.value }, { "thought_level", "Thought level", "default" })
+  eq(level.choices, { { value = "default", name = "default" }, { value = "high", name = "high" } })
+  eq(#heard, 1)
+end
+
+both["session:connect() makes the options known too"] = function(kind)
+  OPTIONS[kind]()
+  local session, heard = start_with_options()
+  session:connect():wait(1000)
+  eq({ values(session.options), #heard }, { { model = "opus", thought_level = "default" }, 1 })
+end
+
+both["session:set_option() changes the options, the session's field and the next prompt"] = function(kind)
+  local used = OPTIONS[kind]()
+  local session, heard = start_with_options()
+  session:prompt({ content = "hi" }):wait(1000)
+
+  local ok, err = session:set_option({ id = "model", value = "haiku" }):wait(1000)
+  eq({ ok, err }, { true, nil })
+  eq({ values(session.options).model, session.model, #heard }, { "haiku", "haiku", 2 })
+  eq(session:set_option({ id = "model", value = "haiku" }):wait(1000), true)
+  eq(#heard, 2)
+
+  -- Sent straight after the call, without waiting for it
+  session:set_option({ id = "thought_level", value = "high" })
+  session:prompt({ content = "again" }):wait(1000)
+  eq(used(), { "haiku", "high" })
+  eq({ values(session.options).thought_level, session.thought_level, #heard }, { "high", "high", 3 })
+end
+
+both["session:set_option() returns false and a message when it can't change the option"] = function(kind)
+  OPTIONS[kind]()
+  local session, heard = start_with_options()
+  local ok, err = session:set_option({ id = "model", value = "haiku" }):wait(1000)
+  eq({ ok, type(err), session.options }, { false, "string", {} })
+
+  session:prompt({ content = "hi" }):wait(1000)
+  local before = vim.deepcopy(session.options)
+  ok, err = session:set_option({ id = "missing", value = "haiku" }):wait(1000)
+  eq({ ok, type(err), session.options, #heard }, { false, "string", before, 1 })
+end
+
+both["session:set_option() raises during a reply and once the session is closed"] = function(kind)
+  OPTIONS[kind]()
+  local session = start_with_options()
+  local function change()
+    session:set_option({ id = "model", value = "haiku" })
+  end
+  local task = session:prompt({ content = "hi" })
+  MiniTest.expect.error(change)
+  task:wait(1000)
+  session:close()
+  MiniTest.expect.error(change)
+end
+
+T["on ACP, a value the agent doesn't offer changes nothing"] = function()
+  OPTIONS.acp()
+  local session, heard = start_with_options()
+  session:prompt({ content = "hi" }):wait(1000)
+  local ok, err = session:set_option({ id = "model", value = "gpt" }):wait(1000)
+  eq({ ok, type(err), values(session.options).model, session.model, #heard }, { false, "string", "opus", nil, 1 })
+end
+
+T["on ACP, on.options hears what the agent changes itself, during and between prompts"] = function()
+  local agent = fake_acp.install()
+  MiniTest.finally(agent.restore)
+  agentsdk.setup({ adapters = { mine = { base = "acp", commands = { default = { "some-agent" } } } } })
+  local function change(value)
+    local options = vim.deepcopy(agent.config_options)
+    options[2].currentValue = value
+    agent.update({ sessionUpdate = "config_option_update", configOptions = options })
+  end
+  agent.on_prompt = function(message)
+    change("default")
+    agent.send({ id = message.id, result = { stopReason = "end_turn" } })
+  end
+
+  local session, heard = start_with_options()
+  session:prompt({ content = "hi" }):wait(1000)
+  eq({ #heard, values(session.options).mode }, { 2, "default" })
+  change("default")
+  change("auto")
+  vim.wait(1000, function()
+    return #heard > 2
+  end)
+  eq({ #heard, values(session.options).mode }, { 3, "auto" })
+end
+
+T["over HTTP, on.options hears the fetched models, and any model can be set"] = function()
+  TRANSPORTS.http()
+  local session, heard = start_with_options()
+  session:connect():wait(1000)
+  eq(#heard, 2)
+  eq(session.options[1].choices, { { value = "a", name = "a" }, { value = "b", name = "b" } })
+  eq(session:set_option({ id = "model", value = "unlisted" }):wait(1000), true)
+  eq({ values(session.options).model, session.model }, { "unlisted", "unlisted" })
+end
+
 return T

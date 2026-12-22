@@ -1337,4 +1337,134 @@ T["connect"]["closing the task leaves the agent connecting"] = function()
   eq({ #agent.spawns, #agent.methods("session/new"), agent.job.killed }, { 1, 1, nil })
 end
 
+T["options"] = MiniTest.new_set()
+
+local function select(id, category, value)
+  return {
+    id = id,
+    category = category,
+    currentValue = value,
+    name = id,
+    options = { { value = "a", name = "A" }, { value = "b", name = "B" } },
+    type = "select",
+  }
+end
+
+---Connect a session, with every list its options handler gets
+local function connected(session_opts)
+  agent.on_prompt = agent.on_prompt or finish
+  local heard = {}
+  session_opts = session_opts or {}
+  session_opts.on = {
+    options = function(data)
+      heard[#heard + 1] = data.options
+    end,
+  }
+  local session = make(session_opts)
+  local ok, err = session:connect():wait(1000)
+  eq({ ok, err }, { true, nil })
+  return session, heard
+end
+
+local function pairs_of(options)
+  return vim.tbl_map(function(option)
+    return { option.id, option.value }
+  end, options)
+end
+
+T["options"]["take a shared category's name once, and leave out ones with no list"] = function()
+  agent.config_options = {
+    select("speed", "speed", "a"),
+    select("m1", "model", "a"),
+    { id = "web", category = "tools", name = "Web", type = "boolean", currentValue = true },
+    select("m2", "model", "b"),
+    select("plain", nil, "a"),
+  }
+  local session = connected()
+  eq(pairs_of(session.options), { { "speed", "a" }, { "model", "a" }, { "m2", "b" }, { "plain", "a" } })
+
+  eq(session:set_option({ id = "m2", value = "a" }):wait(1000), true)
+  eq(agent.methods("session/set_config_option")[1].params, { sessionId = "s1", configId = "m2", value = "a" })
+  eq({ session.model, session.options[2].value, session.options[3].value }, { nil, "a", "a" })
+end
+
+T["options"]["are heard once, after the ones set at the start are applied"] = function()
+  local session, heard = connected({ mode = "Manual", model = "sonnet" })
+  eq(#heard, 1)
+  eq(pairs_of(heard[1]), { { "model", "sonnet" }, { "mode", "default" } })
+  eq(heard[1], session.options)
+end
+
+T["options"]["come whole from the agent's answer, as one can change another"] = function()
+  agent.on_set_option = function(updated)
+    updated[2].currentValue = "default"
+    updated[1].options = { { value = "sonnet", name = "Sonnet" } }
+    return updated
+  end
+  local session, heard = connected({ mode = "auto" })
+  eq(session:set_option({ id = "model", value = "sonnet" }):wait(1000), true)
+  eq(pairs_of(session.options), { { "model", "sonnet" }, { "mode", "default" } })
+  eq({ session.model, session.mode, #heard }, { "sonnet", "default", 2 })
+  eq(session.adapter.capabilities.models, { "sonnet" })
+end
+
+T["options"]["stay as they were when the agent refuses"] = function()
+  agent.set_option_error = "Not on your plan"
+  local session, heard = connected()
+  local ok, err = session:set_option({ id = "model", value = "sonnet" }):wait(1000)
+  eq({ ok, err }, { false, "AgentSDK: the agent couldn't set model to sonnet: Not on your plan" })
+  eq({ session.options[1].value, session.model, #heard }, { "opus", nil, 1 })
+end
+
+T["options"]["a prompt waits for every change, made in the order they were asked for"] = function()
+  local session = connected()
+  local first = session:set_option({ id = "model", value = "sonnet" })
+  session:set_option({ id = "mode", value = "default" })
+  local _, err = session:prompt({ content = "hi" }):wait(1000)
+  eq({ first:wait(1000), err }, { true, nil })
+  local methods = {}
+  for _, message in ipairs(agent.sent) do
+    methods[#methods + 1] = message.params and message.params.configId or message.method
+  end
+  eq(vim.list_slice(methods, #methods - 2), { "model", "mode", "session/prompt" })
+end
+
+T["options"]["a prompt stopped while a change is made is never sent"] = function()
+  agent.silent["session/set_config_option"] = true
+  local session = connected()
+  local change = session:set_option({ id = "model", value = "sonnet" })
+  local task = session:prompt({ content = "hi" })
+  sent("session/set_config_option")
+  task:close()
+  session:close()
+  eq((change:wait(1000)), false)
+  eq(#agent.methods("session/prompt"), 0)
+end
+
+T["options"]["can't be changed once the agent has exited"] = function()
+  local session = connected()
+  agent.exit(1, "crashed\n")
+  vim.wait(20)
+  local ok, err = session:set_option({ id = "model", value = "sonnet" }):wait(1000)
+  eq({ ok, err }, { false, "AgentSDK: the agent exited with code 1: crashed" })
+end
+
+T["options"]["are known by the time a resume is done"] = function()
+  agent.past = {}
+  local log = {}
+  local session
+  session = make({
+    on = {
+      options = function()
+        log[#log + 1] = "options"
+      end,
+      done = function()
+        log[#log + 1] = "done"
+      end,
+    },
+  })
+  session:resume({ id = "old" }):wait(1000)
+  eq({ log, #session.options }, { { "options", "done" }, 2 })
+end
+
 return T
