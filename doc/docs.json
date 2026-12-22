@@ -13,8 +13,8 @@
   },
   "favicon": "/favicon.svg",
   "logo": {
-    "light": "/images/logo.png",
-    "dark": "/images/logo.png"
+    "light": "/images/logo-light.png",
+    "dark": "/images/logo-dark.png"
   },
   "navbar": {
     "primary": {
