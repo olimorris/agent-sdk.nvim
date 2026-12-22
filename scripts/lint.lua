@@ -124,39 +124,93 @@ local function check_function(fn, lines, path)
   end
 end
 
+---Whether a table is the module itself, as in `return { ... }` or `local M = { ... }`
+---@param source string
+---@param tbl TSNode
+---@param module? string The name the file returns
+---@return boolean
+local function is_module(source, tbl, module)
+  local statement = tbl:parent() and tbl:parent():parent()
+  if not statement or tbl:parent():type() ~= "expression_list" then
+    return false
+  end
+  if statement:type() == "return_statement" then
+    return statement:parent():type() == "chunk"
+  end
+  return statement:type() == "assignment_statement"
+    and module ~= nil
+    and vim.treesitter.get_node_text(statement:named_child(0), source) == module
+end
+
 ---Find the functions that have a name, as the others are callbacks whose caller sets the order
 ---@param source string
 ---@return { exported: boolean, name: string, params: string[], row: number }[]
 local function named_functions(source)
+  local lines = vim.split(source, "\n")
   local root = vim.treesitter.get_string_parser(source, "lua"):parse()[1]:root()
-  local query = vim.treesitter.query.parse("lua", "[(function_declaration) (function_definition)] @fn")
-  local found = {}
-  for _, node in query:iter_captures(root, source) do
+  local found, locals = {}, {}
+  local module = source:match("\nreturn ([%a_][%w_]*)%s*$") or source:match("\nreturn setmetatable%(([%a_][%w_]*)")
+
+  local function text(node)
+    return vim.treesitter.get_node_text(node, source)
+  end
+
+  local function add(fn)
+    -- Exported functions sit on a module or class, as in `M.setup`, or are an adapter's `connect`
+    fn.exported = fn.exported or fn.name == "connect" or fn.name:find("[.:%[]") ~= nil
+    table.insert(found, fn)
+    if not fn.exported then
+      locals[fn.name] = fn
+    end
+  end
+
+  ---Get the name a value is given, and the statement or field that gives it
+  local function target(node)
+    local parent = node:parent()
+    if parent:type() == "field" and parent:field("name")[1] then
+      return parent:field("name")[1], parent
+    end
+    if parent:type() == "expression_list" and parent:parent():type() == "assignment_statement" then
+      return parent:parent():named_child(0), parent:parent()
+    end
+  end
+
+  local functions = vim.treesitter.query.parse("lua", "[(function_declaration) (function_definition)] @fn")
+  for _, node in functions:iter_captures(root, source) do
     local name, owner = node:field("name")[1], node
     if not name then
-      local parent = node:parent()
-      if parent and parent:type() == "field" then
-        name, owner = parent:field("name")[1], parent
-      elseif parent and parent:type() == "expression_list" and parent:parent():type() == "assignment_statement" then
-        owner = parent:parent()
-        name = owner:named_child(0)
+      name, owner = target(node)
+    end
+    if name then
+      local params = {}
+      for param in node:field("parameters")[1]:iter_children() do
+        if param:named() then
+          table.insert(params, text(param))
+        end
+      end
+      local row = owner:start() + 1
+      local is_field = owner:type() == "field"
+      local exported = is_field and is_module(source, owner:parent(), module)
+      local documented = (lines[row - 1] or ""):match("^%s*%-%-%-") ~= nil
+      -- A table's undocumented function is a callback too, unless the table is the module
+      if not is_field or exported or documented or text(name) == "connect" then
+        add({ exported = exported, name = text(name), params = params, row = row })
       end
     end
+  end
 
-    local params = {}
-    for param in node:field("parameters")[1]:iter_children() do
-      if param:named() then
-        table.insert(params, vim.treesitter.get_node_text(param, source))
-      end
+  -- A local function can also be put on the module by name, as in `M.get = get`
+  for _, node in vim.treesitter.query.parse("lua", "(identifier) @id"):iter_captures(root, source) do
+    local fn = locals[text(node)]
+    local name, owner = nil, nil
+    if fn then
+      name, owner = target(node)
     end
-    local row = owner:start() + 1
-    local text = name and vim.treesitter.get_node_text(name, source)
-    -- A table's undocumented function is a callback too, unless it's the public `connect`
-    local documented = text and vim.split(source, "\n")[row - 1] or ""
-    if text and (owner:type() ~= "field" or text == "connect" or documented:match("^%s*%-%-%-")) then
-      -- Exported functions sit on a module or class, as in `M.setup`, or are an adapter's `connect`
-      local exported = text == "connect" or text:find("[.:]") ~= nil
-      table.insert(found, { exported = exported, name = text, params = params, row = row })
+    if name and not name:equal(node) then
+      local is_field = owner:type() == "field"
+      if is_field and is_module(source, owner:parent(), module) or text(name):find("[.%[]") then
+        table.insert(found, { exported = true, name = text(name), params = fn.params, row = owner:start() + 1 })
+      end
     end
   end
   return found
