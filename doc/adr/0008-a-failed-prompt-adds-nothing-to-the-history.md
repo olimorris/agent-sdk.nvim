@@ -1,3 +1,8 @@
+---
+date: 2026-11-15
+topics: ["history", "sessions"]
+paths: ["lua/agentsdk/session.lua"]
+---
 # A failed prompt adds nothing to the history
 
 A prompt that errors or is stopped leaves the history exactly as it was, without the reply and without the prompt itself. The `error` event carries the prompt as `event.prompt`, so the plugin decides whether to send it again or hand it back to the user.

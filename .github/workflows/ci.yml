@@ -26,5 +26,8 @@ jobs:
           version: 2.6.0
           args: --check tests/ lua/ -f ./stylua.toml
 
+      - name: Check the ADRs
+        run: python3 doc/adr/adr.py check
+
       - name: Run tests
         run: make test

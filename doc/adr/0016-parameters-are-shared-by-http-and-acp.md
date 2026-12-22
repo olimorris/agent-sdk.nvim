@@ -1,3 +1,9 @@
+---
+date: 2026-11-17
+topics: ["adapters", "acp"]
+paths: ["lua/agentsdk/adapters/parameters/**", "lua/agentsdk/adapters/acp/**", "lua/agentsdk/acp/config_options.lua", "doc/configure/parameters.mdx"]
+amends: [14]
+---
 # HTTP adapters and ACP agents share `parameters`
 
 A user configures every adapter with `parameters`, and three keys mean the same thing on both transports: `mode`, `model` and `thought_level`. The names are ACP's session config option categories. On an ACP agent, `parameters` are its session config options. On an HTTP adapter, they're the request body, and each adapter translates `thought_level` into its provider's field (`output_config.effort` for Anthropic, `reasoning_effort` for OpenAI) and ignores `mode`.
