@@ -1,19 +1,19 @@
 ---
-title: "Integrate AgentSDK into an existing plugin"
+title: "Integrate AgentSDK into a plugin"
 sidebarTitle: "Integration checklist"
-description: "A step-by-step checklist for moving an existing Neovim plugin onto AgentSDK, written so you can hand it to your coding agent."
+description: "A step-by-step checklist for building a Neovim plugin on AgentSDK, or moving an existing one onto it, written so you can hand it to your coding agent."
 keywords: ["integrate", "migrate", "checklist", "coding agent", "plugin"]
 ---
 
-This checklist moves an existing plugin onto AgentSDK, one step at a time. Each step ends with a "done when" check. It's written so you can hand the page to your coding agent.
+Build a new plugin on AgentSDK, or move an existing one onto it, one step at a time. Each step ends with a "done when" check. It's written so you can hand the page to your coding agent.
 
-Use only the API in the [reference](/reference/api). When the plugin needs something the reference doesn't cover, stop and say what's missing, rather than reaching into the SDK's internals.
+Use only the API in the [reference](/reference/api). When the plugin needs something the reference doesn't cover, stop and say what's missing, rather than reaching into the SDK's internals. For a list of every docs page, see [`llms.txt`](https://agentsdk.olimorris.dev/llms.txt).
 
 <Steps>
   <Step title="Map the conversations">
     A **conversation** is one session's worth of back-and-forth with a model. It covers what starts it, where the reply is shown, what the user can do next, and what ends it. One float answering questions about a hunk is a conversation. A one-shot pass that parses a reply into data is another.
 
-    Read the plugin and list every feature that talks, or will talk, to a model. For each, write down its conversation:
+    List every feature of the plugin that talks, or will talk, to a model. For each, write down its conversation:
 
     - What starts it
     - Where the reply goes, and whether it streams or must arrive whole (because the plugin parses it)
@@ -35,7 +35,7 @@ Use only the API in the [reference](/reference/api). When the plugin needs somet
     **Done when** every file that uses the SDK gets it from `use()`, with the same version.
   </Step>
   <Step title="Add the user's config">
-    Add one `adapter` option to the plugin's setup. It takes the adapter's name as a string, or a table with a name and a model:
+    Add one `adapter` option to the plugin's setup. It takes the adapter's name as a string, or a table with a name and a model. Give it no default, as the user always picks the adapter:
 
     ```lua
     require("your_plugin").setup({ adapter = "claude" })

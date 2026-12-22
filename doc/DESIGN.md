@@ -12,7 +12,7 @@ AgentSDK is a headless library that does this once. Users configure their adapte
 - Built for Oli's plugins first, starting with [bottleneck.nvim](../bottleneck.nvim), then for other plugin authors
 - Requires Neovim 0.13 or later because it is built on `vim.async`
 - The Lua module is `agentsdk`
-- `README.md` introduces the SDK and links to the docs site. Plugin authors hand their coding agent the prompt in `build/quickstart.mdx`, which sends it to the integration checklist and the site's `llms.txt`
+- `README.md` introduces the SDK and links to the docs site. Plugin authors hand their coding agent the prompt in `build/quickstart.mdx`, which sends it to the site's `llms.txt`. The `markdown.instructions` in `docs.json` appear at the top of that file, and send it on to the integration checklist
 - The reasons behind the decisions in this document are recorded in [adr/](adr/)
 
 ## Relationship to CodeCompanion

@@ -2,6 +2,9 @@
   "$schema": "https://mintlify.com/docs.json",
   "theme": "mint",
   "name": "AgentSDK",
+  "markdown": {
+    "instructions": "To build a Neovim plugin on AgentSDK, or move an existing one onto it, follow https://agentsdk.olimorris.dev/build/integrating.md step by step."
+  },
   "colors": {
     "primary": "#439240",
     "light": "#88C649",
