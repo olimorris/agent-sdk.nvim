@@ -91,6 +91,55 @@ T["a non-streaming reply goes through the same handlers"] = function()
   eq(reply.usage, { input_tokens = 343, output_tokens = 3, cache_read_input_tokens = 0 })
 end
 
+T["content sent as a list of parts"] = MiniTest.new_set()
+
+-- Mistral's thinking models send this shape
+local THINKING = '{"type":"thinking","thinking":[{"type":"text","text":"Two words..."}]}'
+
+local function texts(log)
+  local found = {}
+  for _, entry in ipairs(log) do
+    if entry[1] == "text" then
+      found[#found + 1] = entry[2].text
+    end
+  end
+  return found
+end
+
+T["content sent as a list of parts"]["streams its text and ends in done"] = function()
+  local log, on = recorder()
+  local text = table.concat({
+    'data: {"choices":[{"index":0,"delta":{"role":"assistant","content":""}}]}',
+    'data: {"choices":[{"index":0,"delta":{"content":[' .. THINKING .. "]}}]}",
+    'data: {"choices":[{"index":0,"delta":{"content":[{"type":"text","text":"Elegant"},{"type":"text","text":" sim"}]}}]}',
+    'data: {"choices":[{"index":0,"delta":{"content":"plicity"},"finish_reason":"stop"}]}',
+    "data: [DONE]",
+  }, "\n")
+  local session = make({ text }, { on = on })
+  local reply = session:prompt({ content = "hi" }):wait(1000)
+
+  eq(texts(log), { "Elegant sim", "plicity" })
+  eq(count(log, "done"), 1)
+  eq(count(log, "error"), 0)
+  eq(reply.text, "Elegant simplicity")
+  eq(session.messages[2], { role = "llm", content = "Elegant simplicity" })
+end
+
+T["content sent as a list of parts"]["arrives without streaming and ends in done"] = function()
+  local log, on = recorder()
+  local text = '{"choices":[{"index":0,"message":{"role":"assistant","content":['
+    .. THINKING
+    .. ',{"type":"text","text":"Elegant simplicity"}]}}]}'
+  local session = make({ text }, { on = on })
+  local reply = session:prompt({ content = "hi", stream = false }):wait(1000)
+
+  eq(texts(log), { "Elegant simplicity" })
+  eq(count(log, "done"), 1)
+  eq(count(log, "error"), 0)
+  eq(reply.text, "Elegant simplicity")
+  eq(session.messages[2], { role = "llm", content = "Elegant simplicity" })
+end
+
 T["streamed tool calls are joined by index and answered"] = function()
   local log, on = recorder()
   local session = make({ stub("openai_tools_streaming.txt"), done }, { on = on })
