@@ -125,6 +125,24 @@ T["streams text and reasoning, then done with usage"] = function()
   eq(reply.usage, { input_tokens = 10, output_tokens = 4 })
 end
 
+T["the reasoning capability is on, as an agent's thoughts reach the handler"] = function()
+  agent.on_prompt = function(message)
+    agent.update({ sessionUpdate = "agent_thought_chunk", content = { type = "text", text = "hmm" } })
+    finish(message)
+  end
+
+  local heard = {}
+  local session = make({ on = {
+    reasoning = function(event)
+      heard[#heard + 1] = event.text
+    end,
+  } })
+  session:prompt("hi"):wait(1000)
+
+  eq(heard, { "hmm" })
+  eq(session.adapter.capabilities.reasoning, true)
+end
+
 T["usage uses the same field names as HTTP adapters"] = function()
   agent.on_prompt = function(message)
     finish(message, {

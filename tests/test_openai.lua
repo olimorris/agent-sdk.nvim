@@ -221,6 +221,20 @@ T["extending"]["parse_meta turns a provider's extra fields into reasoning"] = fu
   eq(reply.usage, { input_tokens = 9, output_tokens = 168 })
 end
 
+T["extending"]["opts.reasoning changes nothing in the request"] = function()
+  local params = { reasoning_effort = "high" }
+  make({ stub("openai_streaming.txt") }, { adapter = extend("openai", { parameters = params }) })
+    :prompt("hi")
+    :wait(1000)
+  make({ [2] = stub("openai_streaming.txt") }, {
+      adapter = extend("openai", { parameters = params, opts = { reasoning = true } }),
+    })
+    :prompt("hi")
+    :wait(1000)
+  eq(#fake.calls, 2)
+  eq(fake.calls[2].body, fake.calls[1].body)
+end
+
 T["extending"]["an override can call the base adapter's handler"] = function()
   local openai = require("agentsdk.adapters.http.openai")
   local adapter = extend("openai", {

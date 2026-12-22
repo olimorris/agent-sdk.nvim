@@ -14,6 +14,7 @@ return {
     user = "user",
   },
   opts = {
+    reasoning = true,
     vision = true,
   },
   commands = {},

@@ -51,6 +51,30 @@ T["keeps capabilities the adapter sets"] = function()
   eq(capabilities.vision, false)
 end
 
+T["opts.reasoning sets the reasoning capability over the base's"] = function()
+  sdk.setup({
+    adapters = {
+      on = { base = "openai", opts = { reasoning = true } },
+      off = { base = "anthropic", opts = { reasoning = false } },
+      from_copilot = { base = require("agentsdk.extensions.copilot"), opts = { reasoning = false } },
+    },
+  })
+  eq(sdk.adapter("on").capabilities.reasoning, true)
+  eq(sdk.adapter("off").capabilities.reasoning, false)
+  eq(sdk.adapter("from_copilot").capabilities.reasoning, false)
+end
+
+T["capabilities.reasoning wins over opts.reasoning"] = function()
+  sdk.setup({
+    adapters = {
+      on = { base = "openai", opts = { reasoning = false }, capabilities = { reasoning = true } },
+      off = { base = "openai", opts = { reasoning = true }, capabilities = { reasoning = false } },
+    },
+  })
+  eq(sdk.adapter("on").capabilities.reasoning, true)
+  eq(sdk.adapter("off").capabilities.reasoning, false)
+end
+
 T["has_model is true when no models are known"] = function()
   sdk.setup({ adapters = { scripted = test.adapter() } })
   eq(sdk.adapter("scripted"):has_model("anything"), true)

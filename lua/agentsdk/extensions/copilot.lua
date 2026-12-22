@@ -166,6 +166,7 @@ return {
     tool = "tool",
   },
   opts = {
+    reasoning = true,
     stream = true,
     tools = true,
     vision = true,

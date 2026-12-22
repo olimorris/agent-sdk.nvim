@@ -41,9 +41,10 @@ require("agentsdk").setup({
 
 A handler can also add fields no base sets. [OpenRouter](/configure/providers#openrouter) overrides `build_body` to send the session's ID with every request.
 
-`openai`'s `parse_chat` keeps any field outside OpenAI's spec in `extra`. A `parse_meta` handler reads it, for example to show DeepSeek's `reasoning_content` as reasoning:
+`openai`'s `parse_chat` keeps any field outside OpenAI's spec in `extra`. A `parse_meta` handler reads it, for example to show DeepSeek's `reasoning_content` as reasoning. Set [`opts.reasoning`](#say-what-the-adapter-supports) too, so plugins know the adapter delivers it:
 
 ```lua
+opts = { reasoning = true },
 handlers = {
   response = {
     parse_meta = function(self, args)
@@ -86,10 +87,11 @@ The built-in `setup` drops every `env` variable that isn't set. The built-in `bu
 
 ## Say what the adapter supports
 
-Plugins read `adapter.capabilities` to decide which features to show. Two options in the adapter's `opts` feed it:
+Plugins read `adapter.capabilities` to decide which features to show. Three options in the adapter's `opts` feed it:
 
 | Option | |
 | --- | --- |
+| `opts.reasoning` | `true` when the adapter can deliver reasoning to the plugin's `reasoning` handler, even if some models don't reason. `openai` sets it to `false`, and the other built-in adapters to `true`. It changes nothing in the request. To send reasoning settings, set `opts.can_reason` on each [model](/configure/adapters#models) that reasons |
 | `opts.tools` | `false` when the provider can't call tools. The adapter then sends none |
 | `opts.vision` | `false` when the provider can't read images. Set `opts.has_vision` on each [model](/configure/adapters#models) too, as that decides whether the images are sent |
 
@@ -101,7 +103,7 @@ my_server = {
 },
 ```
 
-`capabilities` in the adapter's table overrides any of them. No built-in adapter sets `reasoning`, so set it here if yours reasons: `capabilities = { reasoning = true }`.
+`capabilities` in the adapter's table overrides any of them, as in `capabilities = { reasoning = false }`.
 
 ## Write a complete adapter
 

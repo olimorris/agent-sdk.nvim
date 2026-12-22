@@ -40,7 +40,7 @@ When a conversation starts:
 
 1. Resolve the adapter with `sdk.adapter(name)`. If it returns `nil, err`, show `err` with `vim.notify` at `ERROR` and stop
 2. If the user set a model, check it with `adapter:has_model(model)` and warn if it returns `false`. Pass it to `sdk.session()` as `model`
-3. Turn off features the adapter can't support, using `adapter.capabilities`. Leave reasoning on, as `capabilities.reasoning` is `false` even when the model reasons
+3. Turn off features the adapter can't support, using `adapter.capabilities`. `capabilities.reasoning` says whether the adapter can deliver reasoning, not whether the current model reasons
 4. Start a session with `sdk.session()`, with the session's handlers in `on`, and the conversation's tools in `tools` if the model needs to call any
 
 Resolve the adapter when the conversation starts rather than in the plugin's setup, as the user may call `agentsdk.setup()` after the plugin's.
@@ -92,7 +92,7 @@ Tests should follow CodeCompanion's implementation, where actual output is captu
 | `adapter.capabilities` | Read-only. `tools`, `vision`, `reasoning` (booleans) and `models` (a list) |
 | `adapter:has_model(model)` | `false` only when the adapter knows its models and `model` isn't one of them |
 
-`capabilities.reasoning` is `false` on every built-in adapter unless the user's adapter config sets it, so don't hide reasoning because of it. `capabilities.tools` is `false` on an ACP agent, which runs its own tools.
+`capabilities.reasoning` is `true` when the adapter can deliver reasoning to the `reasoning` handler, though the current model may send none. It's `false` on `openai`, as Chat Completions has no standard field for reasoning, unless an extension reads a provider's own field and sets `opts.reasoning = true`. `capabilities.tools` is `false` on an ACP agent, which runs its own tools.
 
 `capabilities.models` is empty until the SDK knows the models: for an ACP agent, until a session has started. An HTTP adapter lists the models in its config. `openai`, and adapters extending it without their own `models`, replace that list with the endpoint's models on a session's first prompt, and keep it if the request fails. The new list lands on the adapter object passed to `sdk.session()`.
 
