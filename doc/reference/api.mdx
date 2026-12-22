@@ -37,7 +37,7 @@ The `http` options apply only to HTTP adapters. ACP agents make their own reques
 | `adapter.capabilities` | Read-only. `tools`, `vision`, `reasoning` (booleans) and `models` (a list) |
 | `adapter:has_model(model)` | `false` only when the adapter knows its models and `model` isn't one of them |
 
-`capabilities.reasoning` is `false` on every built-in adapter, even when the model reasons, unless the user's adapter config sets it. Don't use it to hide reasoning. Define a [`reasoning`](#reasoning) handler, and show what arrives.
+`capabilities.reasoning` is `true` when the adapter can deliver reasoning to your [`reasoning`](#reasoning) handler. The current model may still send none. It's `false` on `openai`, as Chat Completions has no standard field for reasoning. An extension that reads a provider's own field [sets it to `true`](/configure/custom-adapters#say-what-the-adapter-supports).
 
 `capabilities.tools` is `false` on an ACP agent, which runs its own tools.
 

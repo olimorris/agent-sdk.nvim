@@ -75,6 +75,8 @@ return {
     tool = "tool",
   },
   opts = {
+    -- Chat Completions has no standard reasoning field. An extension that adds one with `parse_meta` sets this
+    reasoning = false,
     stream = true,
     tools = true,
     vision = true,

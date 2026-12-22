@@ -3,7 +3,7 @@ local M = {}
 ---@class agentsdk.Capabilities
 ---@field tools boolean
 ---@field vision boolean
----@field reasoning boolean
+---@field reasoning boolean The adapter can deliver reasoning, whether or not the current model reasons
 ---@field models string[]
 
 ---@class agentsdk.Model
@@ -80,12 +80,12 @@ function M.resolve(name)
   local opts = adapter.opts or {}
   local models = type(adapter.models) == "table" and vim.tbl_keys(adapter.models) or {}
   table.sort(models)
-  adapter.capabilities = vim.tbl_deep_extend(
-    "force",
-    M.default_capabilities(),
-    { tools = opts.tools == true, vision = opts.vision == true, models = models },
-    adapter.capabilities or {}
-  )
+  adapter.capabilities = vim.tbl_deep_extend("force", M.default_capabilities(), {
+    tools = opts.tools == true,
+    vision = opts.vision == true,
+    reasoning = opts.reasoning == true,
+    models = models,
+  }, adapter.capabilities or {})
   if adapter.type == "http" and adapter.connect == nil then
     adapter.connect = require("agentsdk.http").connect
   elseif adapter.type == "acp" and adapter.connect == nil then

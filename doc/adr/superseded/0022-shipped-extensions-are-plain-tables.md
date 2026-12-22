@@ -3,12 +3,13 @@ date: 2026-12-21
 topics: ["adapters"]
 paths: ["lua/agentsdk/extensions/**", "lua/agentsdk/adapters/init.lua"]
 amends: [15, 18]
+superseded_by: [26]
 ---
 # Extensions the SDK ships are plain tables
 
 ## Context
 
-[0018](0018-adapters-name-their-base.md) replaced `extend()` with `base`, and said `base` names a built-in. The amendment to [0015](0015-one-adapter-per-api-format.md) then allowed the SDK to ship extensions, and described them as built with `extend()`, which doesn't exist here.
+[0018](../0018-adapters-name-their-base.md) replaced `extend()` with `base`, and said `base` names a built-in. The amendment to [0015](0015-one-adapter-per-api-format.md) then allowed the SDK to ship extensions, and described them as built with `extend()`, which doesn't exist here.
 
 ## Decision
 

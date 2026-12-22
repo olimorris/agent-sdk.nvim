@@ -3,6 +3,7 @@ date: 2026-12-21
 topics: ["adapters"]
 paths: ["lua/agentsdk/adapters/http/**", "lua/agentsdk/adapters/init.lua", "lua/agentsdk/http/**", "lua/agentsdk/extensions/copilot/models.lua"]
 amends: [14]
+superseded_by: [27]
 ---
 # HTTP adapters can ask the endpoint for its models
 
@@ -15,7 +16,7 @@ amends: [14]
 - An adapter can have a `lifecycle.fetch_models` handler. It runs on a session's first prompt, and its list replaces `capabilities.models` on that session's adapter, as an ACP agent's list does
 - The prompt never waits for it. If it fails, the adapter's own list stays and only the debug log says so
 - An extension inherits the handler. Setting `models` to a list with entries turns it off, unless the extension sets its own
-- Built-in adapters ship no `schema`. They have a default `model`, a `models` map and plain `parameters` ([0016](0016-parameters-are-shared-by-http-and-acp.md)). A user's adapter can still use one
+- Built-in adapters ship no `schema`. They have a default `model`, a `models` map and plain `parameters` ([0016](../0016-parameters-are-shared-by-http-and-acp.md)). A user's adapter can still use one
 
 This replaces what 0014 says about model fetching and `schema`. The SDK also has its own log now, which 0014 left out. Why `schema` and logging changed wasn't recorded at the time.
 
