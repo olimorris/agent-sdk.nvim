@@ -479,6 +479,71 @@ T["stopping a reply cancels the agent's turn and its open permission requests"] 
   eq(answer.result, { outcome = { outcome = "cancelled" } })
 end
 
+T["a permission request left open when the prompt ends is cancelled, and a late answer is ignored"] = MiniTest.new_set({
+  parametrize = {
+    { { result = { stopReason = "end_turn" } }, "done" },
+    { { error = { code = -32603, message = "overloaded" } }, "error" },
+  },
+})
+
+T["a permission request left open when the prompt ends is cancelled, and a late answer is ignored"]["on"] = function(
+  ending,
+  expected
+)
+  local prompt_id
+  agent.on_prompt = function(message)
+    prompt_id = message.id
+    agent.send({
+      id = 99,
+      method = "session/request_permission",
+      params = {
+        sessionId = "s1",
+        toolCall = { toolCallId = "t1", kind = "edit" },
+        options = { { optionId = "yes", kind = "allow_once" } },
+      },
+    })
+  end
+
+  local ended, pending
+  make({
+      on = {
+        done = function()
+          ended = "done"
+        end,
+        error = function()
+          ended = "error"
+        end,
+        request = {
+          permission = function(request)
+            pending = request
+            agent.send(vim.tbl_extend("force", { id = prompt_id }, ending))
+          end,
+        },
+      },
+    })
+    :prompt({ content = "hi" })
+    :pwait(1000)
+  vim.wait(50)
+
+  local function answers()
+    return vim.tbl_map(
+      function(message)
+        return message.result
+      end,
+      vim.tbl_filter(function(message)
+        return message.id == 99
+      end, agent.sent)
+    )
+  end
+  eq(ended, expected)
+  eq(answers(), { { outcome = { outcome = "cancelled" } } })
+
+  local sent = #agent.sent
+  pending.respond("yes")
+  vim.wait(20)
+  eq(#agent.sent, sent)
+end
+
 T["a refusal ends the prompt in an error"] = function()
   agent.on_prompt = function(message)
     finish(message, { stopReason = "refusal" })

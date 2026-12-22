@@ -290,7 +290,11 @@ function Prompt:on_tool(opts)
 end
 
 ---Answer every request the plugin hasn't, so the agent isn't left waiting
-function Prompt:_fail_requests()
+function Prompt:_answer_requests()
+  -- Ref: https://agentclientprotocol.com/protocol/prompt-turn#cancellation
+  for _, respond in pairs(self._permissions) do
+    respond(nil)
+  end
   for _, fail in pairs(self._requests) do
     fail(Prompt.UNANSWERED)
   end
@@ -299,7 +303,7 @@ end
 ---@param message string
 function Prompt:fail(message)
   if self:_finish() then
-    self:_fail_requests()
+    self:_answer_requests()
     call(self.handlers.error, message)
   end
 end
@@ -308,7 +312,7 @@ end
 function Prompt:complete(opts)
   local stop_reason, usage = opts.stop_reason, opts.usage
   if self:_finish() then
-    self:_fail_requests()
+    self:_answer_requests()
     call(self.handlers.done, stop_reason, usage)
   end
 end
@@ -323,11 +327,7 @@ function Prompt:cancel()
   if self.connection.session_id then
     self.connection:notify({ method = METHODS.SESSION_CANCEL, params = { sessionId = self.connection.session_id } })
   end
-  -- Ref: https://agentclientprotocol.com/protocol/prompt-turn#cancellation
-  for _, respond in pairs(self._permissions) do
-    respond(nil)
-  end
-  self:_fail_requests()
+  self:_answer_requests()
 end
 
 return Prompt
