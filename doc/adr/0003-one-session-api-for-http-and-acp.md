@@ -2,6 +2,7 @@
 date: 2026-11-15
 topics: ["sessions", "acp"]
 paths: ["lua/agentsdk/session.lua", "lua/agentsdk/acp/**", "lua/agentsdk/http/**", "doc/INTEGRATING.md"]
+amended_by: [32]
 ---
 # One session API for HTTP adapters and ACP agents
 

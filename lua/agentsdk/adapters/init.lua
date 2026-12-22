@@ -17,7 +17,13 @@ local M = {}
 ---@field has_model fun(self: agentsdk.Adapter, model: string): boolean
 ---@field model string?
 ---@field name string
+---@field past_sessions (async fun(adapter: agentsdk.Adapter): agentsdk.PastSession[]?, string?)?
 ---@field type "http"|"acp"
+
+---@class agentsdk.PastSession
+---@field id string The agent's own id, for `session:resume()`
+---@field title string?
+---@field updated_at string? When it was last used, as an ISO 8601 timestamp
 
 local configured = {}
 
@@ -92,7 +98,12 @@ function M.resolve(name)
   if adapter.type == "http" and adapter.connect == nil then
     adapter.connect = require("agentsdk.http").connect
   elseif adapter.type == "acp" and adapter.connect == nil then
-    adapter.connect = require("agentsdk.acp").connect
+    local acp = require("agentsdk.acp")
+    adapter.connect = acp.connect
+    adapter.past_sessions = adapter.past_sessions or acp.past_sessions
+  end
+  if adapter.type == "http" and adapter.past_sessions == nil then
+    adapter.past_sessions = require("agentsdk.store").past_sessions
   end
   return setmetatable(adapter, Adapter)
 end

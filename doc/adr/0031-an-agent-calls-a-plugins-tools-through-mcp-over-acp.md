@@ -19,6 +19,7 @@ When a session has `tools` and the agent reports `mcpCapabilities.acp`, the SDK 
 
 - A call reaches `on.request.tool_call` once, when the agent asks for the tool to run, with `needs_result = true`. The agent's own reports of that call are dropped
 - `tool_update` is sent when the plugin answers
+- A reopened session gets the tools too. Its replayed calls carry the plugin's own tool name and arguments, with `needs_result = false`
 - The SDK allows the agent's permission request for the plugin's own tools. The plugin runs the tool, so its handler already decides. Every other request still goes to the plugin
 
 `adapter.capabilities.tools` becomes `true` once such an agent has started. An agent without support still ignores the tools.

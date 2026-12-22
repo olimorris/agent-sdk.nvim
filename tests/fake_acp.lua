@@ -73,8 +73,12 @@ function M.install()
         result = {
           protocolVersion = 1,
           agentCapabilities = {
+            loadSession = agent.past ~= nil,
             mcpCapabilities = agent.mcp_capabilities,
-            sessionCapabilities = agent.system_prompt and { systemPrompt = { mode = {} } } or {},
+            sessionCapabilities = {
+              list = agent.pages and vim.empty_dict() or nil,
+              systemPrompt = agent.system_prompt and { mode = {} } or nil,
+            },
           },
           authMethods = agent.auth_methods or {},
         },
@@ -85,6 +89,15 @@ function M.install()
       agent.send({ id = message.id, error = { code = -32000, message = agent.session_new_error } })
     elseif method == "session/new" then
       agent.send({ id = message.id, result = { sessionId = "s1", configOptions = agent.config_options } })
+    elseif method == "session/list" then
+      agent.send({ id = message.id, result = agent.pages[message.params.cursor or "first"] })
+    elseif method == "session/load" and agent.load_error then
+      agent.send({ id = message.id, error = { code = -32002, message = agent.load_error } })
+    elseif method == "session/load" then
+      for _, session_update in ipairs(agent.past) do
+        agent.update(session_update)
+      end
+      agent.send({ id = message.id, result = { configOptions = agent.config_options } })
     elseif method == "session/set_config_option" then
       local updated = vim.deepcopy(agent.config_options)
       for _, option in ipairs(updated) do

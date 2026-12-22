@@ -128,26 +128,30 @@ function Prompt:_is_own_call(tool_call)
   return self._own_calls[id] == true
 end
 
----@param update table
-function Prompt:on_update(update)
-  if self._finished then
-    return
-  end
+---Pass a `session/update` to the handler for its kind
+---@param opts { handlers: agentsdk.ACP.Prompt.Handlers, update: table }
+function Prompt.route(opts)
+  local handlers, update = opts.handlers, opts.update
   local kind = update.sessionUpdate
   local content = update.content
   local text = type(content) == "table" and content.type == "text" and content.text or nil
 
   if kind == "agent_message_chunk" and text and text ~= "" then
-    call(self.handlers.text, text)
+    call(handlers.text, text)
   elseif kind == "agent_thought_chunk" and text and text ~= "" then
-    call(self.handlers.reasoning, text)
-  elseif (kind == "tool_call" or kind == "tool_call_update") and self:_is_own_call(update) then
-    -- The plugin hears about its own tools when the agent asks it to run one, as it does over HTTP
-    return
+    call(handlers.reasoning, text)
   elseif kind == "tool_call" then
-    call(self.handlers.tool_call, update)
+    call(handlers.tool_call, update)
   elseif kind == "tool_call_update" then
-    call(self.handlers.tool_update, update)
+    call(handlers.tool_update, update)
+  end
+end
+
+---@param update table
+function Prompt:on_update(update)
+  -- The plugin hears about its own tools when the agent asks it to run one, as it does over HTTP
+  if not self._finished and not self:_is_own_call(update) then
+    Prompt.route({ handlers = self.handlers, update = update })
   end
 end
 

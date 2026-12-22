@@ -34,6 +34,7 @@ Some differences can't be hidden, because one side can't do what the other does.
 | --- | --- | --- |
 | History | The SDK owns it and sends it on every request | The agent owns it. `session.messages` is a record of what the SDK saw, never sent back |
 | `session:set_messages()` | Replaces the history and returns `true` | Changes nothing and returns `false, err` |
+| [Past sessions](/reference/sessions#resuming-a-past-session) | The SDK keeps the ones your plugin starts with `save = true` | The agent keeps its own |
 | `system_prompt` | The whole system prompt | Added to the agent's own instructions |
 | `tools` | Sent to the model with every request | Offered alongside the agent's own tools. Ignored by an agent that [can't call them](/reference/tool-calls#on-an-acp-agent) |
 | Tool calls | `needs_result = true`. Your plugin runs the tool and answers | The same for your plugin's tools. For the agent's own, `needs_result = false`, and `data.respond()` and `data.fail()` do nothing |
@@ -47,7 +48,7 @@ An ACP agent reads files, writes files and runs commands itself, so it doesn't s
 
 ### AgentSDK covers part of ACP
 
-Some of what an agent offers doesn't reach your plugin yet, such as its past sessions and its plan. See [ACP support](/reference/acp) for the full list.
+Some of what an agent offers doesn't reach your plugin yet, such as its slash commands and its plan. See [ACP support](/reference/acp) for the full list.
 
 ### An agent's process can exit
 

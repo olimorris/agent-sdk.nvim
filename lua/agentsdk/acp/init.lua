@@ -23,6 +23,7 @@ local tools = require("agentsdk.acp.tools")
 ---@field _exited string|nil Why the agent's process exited after its session started
 ---@field _idle fun()[] Prompts waiting for a cancelled turn to end
 ---@field _next_id number
+---@field _past { id: string, on_update: fun(update: table) }|nil The past session to reopen
 ---@field _pending table<number, fun(result: any, err: string|nil)>
 ---@field _process table|nil
 ---@field _stderr string[]
@@ -151,6 +152,8 @@ local DISPATCH = {
       self.options = update.configOptions or self.options
     elseif self.active_prompt then
       self.active_prompt:on_update(update)
+    elseif self._past then
+      self._past.on_update(update)
     end
   end,
   [METHODS.SESSION_REQUEST_PERMISSION] = function(self, message)
@@ -404,8 +407,9 @@ function Connection:_timeout()
   return self.resolved.defaults.timeout or 20000
 end
 
+---Start the agent and sign in, without starting a session
 ---@return boolean success, string|nil err
-function Connection:_handshake()
+function Connection:_initialize()
   local ok, err = self:spawn()
   if not ok then
     return false, err
@@ -418,16 +422,19 @@ function Connection:_handshake()
     return false, "the agent couldn't start: " .. (err or "no reply to initialize")
   end
   self.agent_info = info
+  self.serves_tools = #self.tools > 0 and tools.supported(info)
 
-  ok, err = self:_authenticate()
+  return self:_authenticate()
+end
+
+---@return boolean success, string|nil err
+function Connection:_handshake()
+  local ok, err = self:_initialize()
   if not ok then
     return false, err
   end
-
-  local servers = vim.list_extend({}, self.resolved.defaults.mcpServers or {})
-  self.serves_tools = #self.tools > 0 and tools.supported(info)
-  if self.serves_tools then
-    servers[#servers + 1] = tools.server()
+  if self._past then
+    return self:_load()
   end
 
   local session
@@ -435,7 +442,7 @@ function Connection:_handshake()
     method = METHODS.SESSION_NEW,
     params = {
       cwd = vim.fn.getcwd(),
-      mcpServers = servers,
+      mcpServers = self:_mcp_servers(),
       systemPrompt = self:_system_prompt(),
       -- Codex otherwise starts the first prompt before it has loaded the plugin's tools
       _meta = self.serves_tools and { mcpStartupAwaitTimeoutMs = math.floor(self:_timeout() / 2) } or nil,
@@ -449,6 +456,94 @@ function Connection:_handshake()
   self.options = session.configOptions or {}
 
   return self:_apply_options()
+end
+
+---List the user's MCP servers, plus the plugin's tools if the agent takes them
+---@return table[]
+function Connection:_mcp_servers()
+  local servers = vim.list_extend({}, self.resolved.defaults.mcpServers or {})
+  if self.serves_tools then
+    servers[#servers + 1] = tools.server()
+  end
+  return servers
+end
+
+---Reopen a past session, which replays its conversation first
+---@return boolean success, string|nil err
+function Connection:_load()
+  local capabilities = self.agent_info.agentCapabilities
+  if type(capabilities) ~= "table" or capabilities.loadSession ~= true then
+    return false, "the agent can't reopen past sessions"
+  end
+
+  local id = self._past.id
+  local result, err = self:request({
+    method = METHODS.SESSION_LOAD,
+    params = {
+      cwd = vim.fn.getcwd(),
+      mcpServers = self:_mcp_servers(),
+      sessionId = id,
+      systemPrompt = self:_system_prompt(),
+    },
+    timeout = self:_timeout(),
+  })
+  if err then
+    return false, ("the agent couldn't reopen the session: %s%s"):format(err, self:_auth_hint())
+  end
+  self.session_id = id
+  if type(result) == "table" and type(result.configOptions) == "table" then
+    self.options = result.configOptions
+  end
+
+  return self:_apply_options()
+end
+
+-- Stops an agent that never runs out of pages
+local MAX_PAST_SESSIONS = 500
+
+---List the sessions the agent kept for the current directory
+---@return agentsdk.PastSession[]|nil sessions, string|nil err
+function Connection:_list()
+  local ok, err = self:_initialize()
+  if not ok then
+    return nil, err
+  end
+  local capabilities = self.agent_info.agentCapabilities
+  local supported = type(capabilities) == "table" and capabilities.sessionCapabilities
+  if type(supported) ~= "table" or type(supported.list) ~= "table" then
+    return nil, "the agent can't list its past sessions"
+  end
+
+  -- An agent can send `null` for a field it doesn't have
+  local function text(value)
+    return type(value) == "string" and value or nil
+  end
+
+  local sessions, cursor = {}, nil
+  repeat
+    local page
+    page, err = self:request({
+      method = METHODS.SESSION_LIST,
+      params = { cursor = cursor, cwd = vim.fn.getcwd() },
+      timeout = self:_timeout(),
+    })
+    if type(page) ~= "table" or type(page.sessions) ~= "table" then
+      return nil, ("the agent couldn't list its past sessions: %s%s"):format(err or "no sessions", self:_auth_hint())
+    end
+    for _, session in ipairs(page.sessions) do
+      if #sessions < MAX_PAST_SESSIONS then
+        table.insert(sessions, {
+          id = session.sessionId,
+          title = text(session.title),
+          updated_at = text(session.updatedAt),
+        })
+      end
+    end
+    local previous = cursor
+    cursor = text(page.nextCursor)
+  until not cursor or cursor == previous or #sessions >= MAX_PAST_SESSIONS
+
+  return sessions
 end
 
 ---@return string[]
@@ -610,16 +705,20 @@ local function to_tool_call(tool_call)
   -- Claude's agent marks a subagent's calls with the Task call that started it
   local claude = type(tool_call._meta) == "table" and tool_call._meta.claudeCode or nil
   local parent_id = type(claude) == "table" and claude.parentToolUseId or nil
+  -- An agent can send `null` for no name, or to leave an earlier one unchanged
+  local name, arguments = type(tool_call.name) == "string" and tool_call.name or nil, tool_call.rawInput
+  if tools.is_own(tool_call) then
+    name, arguments = tools.plain(tool_call)
+  end
   return {
     id = tool_call.toolCallId,
     title = tool_call.title,
-    -- An agent can send `null` for no name, or to leave an earlier one unchanged
-    name = type(tool_call.name) == "string" and tool_call.name or nil,
+    name = name,
     kind = tool_call.kind,
     status = tool_call.status,
     content = tool_call.content,
     locations = tool_call.locations,
-    arguments = tool_call.rawInput,
+    arguments = arguments,
     output = tool_call.rawOutput,
     meta = tool_call._meta,
     parent_id = type(parent_id) == "string" and parent_id or nil,
@@ -649,6 +748,77 @@ local function to_usage(usage)
     cache_read_input_tokens = cache_read,
     cache_creation_input_tokens = cache_write,
   }
+end
+
+---The handlers for what an agent sends in a reply, live or replayed
+---@param emit fun(event: table)
+---@return agentsdk.ACP.Prompt.Handlers
+local function reply_handlers(emit)
+  local function emit_tool_call(kind)
+    return function(tool_call)
+      emit(vim.tbl_extend("force", to_tool_call(tool_call), { type = kind }))
+    end
+  end
+  return {
+    text = function(text)
+      emit({ type = "text", text = text })
+    end,
+    reasoning = function(text)
+      emit({ type = "reasoning", text = text })
+    end,
+    tool_call = emit_tool_call("tool_call"),
+    tool_update = emit_tool_call("tool_update"),
+  }
+end
+
+---Turn a replayed conversation into events, with each prompt whole
+---@param emit fun(event: table)
+---@return { finish: fun(), on_update: fun(update: table) }
+local function replay(emit)
+  local chunks, message_id = {}, nil
+  local function finish()
+    if #chunks > 0 then
+      local prompt = table.concat(chunks)
+      chunks = {}
+      emit({ type = "prompt", prompt = prompt })
+    end
+  end
+  local handlers = reply_handlers(function(event)
+    finish()
+    emit(event)
+  end)
+
+  return {
+    finish = finish,
+    on_update = function(update)
+      if update.sessionUpdate ~= "user_message_chunk" then
+        return Prompt.route({ handlers = handlers, update = update })
+      end
+      if update.messageId ~= message_id then
+        finish()
+      end
+      message_id = update.messageId
+      local content = update.content
+      if type(content) == "table" and content.type == "text" and content.text ~= "" then
+        table.insert(chunks, content.text)
+      end
+    end,
+  }
+end
+
+---List an agent's past sessions, in a process that ends once they're listed
+---@async
+---@param adapter agentsdk.ACPAdapter
+---@return agentsdk.PastSession[]|nil sessions, string|nil err
+function Connection.past_sessions(adapter)
+  local connection = Connection.new({ adapter = adapter })
+  -- Closing the task raises here, and the agent must still be stopped
+  local ok, sessions, err = pcall(connection._list, connection)
+  connection:close()
+  if not ok then
+    error(sessions, 0)
+  end
+  return sessions, err and "AgentSDK: " .. err
 end
 
 ---Connect a session to an ACP agent
@@ -684,12 +854,6 @@ function Connection.connect(opts)
     local emit, request = request_opts.emit, request_opts.request
     local state = { cancelled = false }
 
-    local function emit_tool_call(kind)
-      return function(tool_call)
-        emit(vim.tbl_extend("force", to_tool_call(tool_call), { type = kind }))
-      end
-    end
-
     vim.async.run(function()
       local ok, err = connection:open()
       if state.cancelled then
@@ -707,15 +871,7 @@ function Connection.connect(opts)
       end
 
       state.prompt = connection:prompt({
-        handlers = {
-          text = function(text)
-            emit({ type = "text", text = text })
-          end,
-          reasoning = function(text)
-            emit({ type = "reasoning", text = text })
-          end,
-          tool_call = emit_tool_call("tool_call"),
-          tool_update = emit_tool_call("tool_update"),
+        handlers = vim.tbl_extend("error", reply_handlers(emit), {
           permission = function(permission)
             emit({
               type = "permission_request",
@@ -749,7 +905,7 @@ function Connection.connect(opts)
           error = function(message)
             emit({ type = "error", message = message })
           end,
-        },
+        }),
         messages = request.content,
       })
       state.prompt:send()
@@ -761,6 +917,24 @@ function Connection.connect(opts)
         state.prompt:cancel()
       end
     end
+  end
+
+  function client:resume(resume_opts)
+    local emit = resume_opts.emit
+    local conversation = replay(emit)
+    connection._past = { id = resume_opts.id, on_update = conversation.on_update }
+
+    vim.async.run(function()
+      local ok, err = connection:open()
+      connection._past = nil
+      if not ok then
+        return emit({ type = "error", message = "AgentSDK: " .. err })
+      end
+      conversation.finish()
+      adapter.capabilities.models = connection:models()
+      adapter.capabilities.tools = tools.supported(connection.agent_info)
+      emit({ type = "done" })
+    end)
   end
 
   function client:close()

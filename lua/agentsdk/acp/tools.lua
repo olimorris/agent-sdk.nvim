@@ -38,6 +38,17 @@ function M.is_own(tool_call)
   return type(meta) == "table" and meta.is_mcp_tool_call == true and type(input) == "table" and input.server == M.SERVER
 end
 
+---Name a replayed call to one of the plugin's tools as the plugin does
+---@param tool_call table
+---@return string name, table|nil arguments
+function M.plain(tool_call)
+  local input = tool_call.rawInput
+  if type(tool_call.name) == "string" then
+    return tool_call.name:sub(#("mcp__%s__"):format(M.SERVER) + 1), input
+  end
+  return input.tool, input.arguments
+end
+
 ---Answer an MCP request other than `tools/call`
 ---@param opts { method: string, tools: agentsdk.Tool[] }
 ---@return table outcome

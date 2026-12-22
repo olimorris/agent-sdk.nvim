@@ -1,4 +1,5 @@
 local log = require("agentsdk.log")
+local store = require("agentsdk.store")
 
 local M = {}
 
@@ -28,6 +29,11 @@ local M = {}
 ---@class agentsdk.Connection
 ---@field close fun(self: agentsdk.Connection)
 ---@field request fun(self: agentsdk.Connection, opts: agentsdk.RequestOpts): fun()?
+---@field resume (fun(self: agentsdk.Connection, opts: agentsdk.ReopenOpts): fun()?)? Reopens a past session
+
+---@class agentsdk.ReopenOpts
+---@field emit fun(event: table) Called with each event of the past conversation
+---@field id string
 
 ---@class agentsdk.RequestHandlers
 ---@field permission fun(data: table)?
@@ -38,6 +44,7 @@ local M = {}
 ---@class agentsdk.Handlers
 ---@field done fun(data: agentsdk.Reply)?
 ---@field error fun(data: table)?
+---@field prompt fun(data: table)? Called with each of the user's earlier prompts as a past session reopens
 ---@field reasoning fun(data: table)?
 ---@field request agentsdk.RequestHandlers?
 ---@field text fun(data: table)?
@@ -49,6 +56,7 @@ local M = {}
 ---@field mode string?
 ---@field model string?
 ---@field on agentsdk.Handlers?
+---@field save boolean? Save the session so it can be resumed. An ACP agent saves its own whatever this says
 ---@field system_prompt string?
 ---@field thought_level string?
 ---@field tools agentsdk.Tool[]? The tools the model can call. An ACP agent that can't call them ignores them
@@ -57,6 +65,10 @@ local M = {}
 ---@field content string|table[] The prompt, as text or a list of content blocks
 ---@field on agentsdk.Handlers?
 ---@field stream boolean?
+
+---@class agentsdk.ResumeOpts
+---@field id string A past session's id, from `sdk.past_sessions()`
+---@field on agentsdk.Handlers?
 
 ---@class agentsdk.Reply
 ---@field reasoning string?
@@ -72,6 +84,7 @@ local M = {}
 ---@field mode string?
 ---@field model string?
 ---@field on agentsdk.Handlers
+---@field saved_as agentsdk.SavePlace? Where the session is saved, when the SDK saves it
 ---@field system_prompt string?
 ---@field thought_level string?
 ---@field tools agentsdk.Tool[]?
@@ -160,6 +173,25 @@ local function new_round()
   return { text = {}, reasoning = {}, tool_calls = {}, results = {}, owed = 0, answered = 0 }
 end
 
+-- Reopens a past session, whose events are the old conversation rather than a reply
+---@param opts agentsdk.ResumeOpts
+---@return table
+local function new_resume(opts)
+  return {
+    resume = opts.id,
+    on = opts.on or {},
+    stream = true,
+    finished = false,
+    stopping = false,
+    held = {},
+    text = {},
+    reasoning = {},
+    tool_calls = {},
+    round = new_round(),
+    messages = {},
+  }
+end
+
 ---@param opts agentsdk.PromptOpts
 ---@param session agentsdk.Session
 ---@return table
@@ -214,7 +246,8 @@ local function handler_for(kind, session, turn)
 end
 
 local function deliver(event, session, turn)
-  if event.type == "tool_call" then
+  -- A replayed tool call already fired its event when it ran
+  if event.type == "tool_call" and not turn.resume then
     local fields = vim.tbl_extend("force", {}, event)
     fields.type = nil
     fire(fields, "ToolCall", session)
@@ -291,6 +324,44 @@ local function keep_finished_tools(session, turn)
   return #turn.messages > 1
 end
 
+---Save the session, if the plugin asked and the adapter doesn't keep its own
+local function save(session)
+  local place = session.saved_as
+  if place then
+    store.save(vim.tbl_extend("error", place, { messages = session.messages }))
+  end
+end
+
+local function disconnect(session)
+  live[session] = nil
+  if session.connection then
+    pcall(session.connection.close, session.connection)
+    session.connection = nil
+  end
+end
+
+---End a resume, which adds the whole conversation to the history or none of it
+---@param session agentsdk.Session
+---@param turn table
+---@param err? table
+---@param reply? agentsdk.Reply
+local function finish_resume(session, turn, err, reply)
+  if reply then
+    vim.list_extend(session.messages, turn.messages)
+    if session.saved_as then
+      session.saved_as.id = turn.resume
+    end
+    local handler = handler_for("done", session, turn)
+    if handler then
+      call(reply, handler)
+    end
+  else
+    -- The next prompt or resume starts afresh, rather than in a half-opened session
+    disconnect(session)
+    deliver(err, session, turn)
+  end
+end
+
 ---End the prompt with its reply, or with an error when there is none
 ---@param session agentsdk.Session
 ---@param turn table
@@ -302,8 +373,11 @@ local function finish(session, turn, err, reply)
     session.turn = nil
   end
 
-  if reply then
+  if turn.resume then
+    finish_resume(session, turn, err, reply)
+  elseif reply then
     vim.list_extend(session.messages, turn.messages)
+    save(session)
     flush(session, turn)
     local handler = handler_for("done", session, turn)
     if handler then
@@ -314,6 +388,7 @@ local function finish(session, turn, err, reply)
     local kept = keep_finished_tools(session, turn)
     if kept then
       vim.list_extend(session.messages, turn.messages)
+      save(session)
     end
     err = vim.tbl_extend("force", err, { prompt = turn.prompt, retry = kept and CONTINUE or turn.prompt })
     deliver(err, session, turn)
@@ -342,12 +417,29 @@ end
 
 local function send(session, turn)
   local connection = session.connection
-  local ok, cancel = pcall(connection.request, connection, {
+  local opts = {
     emit = function(event)
       emit(event, session, turn)
     end,
-    request = turn.request,
-  })
+  }
+  local method = connection.request
+  if turn.resume then
+    method, opts.id = connection.resume, turn.resume
+    if method == nil and session.adapter.past_sessions == store.past_sessions then
+      opts.adapter, opts.cwd = session.adapter.name, vim.fn.getcwd()
+      method = function(_, resume_opts)
+        return store.resume(resume_opts)
+      end
+    end
+    if type(method) ~= "function" then
+      local message = ("AgentSDK: the adapter %s can't reopen past sessions"):format(tostring(session.adapter.name))
+      return emit({ type = "error", message = message }, session, turn)
+    end
+  else
+    opts.request = turn.request
+  end
+
+  local ok, cancel = pcall(method, connection, opts)
   if not ok then
     return emit({ type = "error", message = tostring(cancel) }, session, turn)
   end
@@ -389,7 +481,32 @@ local function send_tool_results(session, turn)
   send(session, turn)
 end
 
+---Add a replayed reply to the conversation, if there's anything in it
+---@param turn table
+local function end_replayed_reply(turn)
+  local round = turn.round
+  if #round.text > 0 or #round.reasoning > 0 or #round.tool_calls > 0 then
+    turn.messages[#turn.messages + 1] = assistant_message(round)
+  end
+end
+
+---Move a replayed conversation on to the user's next prompt
+---@param raw table
+---@param turn table
+local function next_replayed_prompt(raw, turn)
+  end_replayed_reply(turn)
+  turn.messages[#turn.messages + 1] = { role = "user", content = raw.prompt }
+  turn.text, turn.reasoning, turn.tool_calls, turn.usage = {}, {}, {}, nil
+  turn.round = new_round()
+end
+
 local function end_round(raw, session, turn)
+  if turn.resume then
+    end_replayed_reply(turn)
+    -- Saved messages hold what the events can't, such as a provider's reasoning signatures
+    turn.messages = raw.messages or turn.messages
+    return finish(session, turn, nil, build_reply(turn))
+  end
   local round = turn.round
   round.ended = true
   turn.cancel = nil
@@ -438,7 +555,8 @@ local function tool_call_event(raw, session, turn)
   turn.tool_calls[#turn.tool_calls + 1] = vim.deepcopy(tool_call)
 
   local http = session.adapter.type == "http"
-  if not http and not respond then
+  -- A replayed call has already run, so running it again could change the user's files
+  if turn.resume or (not http and not respond) then
     local function ignore() end
     return vim.tbl_extend("force", raw, { needs_result = false, respond = ignore, fail = ignore })
   end
@@ -552,7 +670,9 @@ local function process(raw, session, turn)
 
   local event = raw
   local round = turn.round
-  if kind == "text" then
+  if kind == "prompt" then
+    next_replayed_prompt(raw, turn)
+  elseif kind == "text" then
     turn.text[#turn.text + 1] = raw.text
     round.text[#round.text + 1] = raw.text
   elseif kind == "reasoning" then
@@ -678,10 +798,43 @@ function M.new(opts)
     model = opts.model or adapter.model,
     on = opts.on or {},
     queue = {},
+    saved_as = opts.save and adapter.past_sessions == store.past_sessions and {
+      adapter = adapter.name,
+      cwd = vim.fn.getcwd(),
+      id = store.new_id(),
+    } or nil,
     system_prompt = opts.system_prompt,
     thought_level = opts.thought_level,
     tools = opts.tools and vim.deepcopy(opts.tools),
   }, Session)
+end
+
+---Start a prompt or a resume, and return the task that stops it when closed
+---@param session agentsdk.Session
+---@param turn table
+---@return table task
+local function run(session, turn)
+  session.turn = turn
+  local task = vim.async.run(function()
+    return vim.async.await(function(callback)
+      if turn.result then
+        callback(turn.result[1], turn.result[2])
+      else
+        turn.waiter = callback
+      end
+    end)
+  end)
+
+  task:on_complete(function()
+    cancel_turn(session, turn)
+  end)
+
+  -- A handler could run before the plugin has the task if the request started here
+  vim.schedule(function()
+    start(session, turn)
+  end)
+
+  return task
 end
 
 ---Send a prompt and return its task, which stops the reply when closed
@@ -698,31 +851,28 @@ function Session:prompt(opts)
     error("AgentSDK: a reply is already in progress", 2)
   end
 
-  local turn = new_turn(opts, self)
-  self.turn = turn
-
-  local task = vim.async.run(function()
-    return vim.async.await(function(callback)
-      if turn.result then
-        callback(turn.result[1], turn.result[2])
-      else
-        turn.waiter = callback
-      end
-    end)
-  end)
-
-  task:on_complete(function()
-    cancel_turn(self, turn)
-  end)
-
+  local task = run(self, new_turn(opts, self))
   fire({ prompt = opts.content }, "Prompt", self)
-
-  -- A handler could run before the plugin has the task if the request started here
-  vim.schedule(function()
-    start(self, turn)
-  end)
-
   return task
+end
+
+---Reopen a past session, so the next prompt carries on from it
+---@param opts agentsdk.ResumeOpts
+---@return table task
+function Session:resume(opts)
+  if type(opts) ~= "table" or type(opts.id) ~= "string" then
+    error("AgentSDK: session:resume() needs the id of a session from sdk.past_sessions()", 2)
+  end
+  if self.closed then
+    error("AgentSDK: the session is closed", 2)
+  end
+  if self.turn then
+    error("AgentSDK: a reply is already in progress", 2)
+  end
+  if self.connection or #self.messages > 0 then
+    error("AgentSDK: this session has already started, so resume in a new one", 2)
+  end
+  return run(self, new_resume(opts))
 end
 
 ---Send a prompt and wait for its reply, inside a vim.async task
@@ -757,6 +907,10 @@ function Session:set_messages(messages)
     return false, "AgentSDK: an ACP agent owns its history, so the messages were not changed"
   end
   self.messages = vim.deepcopy(messages)
+  -- An emptied history is a new conversation, which mustn't replace the saved one
+  if self.saved_as and #messages == 0 then
+    self.saved_as.id = store.new_id()
+  end
   return true
 end
 
@@ -770,10 +924,7 @@ function Session:close()
   if self.turn then
     cancel_turn(self, self.turn)
   end
-  if self.connection then
-    pcall(self.connection.close, self.connection)
-    self.connection = nil
-  end
+  disconnect(self)
 end
 
 return M
