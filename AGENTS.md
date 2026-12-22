@@ -30,6 +30,8 @@ Architecture decisions live in `doc/adr/`. Before planning or changing code, run
 
 When you make a decision that's expensive to reverse, or replace an earlier one, record it in the same PR with `python3 doc/adr/adr.py new` (see `new --help`), then run `python3 doc/adr/adr.py check`.
 
-## Docs pass Vale
+## Docs follow the style guide
 
-After editing `README.md` or any page in `doc/**/*.mdx`, run `make lint_docs` and fix the prose until it reports 0 errors and 0 warnings. Use the make target, as `vale` on its own misses text inside components like `<Step>`. When Vale rejects a correct name, add it to `.vale/styles/config/vocabularies/AgentSDK/accept.txt`. Changing a rule in `.vale.ini` is the user's call.
+Before writing or editing `README.md` or any page in `doc/**/*.mdx`, read [`doc/STYLE.md`](doc/STYLE.md). It sets who each page addresses, how it opens, its headings, and its shape. Vale checks none of those.
+
+After editing `README.md` or any page in `doc/**/*.mdx`, run `make lint_docs` and fix the prose until it reports 0 errors and 0 warnings. Use the make target, as `vale` on its own misses text inside components like `<Step>`. When Vale rejects a correct name, add it to `.vale/styles/config/vocabularies/AgentSDK/accept.txt`. When you add an "Avoid" term to the glossary that's never right in the docs, add it to `.vale/styles/AgentSDK/Terms.yml` too. Changing a rule in `.vale.ini` is the user's call.

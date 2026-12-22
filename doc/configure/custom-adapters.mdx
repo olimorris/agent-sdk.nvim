@@ -5,7 +5,7 @@ description: "Change how a built-in AgentSDK adapter talks to a provider or agen
 keywords: ["adapter", "custom adapter", "third-party", "handlers", "connect", "capabilities", "extension"]
 ---
 
-Most providers need no code. A URL, a key and a list of models are enough to [extend a built-in adapter](/configure/adapters#extending-an-adapter). This page covers the rest:
+Write an adapter when a provider or agent needs code, not only config. Most don't: a URL, a key, and a list of models are enough to [extend a built-in adapter](/configure/adapters#extend-an-adapter). There are two ways to go further:
 
 - **The provider's format differs a little.** Override a handler
 - **The provider speaks its own format or protocol.** Write a complete adapter
@@ -14,7 +14,7 @@ Either way, the adapter is a Lua table. You can keep it in your config, or publi
 
 ## Override a handler
 
-Handlers turn the session's messages into the provider's request, and its response into text, reasoning and tool calls. Override one when a provider's format differs from the base. Require the base adapter to call its own handler from yours:
+Handlers turn the session's messages into the provider's request, and its response into text, reasoning, and tool calls. Override one when a provider's format differs from the base. Require the base adapter to call its own handler from yours:
 
 ```lua
 local openai = require("agentsdk.adapters.http.openai")
@@ -64,15 +64,15 @@ handlers = {
 | `request.build_parameters` | Building the body | The request's parameters |
 | `request.build_messages` | Building the body | `{ messages = ... }`, plus any other body fields |
 | `request.build_tools` | Building the body, when the session has tools | `{ tools = ... }`, in the provider's format |
-| `request.build_body` | Building the body. `args.payload` holds `messages`, `tools` and `session_id`, an ID that stays the same for every request in one session | Extra body fields |
+| `request.build_body` | Building the body. `args.payload` holds `messages`, `tools`, and `session_id`, an ID that stays the same for every request in one session | Extra body fields |
 | `response.parse_tokens` | For each chunk | The total token count, or `nil` |
 | `response.parse_chat` | For each chunk, and for an error response's body | `{ status = "success", output = { content, reasoning } }`. Adds tool calls to `args.tools`. `{ status = "error", output = message }` ends the prompt with that message |
 | `response.parse_meta` | After `parse_chat`, when it returned `extra` | The same table, changed |
 | `tools.format_calls` | When the reply ends | The tool calls, as `{ id, function = { name, arguments } }` |
-| `request.build_reasoning` | When the reply ends | The reasoning to send back next turn |
+| `request.build_reasoning` | When the reply ends | The reasoning to send back with the next request |
 | `lifecycle.on_exit` | When the request ends | Nothing |
 
-## Handlers on an ACP adapter
+## ACP adapter handlers
 
 An adapter that extends `acp` has its own, smaller set:
 
@@ -114,7 +114,7 @@ An adapter without `base` is used as it is, so it supplies everything itself. It
 | `type` | `"http"` or `"acp"`. Decides who owns the history and the tools, as in [Transports](/transports#where-they-still-differ) |
 | `connect(opts)` | Returns a connection. Runs once per session, on the first prompt |
 
-`model`, `models`, `parameters` and `capabilities` are optional, and work as they do on any other adapter. So is `past_sessions(adapter)`, which returns the list for [`sdk.past_sessions()`](/reference/api#past-sessions), or `nil, err`. It runs inside a `vim.async` task. With `type = "http"`, leave it out and the SDK saves and resumes sessions for you.
+`model`, `models`, `parameters`, and `capabilities` are optional, and work as they do on any other adapter. So is `past_sessions(adapter)`, which returns the list for [`sdk.past_sessions()`](/reference/api#past-sessions), or `nil, err`. It runs inside a `vim.async` task. With `type = "http"`, leave it out and the SDK saves and resumes sessions for you.
 
 This one repeats the prompt back:
 
@@ -146,15 +146,15 @@ return {
 }
 ```
 
-With `type = "http"` and no `connect`, the adapter uses the SDK's own HTTP client. It then needs a `url`, `headers`, `opts`, `roles` and the [handlers](#override-a-handler) that build the request and read the response. Extending the nearest built-in adapter is less work.
+With `type = "http"` and no `connect`, the adapter uses the SDK's own HTTP client. It then needs a `url`, `headers`, `opts`, `roles`, and the [handlers](#override-a-handler) that build the request and read the response. Extending the nearest built-in adapter is less work.
 
-### What `connect` receives
+### `connect` options
 
-`opts.adapter` is the resolved adapter. `opts` also holds the session's `mode`, `model`, `system_prompt`, `thought_level` and `tools`. Its `file_requests` has `read_file` and `write_file`, which are `true` when the plugin answers those [file requests](/reference/files).
+`opts.adapter` is the resolved adapter. `opts` also holds the session's `mode`, `model`, `system_prompt`, `thought_level`, and `tools`. Its `file_requests` has `read_file` and `write_file`, which are `true` when the plugin answers those [file requests](/reference/files).
 
 An error raised in `connect` or `request` ends the prompt in an `error` with its message.
 
-### The connection
+### Connection methods
 
 | Method | |
 | --- | --- |
@@ -183,11 +183,11 @@ Every request ends in one `done` or one `error`. Before it, emit any of these:
 | `text` | `text` |
 | `reasoning` | `text` |
 | `usage` | `input_tokens`, all the tokens sent, cached or not, and `output_tokens`. Optionally `cache_read_input_tokens` and `cache_creation_input_tokens`, which are part of `input_tokens` |
-| `tool_call` | `id`, `name`, `arguments` as a table. With `type = "acp"`, also `title`, `kind` and `status`, and `name` is optional. When the agent calls one of the plugin's tools, add `respond(content)` and `fail(message)` functions |
-| `tool_update` | `id`, `status`, `output`. Only with `type = "acp"`, as the SDK sends it on HTTP |
+| `tool_call` | `id`, `name`, `arguments` as a table. With `type = "acp"`, also `title`, `kind`, and `status`, and `name` is optional. When the agent calls one of the plugin's tools, add `respond(content)` and `fail(message)` functions |
+| `tool_update` | `id`, `status`, and `output`. Only with `type = "acp"`, as the SDK sends it on HTTP |
 | `permission_request` | `tool_call`, `options`, and a `respond(option_id)` function that takes the plugin's answer |
-| `read_file` | `path`, `line`, `limit`, and `respond(text)` and `fail(err)` functions |
-| `write_file` | `path`, `content`, and `respond()` and `fail(err)` functions |
+| `read_file` | `path`, `line`, `limit`, `respond(text)`, and `fail(err)` functions |
+| `write_file` | `path`, `content`, `respond()`, and `fail(err)` functions |
 | `done` | None |
 | `error` | `message` |
 

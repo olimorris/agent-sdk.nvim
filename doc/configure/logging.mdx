@@ -1,13 +1,13 @@
 ---
-title: "Logging"
+title: "Configure logging"
 sidebarTitle: "Logging"
 description: "Turn on AgentSDK's log to see what's sent to providers and agents, and write your plugin's own entries to it, with Neovim's vim.log."
 keywords: ["agentsdk.log", "debug", "log", "log_level", "troubleshooting", "vim.log"]
 ---
 
-AgentSDK logs with Neovim's [`vim.log`](https://neovim.io/doc/user/lua.html#vim.log), to `agentsdk.log` in `stdpath("log")`. By default it only writes warnings and errors, like a prompt that failed.
+The log shows what AgentSDK sends to providers and agents, and why a prompt failed. The SDK writes it to `agentsdk.log` in `stdpath("log")`, with Neovim's [`vim.log`](https://neovim.io/doc/user/lua.html#vim.log). By default it holds only warnings and errors.
 
-## Turning it up
+## Change the log level
 
 Set `log_level` when you set up the SDK:
 
@@ -31,13 +31,15 @@ require("agentsdk").setup({
 
 At `debug` and `trace`, the log holds your prompts and the replies. It never holds headers or `env`, so API keys and tokens stay out of it.
 
-To read it:
+## Read the log
+
+Open it in Neovim:
 
 ```vim
 :execute "edit" stdpath("log") .. "/agentsdk.log"
 ```
 
-## From a plugin
+## For plugin authors
 
 `sdk.log` is the SDK's logger, a `vim.Log`. Write to it when an entry belongs next to the SDK's own, or change its level while you debug:
 
@@ -50,4 +52,4 @@ vim.log.set_level(sdk.log, vim.log.levels.TRACE)
 
 Your plugin's own logging is better off in its own file, with `vim.log.new({ name = "your-plugin" })`.
 
-The SDK shows one message itself: a warning that a plugin was [built for a version it no longer supports](/reference/versions#if-something-breaks-after-an-update). Errors reach your plugin as strings, through `sdk.adapter()`, `setup()` and a prompt's `error` handler, and your plugin decides how to show them.
+The SDK shows one message itself: a warning that a plugin was [built for a version it no longer supports](/reference/versions#if-something-breaks-after-an-update). Errors reach your plugin as strings, through `sdk.adapter()`, `setup()`, and a prompt's `error` handler, and your plugin decides how to show them.

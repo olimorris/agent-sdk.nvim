@@ -58,7 +58,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
     Link to [Configure adapters](/configure/adapters) from your README so users know where to set them up.
   </Step>
   <Step title="Resolve the adapter">
-    Your plugin holds the user's choice, if they made one: a name, or a table like `{ name = "claude_code", model = "opus" }` to [pick a model](/configure/adapters#choosing-a-model-in-a-plugin) for your plugin alone. `sdk.adapter()` takes the name and turns it into the adapter itself: it looks the name up in the user's config and returns a copy your plugin can use. If the user hasn't set up an adapter by that name, it returns an error to show them:
+    Your plugin holds the user's choice, if they made one: a name, or a table like `{ name = "claude_code", model = "opus" }` to [pick a model](/configure/adapters#let-the-user-pick-a-model) for your plugin alone. `sdk.adapter()` takes the name and turns it into the adapter itself: it looks the name up in the user's config and returns a copy your plugin can use. If the user hasn't set up an adapter by that name, it returns an error to show them:
 
     ```lua
     local function chat(choice)

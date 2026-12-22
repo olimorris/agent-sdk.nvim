@@ -22,7 +22,7 @@ local session = sdk.session({
 
 `tools` lists the tools the model can call, for every prompt in the session. See [Tool calls](/reference/tool-calls#giving-the-model-your-tools).
 
-`mode`, `model` and `thought_level` replace the user's [parameters](/configure/parameters#setting-them-per-session) for this session. `sdk.session()` takes the adapter object, not its name, so you can pass a modified deep copy. You can't change the user's own config.
+`mode`, `model` and `thought_level` replace the user's [parameters](/configure/parameters#for-plugin-authors) for this session. `sdk.session()` takes the adapter object, not its name, so you can pass a modified deep copy. You can't change the user's own config.
 
 ## Handlers
 
@@ -258,8 +258,8 @@ With `save = true` on an HTTP adapter, the SDK writes the conversation to `stdpa
 - The file holds everything in `session.messages`, including the contents of any file a tool read. Only the user's account can read it, but it isn't encrypted, so tell your users that your plugin saves
 - Every plugin that saves with the same adapter shares one list, as they do with an agent
 - A resumed session is saved over its old copy. Resume without `save` and the old copy stays as it was
-- `session:set_messages({})` starts a new saved session, and keeps the old one
-- The SDK never deletes a saved session. The user can delete the files
+- `session:set_messages({})` starts a new file, and keeps the old one as a past session
+- The SDK never deletes a past session. The user can delete the files
 
 An ACP agent ignores `save`, as it decides what it keeps.
 
