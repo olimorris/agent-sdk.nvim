@@ -99,7 +99,8 @@ On HTTP, the SDK sends `tool_update` once your plugin answers. For a reply that 
 The same handler runs, but the agent runs its own tools:
 
 - `data.needs_result` is `false`, and `data.respond()` and `data.fail()` do nothing
-- `data.name` is `nil`, as ACP has no tool names. Use `data.title` and `data.kind`, and `data.meta` for the agent's own extras
+- `data.name` is the agent's own name for the tool, such as `Read` in Claude Code. It's `nil` if the agent sends none, so show `data.title` to the user, and use `data.kind` for the sort of tool, such as `edit`
+- `data.meta` holds the agent's own extras
 - The agent asks before running a tool. Your plugin answers in a [permission handler](/build/permissions)
 
 ### Subagent calls

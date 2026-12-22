@@ -672,6 +672,8 @@ local function to_tool_call(tool_call)
   return {
     id = tool_call.toolCallId,
     title = tool_call.title,
+    -- An agent can send `null` for no name, or to leave an earlier one unchanged
+    name = type(tool_call.name) == "string" and tool_call.name or nil,
     kind = tool_call.kind,
     status = tool_call.status,
     content = tool_call.content,

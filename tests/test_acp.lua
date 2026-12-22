@@ -323,6 +323,7 @@ T["tool calls carry the spec's fields and needs_result false"] = function()
       sessionUpdate = "tool_call",
       toolCallId = "t1",
       title = "Read lua/init.lua",
+      name = "Read",
       kind = "read",
       rawInput = { path = "lua/init.lua" },
       _meta = { claudeCode = { toolName = "Read" } },
@@ -342,11 +343,23 @@ T["tool calls carry the spec's fields and needs_result false"] = function()
     :wait(1000)
 
   eq({ seen.id, seen.title, seen.kind, seen.needs_result }, { "t1", "Read lua/init.lua", "read", false })
-  eq(seen.name, nil)
+  eq(seen.name, "Read")
   eq(seen.arguments, { path = "lua/init.lua" })
   eq(seen.meta, { claudeCode = { toolName = "Read" } })
   eq(seen.parent_id, nil)
   eq(#reply.tool_calls, 1)
+end
+
+T["a tool call keeps its name when an update sends null, and has none when the agent never names it"] = function()
+  agent.on_prompt = function(message)
+    agent.update({ sessionUpdate = "tool_call", toolCallId = "t1", title = "Read a.lua", name = "Read" })
+    agent.update({ sessionUpdate = "tool_call_update", toolCallId = "t1", status = "completed", name = vim.NIL })
+    agent.update({ sessionUpdate = "tool_call", toolCallId = "t2", title = "Read b.lua", name = vim.NIL })
+    finish(message)
+  end
+  local reply = make():prompt({ content = "hi" }):wait(1000)
+
+  eq({ reply.tool_calls[1].name, reply.tool_calls[2].name }, { "Read", nil })
 end
 
 T["a subagent's tool calls name the call that started it, and keep it through later updates"] = function()
@@ -828,6 +841,24 @@ T["file requests"]["a request for the capability that wasn't advertised is metho
   vim.wait(20)
 
   eq(answer_to(7).error.code, -32601)
+end
+
+T["the ACP support page lists exactly the methods the SDK uses as supported"] = function()
+  local documented = {}
+  for line in io.lines("doc/reference/acp.mdx") do
+    local method, supported = line:match("^| `([%l_/]+)` | (%a+) |")
+    if method and (supported == "Yes" or supported == "Partly") then
+      documented[#documented + 1] = method
+    end
+  end
+  local used = vim.tbl_values(require("agentsdk.acp.methods"))
+  -- The page's last table lists kinds of `session/update`, which aren't methods
+  documented = vim.tbl_filter(function(name)
+    return name:find("/", 1, true) or name == "initialize" or name == "authenticate"
+  end, documented)
+  table.sort(documented)
+  table.sort(used)
+  eq(documented, used)
 end
 
 return T
