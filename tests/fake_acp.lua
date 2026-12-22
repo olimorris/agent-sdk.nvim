@@ -73,6 +73,7 @@ function M.install()
         result = {
           protocolVersion = 1,
           agentCapabilities = {
+            mcpCapabilities = agent.mcp_capabilities,
             sessionCapabilities = agent.system_prompt and { systemPrompt = { mode = {} } } or {},
           },
           authMethods = agent.auth_methods or {},

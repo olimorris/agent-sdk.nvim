@@ -8,6 +8,7 @@ local adapter_utils = require("agentsdk.adapters.utils")
 local async = require("agentsdk.utils.async")
 local log = require("agentsdk.log")
 local options = require("agentsdk.acp.config_options")
+local tools = require("agentsdk.acp.tools")
 
 ---@class agentsdk.ACP.Connection
 ---@field active_prompt agentsdk.ACP.Prompt|nil
@@ -15,8 +16,10 @@ local options = require("agentsdk.acp.config_options")
 ---@field agent_info table|nil The agent's `initialize` result
 ---@field options table[] The agent's current session config options
 ---@field resolved agentsdk.ACPAdapter The adapter with its environment variables resolved
+---@field serves_tools boolean Whether the agent took the plugin's tools
 ---@field session_id string|nil
 ---@field system_prompt string|nil
+---@field tools agentsdk.Tool[]
 ---@field _exited string|nil Why the agent's process exited after its session started
 ---@field _idle fun()[] Prompts waiting for a cancelled turn to end
 ---@field _next_id number
@@ -31,14 +34,16 @@ Connection.__index = Connection
 -- Tests replace this so no real agent is started
 Connection.system = vim.system
 
----@param args { adapter: agentsdk.ACPAdapter, system_prompt?: string }
+---@param args { adapter: agentsdk.ACPAdapter, system_prompt?: string, tools?: agentsdk.Tool[] }
 ---@return agentsdk.ACP.Connection
 function Connection.new(args)
   return setmetatable({
     adapter = args.adapter,
     resolved = args.adapter,
     options = {},
+    serves_tools = false,
     system_prompt = args.system_prompt,
+    tools = args.tools or {},
     _next_id = 1,
     _pending = {},
     _idle = {},
@@ -156,6 +161,24 @@ local DISPATCH = {
     end
   end,
 }
+
+DISPATCH[METHODS.MCP_MESSAGE] = function(self, message)
+  local id, params = message.id, message.params
+  if id == nil then
+    return
+  end
+  if not self.serves_tools or params.serverId ~= tools.SERVER then
+    self:write({ id = id, error = { code = -32002, message = "Unknown server: " .. tostring(params.serverId) } })
+  elseif params.method ~= "tools/call" then
+    self:respond({ id = id, result = tools.answer({ method = tostring(params.method), tools = self.tools }) })
+  elseif type(params.params) ~= "table" then
+    self:respond({ id = id, result = { error = { code = -32602, message = "Invalid params" } } })
+  elseif self.active_prompt then
+    self.active_prompt:on_tool({ id = id, params = params })
+  else
+    self:respond({ id = id, result = tools.outcome({ content = "No prompt is in progress", is_error = true }) })
+  end
+end
 
 -- File requests reach the plugin only when the editor advertised the capability
 local FILE_REQUESTS = {
@@ -401,13 +424,21 @@ function Connection:_handshake()
     return false, err
   end
 
+  local servers = vim.list_extend({}, self.resolved.defaults.mcpServers or {})
+  self.serves_tools = #self.tools > 0 and tools.supported(info)
+  if self.serves_tools then
+    servers[#servers + 1] = tools.server()
+  end
+
   local session
   session, err = self:request({
     method = METHODS.SESSION_NEW,
     params = {
       cwd = vim.fn.getcwd(),
-      mcpServers = self.resolved.defaults.mcpServers or {},
+      mcpServers = servers,
       systemPrompt = self:_system_prompt(),
+      -- Codex otherwise starts the first prompt before it has loaded the plugin's tools
+      _meta = self.serves_tools and { mcpStartupAwaitTimeoutMs = math.floor(self:_timeout() / 2) } or nil,
     },
     timeout = self:_timeout(),
   })
@@ -646,7 +677,7 @@ function Connection.connect(opts)
     require("agentsdk.adapters.parameters").translate({ params = params, target = "acp" })
   )
 
-  local connection = Connection.new({ adapter = agent, system_prompt = opts.system_prompt })
+  local connection = Connection.new({ adapter = agent, system_prompt = opts.system_prompt, tools = opts.tools })
   local client = {}
 
   function client:request(request_opts)
@@ -668,6 +699,7 @@ function Connection.connect(opts)
         return emit({ type = "error", message = "AgentSDK: " .. err })
       end
       adapter.capabilities.models = connection:models()
+      adapter.capabilities.tools = tools.supported(connection.agent_info)
 
       connection:wait_idle()
       if state.cancelled then
@@ -693,6 +725,9 @@ function Connection.connect(opts)
               end, permission.options),
               respond = permission.respond,
             })
+          end,
+          run_tool = function(call)
+            emit(vim.tbl_extend("force", call, { type = "tool_call" }))
           end,
           read_file = function(file)
             emit(vim.tbl_extend("force", file, { type = "read_file" }))

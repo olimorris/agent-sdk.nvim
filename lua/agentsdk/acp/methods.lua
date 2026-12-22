@@ -3,6 +3,7 @@ return {
   AUTHENTICATE = "authenticate",
   FS_READ_TEXT_FILE = "fs/read_text_file",
   FS_WRITE_TEXT_FILE = "fs/write_text_file",
+  MCP_MESSAGE = "mcp/message",
   SESSION_CANCEL = "session/cancel",
   SESSION_NEW = "session/new",
   SESSION_PROMPT = "session/prompt",

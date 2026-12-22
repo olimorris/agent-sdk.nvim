@@ -92,7 +92,7 @@ Tests should follow CodeCompanion's implementation, where actual output is captu
 | `adapter.capabilities` | Read-only. `tools`, `vision`, `reasoning` (booleans) and `models` (a list) |
 | `adapter:has_model(model)` | `false` only when the adapter knows its models and `model` isn't one of them |
 
-`capabilities.reasoning` is `true` when the adapter can deliver reasoning to the `reasoning` handler, though the current model may send none. It's `false` on `openai`, as Chat Completions has no standard field for reasoning, unless an extension reads a provider's own field and sets `opts.reasoning = true`. `capabilities.tools` is `false` on an ACP agent, which runs its own tools.
+`capabilities.reasoning` is `true` when the adapter can deliver reasoning to the `reasoning` handler, though the current model may send none. It's `false` on `openai`, as Chat Completions has no standard field for reasoning, unless an extension reads a provider's own field and sets `opts.reasoning = true`. `capabilities.tools` is `false` on an ACP agent until the first prompt has started it, then `true` if the agent can call the plugin's tools.
 
 `capabilities.models` is empty until the SDK knows the models: for an ACP agent, until a session has started. An HTTP adapter lists the models in its config. `openai`, and adapters extending it without their own `models`, replace that list with the endpoint's models on a session's first prompt, and keep it if the request fails. The new list lands on the adapter object passed to `sdk.session()`.
 
@@ -150,7 +150,7 @@ tools = {
 - `description`: what the tool does and when to use it
 - `parameters`: optional, a JSON Schema with `type = "object"`
 
-`sdk.session()` raises an error when a tool breaks these rules. The SDK translates the tools into each provider's format. An ACP agent ignores them, as it runs its own tools, so always pass them. An adapter whose `capabilities.tools` is `false` doesn't send them.
+`sdk.session()` raises an error when a tool breaks these rules. The SDK translates the tools into each provider's format. Claude Code and Codex can call them alongside their own tools, and an agent that can't ignores them, so always pass them. An adapter whose `capabilities.tools` is `false` doesn't send them.
 
 ### Events
 
@@ -213,7 +213,7 @@ The plugin's code is the same for both, except:
 
 - An ACP agent keeps its own history. `session.messages` is a record of the prompts, text, reasoning and tool calls the SDK saw, and is never sent back to the agent. `session:set_messages()` changes nothing and returns `false, err`
 - On ACP, `system_prompt` is added to the agent's own instructions. On HTTP, it is the whole system prompt
-- On ACP, `tools` is ignored and tool calls have `needs_result = false`: the agent runs its own tools, and `data.respond()` and `data.fail()` do nothing. On HTTP, the model calls the session's `tools`, `needs_result` is `true` and the plugin owes a result
+- A call to one of the session's `tools` has `needs_result = true` and the plugin owes a result, on HTTP and on an agent that can call them. The agent doesn't ask the plugin for permission to call them. An agent also runs its own tools: those calls have `needs_result = false`, and `data.respond()` and `data.fail()` do nothing
 - An ACP agent reads files, writes files and runs commands itself, behind permission requests. It sees unsaved changes only when the plugin supplies `on.request.read_file`, and writes through Neovim only when it supplies `on.request.write_file`. It never runs commands through Neovim
 - Only an ACP agent sets a tool call's `parent_id`, the `id` of the call that started the subagent making it. It is `nil` on HTTP, which has no subagents, and on agents that don't report them
 - An agent can leave reasoning out of `usage.output_tokens`, as Gemini CLI does. HTTP adapters include it

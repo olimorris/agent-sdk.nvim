@@ -89,7 +89,7 @@ In order, with the `data` each handler is called with.
     The reply waits here until the call is answered.
 
     - **HTTP model:** `needs_result` is `true`, so your plugin runs the tool and calls `data.respond()`
-    - **Agent:** `needs_result` is `false`, as the agent runs the tool itself. `data.name` is the agent's own name for the tool, if it sends one, and `data.title` and `data.kind` describe the call. The agent then asks permission:
+    - **Agent:** `needs_result` is `false`, as the agent reads the file with its own tool. `data.name` is the agent's own name for the tool, if it sends one, and `data.title` and `data.kind` describe the call. The agent then asks permission:
 
     ```lua
     on.request.permission({

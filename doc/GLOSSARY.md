@@ -134,7 +134,7 @@ Something a **handler** must answer before the **reply** carries on, such as a *
 _Avoid_: Question, callback
 
 **Tool call**:
-A model or **agent** using a tool. Over HTTP the **plugin** runs the tool. Over ACP the **agent** does.
+A model or **agent** using a tool. The **plugin** runs its own tools, and an **agent** runs the ones it came with.
 _Avoid_: Function call, tool use
 
 **Permission request**:

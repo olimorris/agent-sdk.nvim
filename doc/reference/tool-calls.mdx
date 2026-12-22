@@ -1,7 +1,7 @@
 ---
 title: "Answer tool calls from a model or agent"
 sidebarTitle: "Tool calls"
-description: "Give a model your plugin's tools and answer its tool calls in AgentSDK. On HTTP your plugin runs the tool and answers the call. On ACP the agent runs it and your plugin follows along."
+description: "Give a model your plugin's tools and answer its tool calls in AgentSDK. Your plugin runs its own tools and answers the call. An agent runs its built-in tools and your plugin follows along."
 keywords: ["tools", "tool calls", "tool definitions", "json schema", "tool_call", "tool_update", "respond", "fail"]
 ---
 
@@ -39,7 +39,9 @@ local session = sdk.session({
 
 The SDK sends the tools with every request in the session, in each provider's own format. `sdk.session()` raises an error when a tool breaks one of the rules above, so a mistake shows up in your plugin and not as a provider's error.
 
-Pass `tools` whatever the adapter. An ACP agent runs its own tools, so it ignores yours. Check `adapter.capabilities.tools` if your plugin needs the model to call them: an adapter without tool support doesn't send them.
+Pass `tools` whatever the adapter. An ACP agent can call them [alongside its own](#on-an-acp-agent), if it supports that. An adapter without tool support doesn't send them.
+
+Check `adapter.capabilities.tools` if your plugin needs the model to call them. For an agent, it's `false` until the first prompt has started the agent, so check it in `done`.
 
 ### How each API receives them
 
@@ -51,6 +53,7 @@ The format is the one the APIs share: a name, a description and a JSON Schema. E
 | OpenAI Chat Completions | `{ type = "function", function = { name, description, parameters } }` |
 | OpenAI Responses | `{ type = "function", name, description, parameters }` |
 | Gemini | `{ type = "function", name, description, parameters }`, without `additionalProperties` or `strict` |
+| ACP agents | `{ name, description, inputSchema = parameters }`, as MCP defines a tool |
 
 The schema itself is sent unchanged, apart from what Gemini drops, so use the JSON Schema features every provider you support accepts.
 
@@ -96,12 +99,24 @@ On HTTP, the SDK sends `tool_update` once your plugin answers. For a reply that 
 
 ## On an ACP agent
 
-The same handler runs, but the agent runs its own tools:
+The same handler runs for your plugin's tools and the agent's own.
+
+### Your plugin's tools
+
+Claude Code and Codex can call the session's `tools`. The call works as it does on HTTP: `data.needs_result` is `true`, your plugin answers, and `tool_update` follows. The agent doesn't ask your plugin for permission to call them, as your handler already decides what happens.
+
+Gemini CLI can't call them, and ignores `tools`.
+
+The SDK offers the tools through [MCP over ACP](https://agentclientprotocol.com/rfds/mcp-over-acp), which is still a draft, so a new version of an agent may change how it works.
+
+### The agent's own tools
+
+The agent runs these itself:
 
 - `data.needs_result` is `false`, and `data.respond()` and `data.fail()` do nothing
 - `data.name` is the agent's own name for the tool, such as `Read` in Claude Code. It's `nil` if the agent sends none, so show `data.title` to the user, and use `data.kind` for the sort of tool, such as `edit`
 - `data.meta` holds the agent's own extras
-- The agent asks before running a tool. Your plugin answers in a [permission handler](/build/permissions)
+- The agent asks before running a tool. Your plugin answers in a [permission handler](/reference/permissions)
 
 ### Subagent calls
 

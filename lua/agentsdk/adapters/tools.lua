@@ -71,6 +71,13 @@ M.formats = {
     end, tools)
   end,
 
+  -- Ref: https://modelcontextprotocol.io/specification/2026-07-28/server/tools#tool
+  mcp = function(tools)
+    return vim.tbl_map(function(tool)
+      return { name = tool.name, description = tool.description, inputSchema = parameters(tool) }
+    end, tools)
+  end,
+
   -- Ref: https://platform.openai.com/docs/api-reference/chat/create#chat-create-tools
   openai = function(tools)
     return vim.tbl_map(function(tool)
@@ -121,7 +128,7 @@ function M.validate(tools)
 end
 
 ---Turn the SDK's tools into the value of the target API's `tools` field
----@param opts { format: "anthropic"|"gemini"|"openai"|"openai_responses", tools: agentsdk.Tool[] }
+---@param opts { format: "anthropic"|"gemini"|"mcp"|"openai"|"openai_responses", tools: agentsdk.Tool[] }
 ---@return table
 function M.translate(opts)
   local format, tools = opts.format, opts.tools

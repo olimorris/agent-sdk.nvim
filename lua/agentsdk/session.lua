@@ -23,6 +23,7 @@ local M = {}
 ---@field model string?
 ---@field system_prompt string?
 ---@field thought_level string?
+---@field tools agentsdk.Tool[]?
 
 ---@class agentsdk.Connection
 ---@field close fun(self: agentsdk.Connection)
@@ -50,7 +51,7 @@ local M = {}
 ---@field on agentsdk.Handlers?
 ---@field system_prompt string?
 ---@field thought_level string?
----@field tools agentsdk.Tool[]? Sent to HTTP adapters with every request. ACP agents run their own tools, so ignore it
+---@field tools agentsdk.Tool[]? The tools the model can call. An ACP agent that can't call them ignores them
 
 ---@class agentsdk.PromptOpts
 ---@field content string|table[] The prompt, as text or a list of content blocks
@@ -424,6 +425,9 @@ local function tool_call_event(raw, session, turn)
   local data = raw._data
   raw = vim.tbl_extend("force", {}, raw)
   raw._data = nil
+  -- An agent's call to one of the plugin's tools carries its own way to answer
+  local respond, fail = raw.respond, raw.fail
+  raw.respond, raw.fail = nil, nil
   local tool_call = vim.tbl_extend("force", {}, raw)
   tool_call.type = nil
   local round = turn.round
@@ -433,23 +437,36 @@ local function tool_call_event(raw, session, turn)
   round.data[index] = data
   turn.tool_calls[#turn.tool_calls + 1] = vim.deepcopy(tool_call)
 
-  if session.adapter.type ~= "http" then
+  local http = session.adapter.type == "http"
+  if not http and not respond then
     local function ignore() end
     return vim.tbl_extend("force", raw, { needs_result = false, respond = ignore, fail = ignore })
   end
 
-  round.owed = round.owed + 1
+  if http then
+    round.owed = round.owed + 1
+  end
+  local answered = false
   local function answer(content, is_error)
-    if round.results[index] or turn.finished or turn.stopping then
+    if answered or turn.finished or turn.stopping then
       return
     end
-    round.results[index] = { role = "tool", content = content, tools = { call_id = raw.id, is_error = is_error } }
-    round.answered = round.answered + 1
+    answered = true
+    if http then
+      round.results[index] = { role = "tool", content = content, tools = { call_id = raw.id, is_error = is_error } }
+      round.answered = round.answered + 1
+    end
     local update =
       { type = "tool_update", id = raw.id, status = is_error and "failed" or "completed", output = content }
     update_tool_call(turn, update)
     deliver(update, session, turn)
-    send_tool_results(session, turn)
+    if http then
+      send_tool_results(session, turn)
+    elseif is_error then
+      fail(content)
+    else
+      respond(content)
+    end
   end
 
   return vim.tbl_extend("force", raw, {
@@ -555,6 +572,10 @@ local function process(raw, session, turn)
     deliver(event, session, turn)
   else
     turn.held[#turn.held + 1] = event
+    -- An agent waits for the plugin's answer partway through its reply, so the call can't be held until the end
+    if kind == "tool_call" and event.needs_result and session.adapter.type ~= "http" then
+      flush(session, turn)
+    end
   end
 end
 
@@ -606,6 +627,7 @@ local function connect(session)
     model = session.model,
     system_prompt = session.system_prompt,
     thought_level = session.thought_level,
+    tools = session.tools,
   })
   assert(type(connection) == "table", "adapter.connect must return a connection")
   session.connection = connection

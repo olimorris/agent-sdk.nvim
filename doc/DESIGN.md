@@ -108,7 +108,7 @@ A plugin gives the model its tools in the session's `tools`: a list of `{ name, 
 - The schema is sent unchanged. Gemini takes it in `parameters`, as the Interactions API defines its tools, with `additionalProperties` and `strict` removed as CodeCompanion does
 - `sdk.session()` raises on a tool every API wouldn't accept: a bad or duplicate name, no description, or `parameters` that isn't an object schema
 - Tools are fixed for the session, as Anthropic refuses a request whose history holds tool calls but which defines no tools
-- An ACP agent ignores `tools`
+- An ACP agent that supports MCP over ACP can call them too, through an MCP server the SDK answers for. Any other agent ignores `tools` ([0031](adr/0031-an-agent-calls-a-plugins-tools-through-mcp-over-acp.md))
 
 Tool calls are passed straight through to the plugin's `on.request.tool_call` handler.
 
@@ -117,7 +117,7 @@ Tool calls are passed straight through to the plugin's `on.request.tool_call` ha
 - The SDK pairs the ids, so the history never holds a tool call without its result
 - A request handler that never answers leaves the reply hanging. With no `tool_call` handler, the SDK fails the call. With no `permission` handler, it rejects the request
 - When a request handler raises before it answers, the SDK answers for it. It fails a tool call or file request, and rejects a permission request. The model or agent gets a generic message, never the Lua error
-- On ACP the agent runs the tool itself, so `data.respond` and `data.fail` do nothing
+- On ACP the agent runs its own tools itself, so for those `data.respond` and `data.fail` do nothing
 
 - Every handler receives one table, `data` (`data.text`, `data.message`), so every handler has the same shape
 - Handlers run on the main loop, so they can write to buffers and windows directly
@@ -125,7 +125,7 @@ Tool calls are passed straight through to the plugin's `on.request.tool_call` ha
 - `done` receives the whole reply: `reply.text`, `reply.reasoning` and `reply.usage`. `done` always means a reply was added to the history
 - Stopping a reply ends the prompt with an `error` whose `data.cancelled` is `true`
 - A prompt that ends in `error` keeps its finished tool calls in the history, along with the prompt, and drops the unfinished reply. If no tool call finished, it adds nothing. `data.retry` holds the `content` to pass to `session:prompt()` to try again, and `data.prompt` holds the original prompt, to return to the user ([0025](adr/0025-a-failed-prompt-keeps-its-finished-tool-calls.md))
-- Tool calls carry `needs_result`. It is `true` on HTTP, where the plugin owes a result, and `false` on ACP, where the agent runs the tool itself
+- Tool calls carry `needs_result`. It is `true` for the plugin's tools, where the plugin owes a result, and `false` for an agent's own, which the agent runs itself
 - `reply.tool_calls` lists every tool call in the prompt, and `reply.usage` adds up every request the prompt made
 
 ## Async

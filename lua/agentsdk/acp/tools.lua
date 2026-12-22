@@ -1,0 +1,75 @@
+--=============================================================================
+-- Tools - serve a plugin's tools to an agent as an MCP server, over ACP
+-- Ref: https://agentclientprotocol.com/rfds/mcp-over-acp
+--=============================================================================
+local translate = require("agentsdk.adapters.tools").translate
+
+local M = {}
+
+-- The agent shows this name to the model, and it can't clash with a server the user configured
+M.SERVER = "agentsdk"
+
+local MCP_VERSION = "2026-07-28"
+
+---@param agent_info table The agent's `initialize` result
+---@return boolean
+function M.supported(agent_info)
+  local capabilities = agent_info.agentCapabilities
+  local mcp = type(capabilities) == "table" and capabilities.mcpCapabilities
+  return type(mcp) == "table" and mcp.acp == true
+end
+
+---Build the entry for the plugin's tools in `session/new`'s `mcpServers`
+---@return table
+function M.server()
+  return { type = "acp", name = M.SERVER, serverId = M.SERVER }
+end
+
+---Check whether a tool call the agent reported is for one of the plugin's tools
+---@param tool_call table
+---@return boolean
+function M.is_own(tool_call)
+  -- Claude Code names the tool
+  if type(tool_call.name) == "string" then
+    return vim.startswith(tool_call.name, ("mcp__%s__"):format(M.SERVER))
+  end
+  -- Codex sends no name. The marker matters, as another tool's arguments could hold a `server` too
+  local meta, input = tool_call._meta, tool_call.rawInput
+  return type(meta) == "table" and meta.is_mcp_tool_call == true and type(input) == "table" and input.server == M.SERVER
+end
+
+---Answer an MCP request other than `tools/call`
+---@param opts { method: string, tools: agentsdk.Tool[] }
+---@return table outcome
+function M.answer(opts)
+  -- The tools never change during a session, but another session's can differ, so nothing is cached
+  local result = { resultType = "complete", ttlMs = 0, cacheScope = "private" }
+  if opts.method == "server/discover" then
+    result.supportedVersions = { MCP_VERSION }
+    result.capabilities = { tools = vim.empty_dict() }
+  elseif opts.method == "tools/list" then
+    result.tools = translate({ format = "mcp", tools = opts.tools })
+  else
+    return { error = { code = -32601, message = "Method not found: " .. opts.method } }
+  end
+  return { result = result }
+end
+
+---Build the outcome of a `tools/call`
+---@param opts { content: any, is_error: boolean }
+---@return table outcome
+function M.outcome(opts)
+  local content = opts.content
+  if type(content) == "table" then
+    content = vim.json.encode(content)
+  end
+  return {
+    result = {
+      resultType = "complete",
+      content = { { type = "text", text = tostring(content == nil and "" or content) } },
+      isError = opts.is_error,
+    },
+  }
+end
+
+return M
