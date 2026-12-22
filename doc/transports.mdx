@@ -45,6 +45,10 @@ Some differences can't be hidden, because one side can't do what the other does.
 
 An ACP agent reads files, writes files and runs commands itself, so it doesn't see unsaved changes. To show it the user's buffers, give the session [file handlers](/reference/files).
 
+### AgentSDK covers part of ACP
+
+Some of what an agent offers doesn't reach your plugin yet, such as its past sessions and its plan. See [ACP support](/reference/acp) for the full list.
+
 ### An agent's process can exit
 
 If an ACP agent's process exits, the agent's history goes with it. The prompt in progress ends in an `error`, and so does every later prompt in that session. Start a new session to carry on.

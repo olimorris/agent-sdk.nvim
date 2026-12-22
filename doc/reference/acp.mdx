@@ -1,0 +1,94 @@
+---
+title: "ACP support"
+sidebarTitle: "ACP support"
+description: "Which parts of the Agent Client Protocol (ACP) AgentSDK supports: what works, what doesn't yet, and what each part means for your plugin and its users."
+keywords: ["acp", "agent client protocol", "support", "sessions", "slash commands", "plans", "terminals", "elicitation"]
+---
+
+AgentSDK talks to agents like Claude Code over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP). It covers what a plugin needs to hold a conversation with an agent, but not everything in the protocol. This page lists what's supported, so you know what your plugin can rely on.
+
+AgentSDK uses version 1 of ACP. This page was last checked against version 1.39.0 of its schema, in December 2026. Version 2 is in preview, and isn't supported yet.
+
+## What a plugin can do
+
+| Feature | Supported | |
+| --- | --- | --- |
+| Start an agent and sign in | Yes | Signs in only with the method the user picks in [`defaults.auth_method`](/configure/providers#other-acp-agents) |
+| Send prompts and stop a reply | Yes | See [Sessions](/reference/sessions) |
+| Send images | Partly | Left out of the prompt when the agent can't take them |
+| Stream text and reasoning | Yes | See [Handlers](/reference/api#handlers) |
+| Follow tool calls, including a subagent's | Yes | See [Tool calls](/reference/tool-calls#on-an-acp-agent) |
+| Answer permission requests | Yes | See [Permissions](/reference/permissions) |
+| Read and write files through the editor | Yes | See [File requests](/reference/files) |
+| Token usage | Yes | The counts for each prompt, in [`usage`](/reference/api#usage) |
+| Connect the agent to MCP servers | Yes | The user lists them in [`defaults.mcpServers`](/configure/providers#other-acp-agents) |
+| Add a system prompt | Partly | Only for an agent that accepts one |
+| Set the mode, model and thinking level | Partly | When the session starts, not during it. See [Parameters](/configure/parameters) |
+| List and reopen past sessions | No | Every session is a new conversation |
+| List the agent's slash commands | No | The user can still type one in a prompt |
+| Show the agent's plan | No | |
+| Show the context window, cost or session title | No | |
+| Let the agent ask the user a question | No | Permission requests are the only thing an agent can ask |
+| Run commands in the editor's terminal | No | On purpose. See [Terminals](#terminals) |
+
+When an agent sends something AgentSDK doesn't support, the rest of the conversation carries on. An update is ignored, and a request gets a "Method not found" error, so the agent isn't left waiting.
+
+### Terminals
+
+ACP lets an agent ask the editor to run commands for it. AgentSDK tells every agent that it can't, as a mistake there runs commands on the user's machine. The agent runs them in its own shell instead, and asks for [permission](/reference/permissions) first if it's set up to.
+
+## Methods
+
+The same list by ACP method, for checking against the [specification](https://agentclientprotocol.com/protocol/v1/overview).
+
+### From AgentSDK to the agent
+
+| Method | Supported | |
+| --- | --- | --- |
+| `initialize` | Yes | |
+| `authenticate` | Yes | |
+| `auth/status` | No | |
+| `logout` | No | |
+| `session/new` | Yes | Without `additionalDirectories` |
+| `session/load` | No | |
+| `session/resume` | No | |
+| `session/list` | No | |
+| `session/delete` | No | |
+| `session/set_title` | No | |
+| `session/close` | No | `session:close()` stops the agent's process instead |
+| `session/prompt` | Yes | |
+| `session/cancel` | Yes | |
+| `session/options` | No | |
+| `session/set_config_option` | Partly | When the session starts, and only for options with a list of values |
+| `session/set_mode` | No | The mode is set as a [session config option](https://agentclientprotocol.com/protocol/v1/session-config-options) |
+
+### From the agent to AgentSDK
+
+| Method | Supported | |
+| --- | --- | --- |
+| `session/update` | Partly | See [Session updates](#session-updates) |
+| `session/request_permission` | Yes | |
+| `fs/read_text_file` | Yes | When the session has a `read_file` handler |
+| `fs/write_text_file` | Yes | When the session has a `write_file` handler |
+| `elicitation/create` | No | |
+| `elicitation/complete` | No | |
+| `auth/status_update` | No | |
+| `terminal/create` | No | |
+| `terminal/output` | No | |
+| `terminal/wait_for_exit` | No | |
+| `terminal/kill` | No | |
+| `terminal/release` | No | |
+
+### Session updates
+
+An agent reports its progress in `session/update`, and each kind of update has a name:
+
+| Update | Supported | Reaches your plugin as |
+| --- | --- | --- |
+| `agent_message_chunk` | Yes | `text`. Text only |
+| `agent_thought_chunk` | Yes | `reasoning`. Text only |
+| `tool_call` | Yes | `request.tool_call` |
+| `tool_call_update` | Yes | `tool_update` |
+| `config_option_update` | Partly | Nothing. The SDK keeps the agent's current options for itself |
+
+Every other update is ignored.

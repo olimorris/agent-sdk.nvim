@@ -75,6 +75,7 @@
           "reference/tool-calls",
           "reference/permissions",
           "reference/files",
+          "reference/acp",
           "reference/errors",
           "reference/test-adapter"
         ]
