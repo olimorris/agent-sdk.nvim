@@ -8,7 +8,7 @@
 
 <!-- panvimdoc-ignore-end -->
 
-Build a Neovim [chat plugin](https://agentsdk.olimorris.dev/walkthroughs/chat-plugin) that streams replies from Claude Code in 104 lines of Lua. Or a [spelling fixer](https://agentsdk.olimorris.dev/walkthroughs/fix-spelling) that edits the buffer in 72. Or a [web page summarizer](https://agentsdk.olimorris.dev/walkthroughs/summarize-page) that uses an MCP server in 61.
+Build a Neovim [chat plugin](https://agentsdk.olimorris.dev/walkthroughs/chat-plugin) that streams replies from Claude Code in 104 lines of Lua. Or a [code explainer](https://agentsdk.olimorris.dev/walkthroughs/code-review) that answers follow-up questions about any file or selection in 70. Or a [web page summarizer](https://agentsdk.olimorris.dev/walkthroughs/summarize-page) that uses an MCP server in 61.
 
 AgentSDK.nvim connects your plugin to LLMs and agents, over HTTP and [ACP](https://agentclientprotocol.com). It handles the streaming, history, and API keys, so you only write what makes your plugin different. Like [plenary.nvim](https://github.com/nvim-lua/plenary.nvim) was for early Neovim plugin devs.
 
