@@ -13,6 +13,7 @@ You need Neovim 0.13 or later, plus a tool for each kind of change:
 | [StyLua](https://github.com/JohnnyMorganz/StyLua) | Formatting Lua |
 | [Vale](https://vale.sh) | Linting the docs. The first run downloads its Microsoft style |
 | [Mintlify's `mint`](https://www.npmjs.com/package/mint) | Previewing the docs site |
+| [Pandoc](https://pandoc.org) | Generating the vimdoc |
 
 | Command | What it does |
 | --- | --- |
@@ -22,6 +23,7 @@ You need Neovim 0.13 or later, plus a tool for each kind of change:
 | `make lint` | Checks docblocks, param order and function signatures |
 | `make lint_docs` | Lints `README.md` and the docs site's pages |
 | `make docs` | Serves the docs site locally |
+| `make vimdoc` | Generates `doc/agentsdk.txt`, the `:help` pages, from the docs site's reference and configuration pages. `SKIP` in `scripts/panvimdoc-mdx.lua` lists what's left out. Run before a release, not in each pull request, as two that both change it conflict |
 
 The tests need no API keys or agents.
 
@@ -38,6 +40,7 @@ The tests need no API keys or agents.
 | `lua/agentsdk/test.lua` | The scripted test adapter that plugin authors use |
 | `tests/` | The tests. `fake_http.lua` and `fake_acp.lua` stand in for curl and an agent |
 | `doc/**/*.mdx` | The docs site |
+| `doc/agentsdk.txt` | The vimdoc. Generated, so edit the docs site's pages instead |
 | `doc/GLOSSARY.md` | The terms to use in code, docs, and pull requests |
 | `doc/DESIGN.md` | How the SDK is designed |
 | `doc/adr/` | Why it's designed that way. `python3 doc/adr/adr.py find <path>` lists the decisions behind a file |
