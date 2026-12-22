@@ -150,7 +150,7 @@ With `type = "http"` and no `connect`, the adapter uses the SDK's own HTTP clien
 
 ### What `connect` receives
 
-`opts.adapter` is the resolved adapter. `opts` also holds the session's `mode`, `model`, `system_prompt` and `thought_level`. Its `file_requests` has `read_file` and `write_file`, which are `true` when the plugin answers those [file requests](/reference/files).
+`opts.adapter` is the resolved adapter. `opts` also holds the session's `mode`, `model`, `system_prompt`, `thought_level` and `tools`. Its `file_requests` has `read_file` and `write_file`, which are `true` when the plugin answers those [file requests](/reference/files).
 
 An error raised in `connect` or `request` ends the prompt in an `error` with its message.
 
@@ -183,7 +183,7 @@ Every request ends in one `done` or one `error`. Before it, emit any of these:
 | `text` | `text` |
 | `reasoning` | `text` |
 | `usage` | `input_tokens`, all the tokens sent, cached or not, and `output_tokens`. Optionally `cache_read_input_tokens` and `cache_creation_input_tokens`, which are part of `input_tokens` |
-| `tool_call` | `id`, `name`, `arguments` as a table. With `type = "acp"`, also `title`, `kind` and `status`, and `name` is optional |
+| `tool_call` | `id`, `name`, `arguments` as a table. With `type = "acp"`, also `title`, `kind` and `status`, and `name` is optional. When the agent calls one of the plugin's tools, add `respond(content)` and `fail(message)` functions |
 | `tool_update` | `id`, `status`, `output`. Only with `type = "acp"`, as the SDK sends it on HTTP |
 | `permission_request` | `tool_call`, `options`, and a `respond(option_id)` function that takes the plugin's answer |
 | `read_file` | `path`, `line`, `limit`, and `respond(text)` and `fail(err)` functions |

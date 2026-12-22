@@ -2,6 +2,7 @@
 date: 2026-11-19
 topics: ["tools", "adapters"]
 paths: ["lua/agentsdk/adapters/tools.lua", "lua/agentsdk/session.lua", "lua/agentsdk/adapters/http/**"]
+amended_by: [31]
 ---
 # Tools are defined once, in the format the APIs share
 
@@ -19,4 +20,4 @@ A plugin gives the model its tools in the session's `tools`, as a list of `{ nam
 - `sdk.session()` raises on a tool that any API would reject: a name outside `^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$`, a duplicate name, no description, or `parameters` without `type = "object"`. A plugin finds the mistake when it starts a session, not from a provider's 400
 - Provider extras like OpenAI's `strict` or Anthropic's `cache_control` aren't in the format. An adapter that wants them overrides `build_tools`
 - An empty `properties` table is sent as `{}`, not `[]`, as Lua can't tell them apart
-- An ACP agent ignores `tools`, so a plugin passes them whatever the adapter
+- An agent that can't take a plugin's tools ignores them, so a plugin passes `tools` whatever the adapter. The rest can call them ([0031](0031-an-agent-calls-a-plugins-tools-through-mcp-over-acp.md))

@@ -18,6 +18,7 @@ AgentSDK uses version 1 of ACP. This page was last checked against version 1.39.
 | Send images | Partly | Left out of the prompt when the agent can't take them |
 | Stream text and reasoning | Yes | See [Handlers](/reference/api#handlers) |
 | Follow tool calls, including a subagent's | Yes | See [Tool calls](/reference/tool-calls#on-an-acp-agent) |
+| Give the agent your plugin's tools | Partly | Only for an agent that can call them, such as Claude Code and Codex. See [Tool calls](/reference/tool-calls#on-an-acp-agent) |
 | Answer permission requests | Yes | See [Permissions](/reference/permissions) |
 | Read and write files through the editor | Yes | See [File requests](/reference/files) |
 | Token usage | Yes | The counts for each prompt, in [`usage`](/reference/api#usage) |
@@ -70,6 +71,7 @@ The same list by ACP method, for checking against the [specification](https://ag
 | `session/request_permission` | Yes | |
 | `fs/read_text_file` | Yes | When the session has a `read_file` handler |
 | `fs/write_text_file` | Yes | When the session has a `write_file` handler |
+| `mcp/message` | Partly | A draft method. Lists and runs your plugin's tools |
 | `elicitation/create` | No | |
 | `elicitation/complete` | No | |
 | `auth/status_update` | No | |

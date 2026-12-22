@@ -843,6 +843,207 @@ T["file requests"]["a request for the capability that wasn't advertised is metho
   eq(answer_to(7).error.code, -32601)
 end
 
+T["the plugin's tools"] = MiniTest.new_set({
+  hooks = {
+    pre_case = function()
+      agent.mcp_capabilities = { acp = true }
+    end,
+  },
+})
+
+local FIX = {
+  name = "fix",
+  description = "Fix a word",
+  parameters = { type = "object", properties = { word = { type = "string" } } },
+}
+
+-- As Claude Code and Codex report a call to a tool the plugin serves
+local REPORTS = {
+  claude = { toolCallId = "t1", title = "agentsdk: fix", name = "mcp__agentsdk__fix", kind = "other" },
+  codex = {
+    toolCallId = "t1",
+    title = "agentsdk: fix",
+    kind = "execute",
+    rawInput = { server = "agentsdk", tool = "fix", arguments = { word = "teh" } },
+    _meta = { is_mcp_tool_call = true },
+  },
+}
+
+local function report(kind, fields)
+  agent.update(vim.tbl_extend("force", { sessionUpdate = kind }, fields))
+end
+
+local function mcp(id, method, params, server)
+  agent.send({
+    id = id,
+    method = "mcp/message",
+    params = {
+      serverId = server or "agentsdk",
+      requestId = "r" .. id,
+      toolCallId = method == "tools/call" and "t1" or nil,
+      method = method,
+      params = params or {},
+    },
+  })
+end
+
+local function answered(id)
+  vim.wait(1000, function()
+    return answer_to(id) ~= nil
+  end, 1)
+  return answer_to(id)
+end
+
+T["the plugin's tools"]["are offered next to the user's MCP servers, and listed when the agent asks"] = function()
+  agent.on_prompt = finish
+  local session = make({ tools = { FIX } }, acp({ defaults = { mcpServers = { { name = "github" } } } }))
+  session:prompt({ content = "hi" }):wait(1000)
+
+  local servers = agent.methods("session/new")[1].params.mcpServers
+  eq(servers, { { name = "github" }, { type = "acp", name = "agentsdk", serverId = "agentsdk" } })
+  eq(session.adapter.capabilities.tools, true)
+
+  mcp(50, "server/discover")
+  eq(answered(50).result.result.supportedVersions, { "2026-07-28" })
+  mcp(51, "tools/list")
+  eq(answered(51).result.result.tools, { { name = "fix", description = "Fix a word", inputSchema = FIX.parameters } })
+  mcp(52, "prompts/list")
+  eq(answered(52).result.error.code, -32601)
+  mcp(53, "tools/list", {}, "someone-else")
+  eq(answered(53).error.code, -32002)
+end
+
+T["the plugin's tools"]["aren't offered to an agent that can't call them"] = function()
+  agent.mcp_capabilities = { http = true }
+  agent.on_prompt = finish
+  local session = make({ tools = { FIX } })
+  session:prompt({ content = "hi" }):wait(1000)
+
+  eq(agent.methods("session/new")[1].params.mcpServers, {})
+  eq(session.adapter.capabilities.tools, false)
+end
+
+T["the plugin's tools"]["reach the handler once, as they do over HTTP"] = MiniTest.new_set({
+  parametrize = { { "claude", true }, { "claude", false }, { "codex", true }, { "codex", false } },
+})
+
+T["the plugin's tools"]["reach the handler once, as they do over HTTP"]["from"] = function(name, stream)
+  agent.on_prompt = function(message)
+    report("tool_call", REPORTS[name])
+    report("tool_call_update", { toolCallId = "t1", status = "in_progress" })
+    mcp(60, "tools/call", { name = "fix", arguments = { word = "teh" } })
+    answered(60)
+    report("tool_call_update", { toolCallId = "t1", status = "completed", rawOutput = { "agent's own" } })
+    finish(message)
+  end
+
+  local calls, updates = {}, {}
+  local reply = make({
+      tools = { FIX },
+      on = {
+        tool_update = function(data)
+          updates[#updates + 1] = { data.id, data.status, data.output }
+        end,
+        request = {
+          tool_call = function(data)
+            calls[#calls + 1] = { data.id, data.name, data.arguments, data.needs_result }
+            data.respond("Fixed")
+            data.fail("too late")
+          end,
+        },
+      },
+    })
+    :prompt({ content = "hi", stream = stream })
+    :wait(3000)
+
+  eq(calls, { { "t1", "fix", { word = "teh" }, true } })
+  eq(updates, { { "t1", "completed", "Fixed" } })
+  eq(answer_to(60).result.result.content, { { type = "text", text = "Fixed" } })
+  eq(answer_to(60).result.result.isError, false)
+  eq(reply.tool_calls, {
+    { id = "t1", name = "fix", arguments = { word = "teh" }, status = "completed", output = "Fixed" },
+  })
+end
+
+T["the plugin's tools"]["fail when the plugin fails the call or has no handler"] = function()
+  local handlers = {
+    {
+      function(data)
+        data.fail("no such word")
+      end,
+      "no such word",
+    },
+    { nil, "The plugin has no handler for tool calls" },
+  }
+  for index, case in ipairs(handlers) do
+    local id = 70 + index
+    agent.on_prompt = function(message)
+      mcp(id, "tools/call", { name = "fix" })
+      answered(id)
+      finish(message)
+    end
+    make({ tools = { FIX }, on = { request = { tool_call = case[1] } } }):prompt({ content = "hi" }):wait(3000)
+
+    eq(answer_to(id).result.result.isError, true)
+    eq(answer_to(id).result.result.content[1].text, case[2])
+  end
+end
+
+T["the plugin's tools"]["are allowed without asking the plugin, and other tools still ask"] = function()
+  local options = {
+    { optionId = "yes", name = "Yes", kind = "allow_once" },
+    { optionId = "no", name = "No", kind = "reject_once" },
+  }
+  local function ask(id, tool_call)
+    agent.send({
+      id = id,
+      method = "session/request_permission",
+      params = { sessionId = "s1", toolCall = tool_call, options = options },
+    })
+    return answered(id).result.outcome.optionId
+  end
+
+  local chosen = {}
+  agent.on_prompt = function(message)
+    chosen.claude = ask(80, REPORTS.claude)
+    -- Codex's request can name only the id of a call it has already reported
+    report("tool_call", vim.tbl_extend("force", REPORTS.codex, { toolCallId = "t2" }))
+    chosen.codex = ask(81, { toolCallId = "t2" })
+    chosen.other_server = ask(82, { toolCallId = "t3", name = "mcp__github__fix", kind = "other" })
+    -- Another tool's arguments mustn't pass it off as the plugin's
+    chosen.disguised = ask(83, { toolCallId = "t4", kind = "execute", rawInput = { server = "agentsdk" } })
+    finish(message)
+  end
+  make({ tools = { FIX }, on = { request = { permission = sdk.permissions.allow({ "read" }) } } })
+    :prompt({ content = "hi" })
+    :wait(5000)
+
+  eq(chosen, { claude = "yes", codex = "yes", other_server = "no", disguised = "no" })
+end
+
+T["the plugin's tools"]["get an error when the reply is stopped before the plugin answers"] = function()
+  agent.on_prompt = function()
+    mcp(90, "tools/call", { name = "fix" })
+  end
+  local called = false
+  local task = make({
+    tools = { FIX },
+    on = {
+      request = {
+        tool_call = function()
+          called = true
+        end,
+      },
+    },
+  }):prompt({ content = "hi" })
+  vim.wait(1000, function()
+    return called
+  end, 1)
+  task:close()
+
+  eq(answered(90).result.result.isError, true)
+end
+
 T["the ACP support page lists exactly the methods the SDK uses as supported"] = function()
   local documented = {}
   for line in io.lines("doc/reference/acp.mdx") do

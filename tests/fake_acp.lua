@@ -74,6 +74,7 @@ function M.install()
           protocolVersion = 1,
           agentCapabilities = {
             loadSession = agent.past ~= nil,
+            mcpCapabilities = agent.mcp_capabilities,
             sessionCapabilities = {
               list = agent.pages and vim.empty_dict() or nil,
               systemPrompt = agent.system_prompt and { mode = {} } or nil,

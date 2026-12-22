@@ -169,6 +169,42 @@ T["resume"]["the old conversation is in session.messages, and the next prompt ca
   eq({ #agent.spawns, #agent.methods("session/new") }, { 1, 0 })
 end
 
+T["resume"]["the plugin's tools work in a reopened session, and its old calls look as they do over HTTP"] = function()
+  local fix = { name = "fix", description = "Fix a word" }
+  local word = { word = "teh" }
+  agent.mcp_capabilities = { acp = true }
+  agent.past = {
+    chunk("user_message_chunk", "Fix it"),
+    { sessionUpdate = "tool_call", toolCallId = "t1", name = "mcp__agentsdk__fix", rawInput = word },
+    {
+      sessionUpdate = "tool_call",
+      toolCallId = "t2",
+      rawInput = { server = "agentsdk", tool = "fix", arguments = word },
+      _meta = { is_mcp_tool_call = true },
+    },
+  }
+
+  local calls = {}
+  local session = sdk.session({
+    adapter = adapter(),
+    tools = { fix },
+    on = {
+      request = {
+        tool_call = function(data)
+          calls[#calls + 1] = { data.name, data.arguments, data.needs_result }
+        end,
+      },
+    },
+  })
+  session:resume({ id = "s1" }):wait(1000)
+
+  eq(calls, { { "fix", word, false }, { "fix", word, false } })
+  eq(agent.methods("session/load")[1].params.mcpServers, {
+    { type = "acp", name = "agentsdk", serverId = "agentsdk" },
+  })
+  eq(session.adapter.capabilities.tools, true)
+end
+
 T["resume"]["a last prompt the agent never answered is still delivered and kept"] = function()
   agent.past = { chunk("user_message_chunk", "Hello?") }
   local seen, on = recorder()

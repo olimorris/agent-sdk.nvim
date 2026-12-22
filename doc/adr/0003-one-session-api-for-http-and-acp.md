@@ -2,7 +2,7 @@
 date: 2026-11-15
 topics: ["sessions", "acp"]
 paths: ["lua/agentsdk/session.lua", "lua/agentsdk/acp/**", "lua/agentsdk/http/**", "doc/transports.mdx"]
-amended_by: [32]
+amended_by: [31, 32]
 ---
 # One session API for HTTP adapters and ACP agents
 
@@ -13,5 +13,5 @@ Where the two can't be made the same, the SDK picks the behaviour that keeps a p
 ## Consequences
 
 - A field both sides emit has one name, whatever each spec calls it. A plugin reads `call.arguments` and `reply.usage.input_tokens` the same way on both
-- Features one side can't support become no-ops on that side, not errors. `call.respond()` does nothing on ACP, and `session:set_messages()` returns `false, err` (see [0005](0005-the-sdk-owns-the-history.md))
-- An ACP agent can't be given the plugin's tools, so that difference is permanent
+- Features one side can't support become no-ops on that side, not errors. `call.respond()` does nothing for a tool the agent runs itself, and `session:set_messages()` returns `false, err` (see [0005](0005-the-sdk-owns-the-history.md))
+- An agent that supports it can call the plugin's tools too ([0031](0031-an-agent-calls-a-plugins-tools-through-mcp-over-acp.md)). Any other agent ignores them

@@ -42,7 +42,7 @@ Use only the API in the [reference](/reference/api). When the plugin needs somet
 
     1. Resolve the adapter with `sdk.adapter(name)`. If it returns `nil, err`, show `err` with `vim.notify` at `ERROR` and stop
     2. If the user set a model, check it with `adapter:has_model(model)` and warn if it returns `false`. Pass it to `sdk.session()` as `model`
-    3. Turn off features the adapter can't support, using `adapter.capabilities`. `capabilities.reasoning` says whether the adapter can deliver reasoning, not whether the current model reasons
+    3. Turn off features the adapter can't support, using `adapter.capabilities`. `capabilities.reasoning` says whether the adapter can deliver reasoning, not whether the current model reasons. Leave tools on for an agent, as `capabilities.tools` is `false` until its first prompt
     4. Start a session with `sdk.session()`, with the session's handlers in `on`, and the conversation's [tools](/reference/tool-calls) in `tools` if the model needs to call any
 
     Resolve the adapter when the conversation starts, not in the plugin's setup. The user may call `agentsdk.setup()` after the plugin's.

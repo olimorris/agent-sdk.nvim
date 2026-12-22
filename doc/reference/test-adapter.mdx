@@ -94,7 +94,7 @@ MiniTest.expect.equality(result.content, "vim.g.mapleader = ' '")
 
 `result.is_error` is `true` when your plugin called `data.fail()`.
 
-With `type = "acp"`, the call and the rest of the answer go in one reply, as the agent runs the tool itself.
+With `type = "acp"`, the call and the rest of the answer go in one reply. For a call to one of your plugin's tools, add your own `respond` and `fail` functions to the event and record what they're given. Without them, it's a call to one of the agent's own tools, and `data.needs_result` is `false`.
 
 ## Testing a permission policy
 
