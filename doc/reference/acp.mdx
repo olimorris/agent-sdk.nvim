@@ -11,29 +11,31 @@ AgentSDK uses version 1 of ACP. This page was last checked against version 1.39.
 
 ## Protocol features
 
+✅ is supported, 🟡 is partly supported, and ❌ isn't supported.
+
 | ACP feature | Supported | |
 | --- | --- | --- |
-| [Initialization](https://agentclientprotocol.com/protocol/v1/initialization) | Yes | |
-| [Authentication](https://agentclientprotocol.com/protocol/v1/authentication) | Partly | Signs in only with the method the user picks in [`defaults.auth_method`](/configure/providers#other-acp-agents). Can't sign out |
-| [Session setup](https://agentclientprotocol.com/protocol/v1/session-setup) | Partly | Starts and loads sessions. See [Resume a past session](/reference/sessions#resume-a-past-session) |
-| [System prompt](https://agentclientprotocol.com/protocol/v1/session-setup#system-prompt) | Partly | Only for an agent that accepts one |
-| [MCP servers](https://agentclientprotocol.com/protocol/v1/session-setup#mcp-servers) | Yes | The ones the user [gives your plugin](/configure/mcp-servers), and any in the adapter's [`defaults.mcpServers`](/configure/providers#other-acp-agents) |
-| [MCP over ACP](https://agentclientprotocol.com/rfds/mcp-over-acp) | Partly | A draft. Gives your plugin's tools to an agent that can call them, such as Claude Code and Codex. See [Tool calls](/reference/tool-calls#acp-agents) |
-| [Session list](https://agentclientprotocol.com/protocol/v1/session-list) | Yes | See [Resume a past session](/reference/sessions#resume-a-past-session) |
-| [Session delete](https://agentclientprotocol.com/protocol/v1/session-delete) and [titles](https://agentclientprotocol.com/protocol/v1/session-titles) | No | |
-| [Prompt turn](https://agentclientprotocol.com/protocol/v1/prompt-turn) | Yes | Sends a prompt, streams the reply, and stops it. See [Sessions](/reference/sessions) |
-| [Usage](https://agentclientprotocol.com/protocol/v1/prompt-turn#session-usage-updates) | Partly | The counts for each prompt, in [`usage`](/reference/api#usage). Not the context window or cost |
-| [Content](https://agentclientprotocol.com/protocol/v1/content) | Partly | Prompts take text and images. An image is left out when the agent can't take it. Replies are text only |
-| [Tool calls](https://agentclientprotocol.com/protocol/v1/tool-calls) | Yes | See [Tool calls](/reference/tool-calls#acp-agents) |
-| [Permission requests](https://agentclientprotocol.com/protocol/v1/tool-calls#requesting-permission) | Yes | See [Permissions](/reference/permissions) |
-| [File system](https://agentclientprotocol.com/protocol/v1/file-system) | Yes | See [File requests](/reference/files) |
-| [Terminals](https://agentclientprotocol.com/protocol/v1/terminals) | No | On purpose. See [Terminals](#terminals) |
-| [Session config options](https://agentclientprotocol.com/protocol/v1/session-config-options) | Partly | Sets the mode, model, and thinking level when the session starts, not during it. See [Parameters](/configure/parameters) |
-| [Session modes](https://agentclientprotocol.com/protocol/v1/session-modes) | No | The mode is set as a session config option instead |
-| [Slash commands](https://agentclientprotocol.com/protocol/v1/slash-commands) | No | AgentSDK doesn't list them, but the user can still type one in a prompt |
-| [Agent plan](https://agentclientprotocol.com/protocol/v1/agent-plan) | No | |
-| [Elicitation](https://agentclientprotocol.com/protocol/v1/elicitation) | No | The agent can't ask the user a question, other than for permission |
-| [Subagents](https://agentclientprotocol.com/protocol/v1/subagents) | No | Not as sessions of their own. Claude Code's subagents still show up as [tool calls](/reference/tool-calls#acp-agents) |
+| [Initialization](https://agentclientprotocol.com/protocol/v1/initialization) | ✅ | |
+| [Authentication](https://agentclientprotocol.com/protocol/v1/authentication) | 🟡 | Signs in only with the method the user picks in [`defaults.auth_method`](/configure/providers#other-acp-agents). Can't sign out |
+| [Session setup](https://agentclientprotocol.com/protocol/v1/session-setup) | 🟡 | Starts and loads sessions. See [Resume a past session](/reference/sessions#resume-a-past-session) |
+| [System prompt](https://agentclientprotocol.com/protocol/v1/session-setup#system-prompt) | 🟡 | Only for an agent that accepts one |
+| [MCP servers](https://agentclientprotocol.com/protocol/v1/session-setup#mcp-servers) | ✅ | The ones the user [gives your plugin](/configure/mcp-servers), and any in the adapter's [`defaults.mcpServers`](/configure/providers#other-acp-agents) |
+| [MCP over ACP](https://agentclientprotocol.com/rfds/mcp-over-acp) | 🟡 | A draft. Gives your plugin's tools to an agent that can call them, such as Claude Code and Codex. See [Tool calls](/reference/tool-calls#acp-agents) |
+| [Session list](https://agentclientprotocol.com/protocol/v1/session-list) | ✅ | See [Resume a past session](/reference/sessions#resume-a-past-session) |
+| [Session delete](https://agentclientprotocol.com/protocol/v1/session-delete) and [titles](https://agentclientprotocol.com/protocol/v1/session-titles) | ❌ | |
+| [Prompt turn](https://agentclientprotocol.com/protocol/v1/prompt-turn) | ✅ | Sends a prompt, streams the reply, and stops it. See [Sessions](/reference/sessions) |
+| [Usage](https://agentclientprotocol.com/protocol/v1/prompt-turn#session-usage-updates) | 🟡 | The counts for each prompt, in [`usage`](/reference/api#usage). Not the context window or cost |
+| [Content](https://agentclientprotocol.com/protocol/v1/content) | 🟡 | Prompts take text and images. An image is left out when the agent can't take it. Replies are text only |
+| [Tool calls](https://agentclientprotocol.com/protocol/v1/tool-calls) | ✅ | See [Tool calls](/reference/tool-calls#acp-agents) |
+| [Permission requests](https://agentclientprotocol.com/protocol/v1/tool-calls#requesting-permission) | ✅ | See [Permissions](/reference/permissions) |
+| [File system](https://agentclientprotocol.com/protocol/v1/file-system) | ✅ | See [File requests](/reference/files) |
+| [Terminals](https://agentclientprotocol.com/protocol/v1/terminals) | ❌ | On purpose. See [Terminals](#terminals) |
+| [Session config options](https://agentclientprotocol.com/protocol/v1/session-config-options) | 🟡 | Sets the mode, model, and thinking level when the session starts, not during it. See [Parameters](/configure/parameters) |
+| [Session modes](https://agentclientprotocol.com/protocol/v1/session-modes) | ❌ | The mode is set as a session config option instead |
+| [Slash commands](https://agentclientprotocol.com/protocol/v1/slash-commands) | ❌ | AgentSDK doesn't list them, but the user can still type one in a prompt |
+| [Agent plan](https://agentclientprotocol.com/protocol/v1/agent-plan) | ❌ | |
+| [Elicitation](https://agentclientprotocol.com/protocol/v1/elicitation) | ❌ | The agent can't ask the user a question, other than for permission |
+| [Subagents](https://agentclientprotocol.com/protocol/v1/subagents) | ❌ | Not as sessions of their own. Claude Code's subagents still show up as [tool calls](/reference/tool-calls#acp-agents) |
 
 When an agent sends something AgentSDK doesn't support, the rest of the conversation carries on. An update is ignored, and a request gets a "Method not found" error, so the agent isn't left waiting.
 
@@ -51,22 +53,22 @@ AgentSDK calls these:
 
 | Method | Supported | |
 | --- | --- | --- |
-| `initialize` | Yes | |
-| `authenticate` | Yes | |
-| `auth/status` | No | |
-| `logout` | No | |
-| `session/new` | Yes | Without `additionalDirectories` |
-| `session/load` | Yes | |
-| `session/resume` | No | It reopens a session without its old conversation, so `session/load` is used instead |
-| `session/list` | Yes | |
-| `session/delete` | No | |
-| `session/set_title` | No | |
-| `session/close` | No | `session:close()` stops the agent's process instead |
-| `session/prompt` | Yes | |
-| `session/cancel` | Yes | |
-| `session/options` | No | |
-| `session/set_config_option` | Partly | When the session starts, and only for options with a list of values |
-| `session/set_mode` | No | The mode is set as a [session config option](https://agentclientprotocol.com/protocol/v1/session-config-options) |
+| `initialize` | ✅ | |
+| `authenticate` | ✅ | |
+| `auth/status` | ❌ | |
+| `logout` | ❌ | |
+| `session/new` | ✅ | Without `additionalDirectories` |
+| `session/load` | ✅ | |
+| `session/resume` | ❌ | It reopens a session without its old conversation, so `session/load` is used instead |
+| `session/list` | ✅ | |
+| `session/delete` | ❌ | |
+| `session/set_title` | ❌ | |
+| `session/close` | ❌ | `session:close()` stops the agent's process instead |
+| `session/prompt` | ✅ | |
+| `session/cancel` | ✅ | |
+| `session/options` | ❌ | |
+| `session/set_config_option` | 🟡 | When the session starts, and only for options with a list of values |
+| `session/set_mode` | ❌ | The mode is set as a [session config option](https://agentclientprotocol.com/protocol/v1/session-config-options) |
 
 ### Agent to client
 
@@ -74,19 +76,19 @@ The agent calls these:
 
 | Method | Supported | |
 | --- | --- | --- |
-| `session/update` | Partly | See [Session updates](#session-updates) |
-| `session/request_permission` | Yes | |
-| `fs/read_text_file` | Yes | When the session has a `read_file` handler |
-| `fs/write_text_file` | Yes | When the session has a `write_file` handler |
-| `mcp/message` | Partly | A draft method. Lists and runs your plugin's tools |
-| `elicitation/create` | No | |
-| `elicitation/complete` | No | |
-| `auth/status_update` | No | |
-| `terminal/create` | No | |
-| `terminal/output` | No | |
-| `terminal/wait_for_exit` | No | |
-| `terminal/kill` | No | |
-| `terminal/release` | No | |
+| `session/update` | 🟡 | See [Session updates](#session-updates) |
+| `session/request_permission` | ✅ | |
+| `fs/read_text_file` | ✅ | When the session has a `read_file` handler |
+| `fs/write_text_file` | ✅ | When the session has a `write_file` handler |
+| `mcp/message` | 🟡 | A draft method. Lists and runs your plugin's tools |
+| `elicitation/create` | ❌ | |
+| `elicitation/complete` | ❌ | |
+| `auth/status_update` | ❌ | |
+| `terminal/create` | ❌ | |
+| `terminal/output` | ❌ | |
+| `terminal/wait_for_exit` | ❌ | |
+| `terminal/kill` | ❌ | |
+| `terminal/release` | ❌ | |
 
 ### Session updates
 
@@ -94,11 +96,11 @@ An agent reports its progress in `session/update`, and each kind of update has a
 
 | Update | Supported | Reaches your plugin as |
 | --- | --- | --- |
-| `user_message_chunk` | Partly | `prompt`, while a session resumes. Text only |
-| `agent_message_chunk` | Yes | `text`. Text only |
-| `agent_thought_chunk` | Yes | `reasoning`. Text only |
-| `tool_call` | Yes | `request.tool_call` |
-| `tool_call_update` | Yes | `tool_update` |
-| `config_option_update` | Partly | Nothing. The SDK keeps the agent's current options for itself |
+| `user_message_chunk` | 🟡 | `prompt`, while a session resumes. Text only |
+| `agent_message_chunk` | ✅ | `text`. Text only |
+| `agent_thought_chunk` | ✅ | `reasoning`. Text only |
+| `tool_call` | ✅ | `request.tool_call` |
+| `tool_call_update` | ✅ | `tool_update` |
+| `config_option_update` | 🟡 | Nothing. The SDK keeps the agent's current options for itself |
 
 Every other update is ignored.
