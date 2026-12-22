@@ -15,12 +15,6 @@ AgentSDK.nvim does that work once. It's an SDK enabling you to connect Neovim pl
 > [!WARNING]
 > AgentSDK is in beta, and the API may change.
 
-**[Read the docs](https://agentsdk.olimorris.dev)**, or go straight to:
-
-- [Build a plugin](https://agentsdk.olimorris.dev/build/quickstart), if you write plugins
-- [Configure adapters](https://agentsdk.olimorris.dev/configure/adapters), if you use a plugin built on AgentSDK
-- [CONTRIBUTING.md](CONTRIBUTING.md), if you want to change the SDK
-
 ## Features
 
 - :electric_plug: Connects to LLMs and agents through one API
@@ -30,103 +24,17 @@ AgentSDK.nvim does that work once. It's an SDK enabling you to connect Neovim pl
 - :wrench: Passes tool calls and permission requests to your plugin
 - :test_tube: Tests your plugin with no network or API keys
 
-## Installation
+## Getting started
 
-You need:
+Everything you need to know about AgentSDK (installation, configuration, and usage) is in the [docs](https://agentsdk.olimorris.dev):
 
-- Neovim 0.13 or later
-- `curl`, for HTTP adapters
-- The agent itself, for ACP adapters
+- [Build a plugin](https://agentsdk.olimorris.dev/build/quickstart), if you write plugins
+- [Configure adapters](https://agentsdk.olimorris.dev/configure/adapters), if you use a plugin built on AgentSDK
+- [Supported providers and agents](https://agentsdk.olimorris.dev/configure/supported), to see what works today
 
-With `vim.pack`:
+## Contributing
 
-```lua
-vim.pack.add({
-  { src = "https://github.com/olimorris/agentsdk.nvim", version = vim.version.range("0.1") },
-})
-```
-
-With [lazy.nvim](https://github.com/folke/lazy.nvim), as a dependency of your plugin:
-
-```lua
-{
-  "you/your_plugin",
-  dependencies = {
-    { "olimorris/agentsdk.nvim", version = "0.1.*" },
-  },
-}
-```
-
-Both stay on version `0.1`, so an update brings fixes and never the breaking changes in `0.2`.
-
-## Usage
-
-The user sets up their adapters once, in their Neovim config:
-
-```lua
-require("agentsdk").setup({
-  adapters = {
-    anthropic = {
-      base = "anthropic",
-      env = { api_key = "ANTHROPIC_API_KEY" },
-    },
-  },
-})
-```
-
-Then they tell your plugin which one to use:
-
-```lua
-require("your_plugin").setup({ adapter = "anthropic" })
-```
-
-Your plugin uses whichever adapter they named. It says which AgentSDK version it was built for, then starts a session and sends it prompts:
-
-```lua
-local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
-
-local M = {}
-
-local config = {}
-
-function M.setup(opts)
-  config = opts or {}
-end
-
-function M.haiku()
-  local adapter, err = sdk.adapter(config.adapter)
-  if not adapter then
-    return vim.notify(err, vim.log.levels.ERROR)
-  end
-
-  local session
-  session = sdk.session({
-    adapter = adapter,
-    on = {
-      done = function(data)
-        vim.notify(data.text)
-        session:close()
-      end,
-      error = function(data)
-        vim.notify(data.message, vim.log.levels.ERROR)
-        session:close()
-      end,
-    },
-  })
-
-  session:prompt({ content = "Write a haiku about Neovim" })
-end
-
-return M
-```
-
-Your plugin can also let the user [pick a model](https://agentsdk.olimorris.dev/configure/adapters#choosing-a-model-in-a-plugin) for it alone.
-
-The same code works when the user picks an agent, like Claude Code. To build a full plugin, follow the [chat plugin walkthrough](https://agentsdk.olimorris.dev/walkthroughs/chat-plugin).
-
-## Adapters
-
-AgentSDK ships one adapter per API format. Any other provider extends one of them, in your config or in its own plugin. Pull requests that add an adapter are declined. See [supported providers and agents](https://agentsdk.olimorris.dev/configure/supported) for what works today.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before you open a pull request. Pull requests that add an adapter are declined.
 
 ## License
 
