@@ -14,14 +14,12 @@ The quickest way to build on AgentSDK is to hand the docs to your coding agent a
   <Step title="Give your agent this prompt">
     Paste it into Claude Code, or any coding agent:
 
-    <Prompt description="Build a Neovim plugin on AgentSDK" actions={["copy"]}>
-    Build a Neovim plugin with AgentSDK. Follow the guide at https://agentsdk.olimorris.dev/build/integrating.md
-
-    The plugin should:
-    </Prompt>
+    ```text wrap
+    Build a Neovim plugin with AgentSDK. Follow the guide at https://agentsdk.olimorris.dev/llms.txt
+    ```
   </Step>
   <Step title="Describe what you want to build">
-    Finish the prompt with what your plugin should do. For example:
+    Tell your agent what the plugin should do. For example:
 
     - Open a chat buffer, stream each reply into it, and let me stop a reply with `<C-c>`
     - Explain the visual selection in a floating window
