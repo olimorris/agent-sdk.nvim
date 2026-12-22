@@ -116,6 +116,7 @@ Tool calls are passed straight through to the plugin's `on.request.tool_call` ha
 - When every call in a reply is answered, the SDK sends the results and the same prompt carries on. The plugin sees one `done`, with the whole answer, as it does on ACP
 - The SDK pairs the ids, so the history never holds a tool call without its result
 - A request handler that never answers leaves the reply hanging. With no `tool_call` handler, the SDK fails the call. With no `permission` handler, it rejects the request
+- When a request handler raises before it answers, the SDK answers for it. It fails a tool call or file request, and rejects a permission request. The model or agent gets a generic message, never the Lua error
 - On ACP the agent runs the tool itself, so `data.respond` and `data.fail` do nothing
 
 - Every handler receives one table, `data` (`data.text`, `data.message`), so every handler has the same shape

@@ -220,7 +220,7 @@ An ACP agent writes a file through your plugin. Sent only when the session has t
 ## Rules
 
 - Handlers run on the main loop, so they can write to buffers and windows directly
-- A handler that throws is reported as a Neovim error, and the reply carries on. An `on.request` handler that throws before it answers leaves the reply hanging
+- A handler that throws is reported as a Neovim error, and the reply carries on. When an `on.request` handler throws before it answers, the SDK answers for it: it fails the tool call or file request, or rejects the permission request. The model or agent never sees the Lua error, and a later answer is ignored. A handler that never answers leaves the reply hanging
 - Every prompt ends with exactly one `done` or one `error`
 - Stopping a reply ends the prompt with an `error` whose `cancelled` is `true`. On HTTP, nothing from the stopped reply is added to the history
 - A prompt that ends in `error` adds nothing to the history, not even the prompt itself. `data.prompt` holds what was passed to `session:prompt()`, so the plugin can send it again or return it to the user
