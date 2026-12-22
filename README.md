@@ -8,9 +8,9 @@
 
 <!-- panvimdoc-ignore-end -->
 
-Every Neovim plugin that talks to an LLM writes its own HTTP client, stream parser, history, and credential handling. Its users then set up their API keys again, once per plugin.
+Build a Neovim [chat plugin](https://agentsdk.olimorris.dev/walkthroughs/chat-plugin) that streams replies from Claude Code in 104 lines of Lua. Or a [spelling fixer](https://agentsdk.olimorris.dev/walkthroughs/fix-spelling) that edits the buffer in 72. Or a [web page summarizer](https://agentsdk.olimorris.dev/walkthroughs/summarize-page) that uses an MCP server in 61.
 
-AgentSDK.nvim does that work once. It's an SDK enabling you to connect Neovim plugins to LLMs and agents via HTTP and [ACP](https://agentclientprotocol.com). Like [plenary.nvim](https://github.com/nvim-lua/plenary.nvim) was for early Neovim plugin devs.
+AgentSDK.nvim connects your plugin to LLMs and agents, over HTTP and [ACP](https://agentclientprotocol.com). It handles the streaming, history, and API keys, so you only write what makes your plugin different. Like [plenary.nvim](https://github.com/nvim-lua/plenary.nvim) was for early Neovim plugin devs.
 
 > [!WARNING]
 > AgentSDK is in beta, and the API may change.
