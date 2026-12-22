@@ -164,7 +164,7 @@ Events tell the plugin something and ask nothing of it.
 | `on.usage` | `data.input_tokens`, `data.output_tokens`. On ACP, also `cache_read_input_tokens` and `cache_creation_input_tokens` when the agent reports them |
 | `on.tool_update` | `data.id`, `data.status` (`pending`, `in_progress`, `completed`, `failed`), `data.output`. On ACP, also `title`, `kind`, `content`, `locations`, `arguments`, `meta` and `parent_id`. On HTTP, sent when the plugin answers the call |
 | `on.done` | The reply: `reply.text`, `reply.reasoning`, `reply.tool_calls`, `reply.usage` |
-| `on.error` | `data.message`, `data.cancelled`, `data.prompt` |
+| `on.error` | `data.message`, `data.cancelled`, `data.prompt`, `data.retry` |
 
 ### Requests
 
@@ -198,8 +198,8 @@ on = {
 - Handlers run on the main loop, so they can write to buffers and windows directly
 - A handler that throws is reported as a Neovim error, and the reply carries on. When an `on.request` handler throws before it answers, the SDK answers for it: it fails the tool call or file request, or rejects the permission request. The model or agent never sees the Lua error, and a later answer is ignored. A handler that never answers leaves the reply hanging
 - Every prompt ends with exactly one `done` or one `error`
-- Stopping a reply ends the prompt with an `error` whose `cancelled` is `true`. On HTTP, nothing from the stopped reply is added to the history
-- A prompt that ends in `error` adds nothing to the history, not even the prompt itself. `data.prompt` holds what was passed to `session:prompt()`, so the plugin can send it again or return it to the user
+- Stopping a reply ends the prompt with an `error` whose `cancelled` is `true`
+- A prompt that ends in `error` keeps its finished tool calls in the history, along with the prompt, and drops the unfinished reply. If no tool call finished, it adds nothing. `data.retry` holds what to pass to `session:prompt()` to try again, and `data.prompt` holds the original prompt, to return to the user
 - Calling `session:prompt()`, `session:ask()` or `session:set_messages()` while a reply is in progress raises an error
 - An `on.request.permission` handler must call `data.respond()`. The agent waits until it does. `data.respond(nil)` cancels
 - Without an `on.request.permission` handler, the SDK picks the agent's reject option, or cancels the request when the agent offers none

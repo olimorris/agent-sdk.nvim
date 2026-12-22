@@ -2,7 +2,7 @@
 date: 2026-11-15
 topics: ["history", "sessions"]
 paths: ["lua/agentsdk/session.lua"]
-amended_by: [14]
+amended_by: [14, 25]
 ---
 # The SDK owns the history
 
@@ -17,5 +17,5 @@ On ACP the agent owns its history. `session.messages` is a read-only record of w
 
 ## Consequences
 
-- A prompt that fails adds nothing to the history (see [0008](0008-a-failed-prompt-adds-nothing-to-the-history.md))
+- A prompt that fails adds nothing to the history (see [0008](superseded/0008-a-failed-prompt-adds-nothing-to-the-history.md))
 - A provider's reply blocks are stored as received (see [0010](superseded/0010-provider-reply-blocks-are-stored-as-received.md))

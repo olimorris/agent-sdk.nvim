@@ -127,7 +127,11 @@ The session's handlers still run during `session:ask()`, so a buffer can stream 
 
 ## Failed prompts
 
-A prompt that errors or is stopped adds nothing to the history, not even the prompt itself. The `error` handler's `data` carries the prompt, so your plugin can send it again or hand it back to the user.
+A prompt can error or be stopped after its tools have already changed files. So the history keeps the prompt and its finished tool calls, and drops the unfinished reply. If no tool call finished, nothing is added.
+
+Over HTTP, a call is finished once your plugin answers it. If only some of a reply's calls were answered, the others get an error as their result. On ACP, a call is finished when the agent reports it `completed` or `failed`.
+
+To try again, send `data.retry`. It's the prompt itself when nothing was kept. Otherwise it asks the model to continue, so finished work isn't repeated. To hand the prompt back to the user, use `data.prompt`.
 
 ```lua
 on = {
@@ -136,11 +140,11 @@ on = {
       return restore_input(data.prompt)
     end
     vim.notify(data.message, vim.log.levels.ERROR)
-    last_failed_prompt = data.prompt
+    retry = data.retry
   end,
 }
 
-session:prompt(last_failed_prompt)
+session:prompt(retry)
 ```
 
 `restore_input` is your plugin's own function, putting the prompt back in its input buffer.
@@ -152,6 +156,7 @@ session:prompt(last_failed_prompt)
 | `data.message` | What went wrong |
 | `data.cancelled` | `true` when your plugin or the agent stopped the reply |
 | `data.prompt` | What was passed to `session:prompt()` |
+| `data.retry` | What to pass to `session:prompt()` to try again |
 
 See [Errors](/reference/errors) for what each message means.
 
@@ -169,7 +174,7 @@ table.remove(messages)
 session:set_messages(messages)
 ```
 
-The history uses [CodeCompanion's](https://github.com/olimorris/codecompanion.nvim) provider-neutral message format, and the SDK converts it for each adapter on every request. A prompt that ends in `error` adds nothing to the history. See [Failed prompts](#failed-prompts).
+The history uses [CodeCompanion's](https://github.com/olimorris/codecompanion.nvim) provider-neutral message format, and the SDK converts it for each adapter on every request. A prompt that ends in `error` adds only its finished tool calls. See [Failed prompts](#failed-prompts).
 
 On an ACP agent, the agent keeps its own history. `session.messages` is only a record of what the SDK saw, and `session:set_messages()` changes nothing and returns `false, err`.
 

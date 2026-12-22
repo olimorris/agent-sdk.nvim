@@ -39,7 +39,7 @@ These end the first prompt that needs the credential. See [Credentials](/configu
 | `invalid_request_error: ...`, or another type and message | The provider refused the request, in its own words |
 | `404 error: ...`, or another status | The provider refused the request without a message the SDK can read. The response's body follows. Often the `url` is wrong |
 | `Request failed...` | The provider reported an error partway through the stream, in a form the SDK can't read |
-| `Could not read the arguments of the tool call ...` | The model wrote a tool call that isn't valid JSON. Send the prompt again |
+| `Could not read the arguments of the tool call ...` | The model wrote a tool call that isn't valid JSON, so none of the reply's tools ran. Send `data.retry` |
 | `the adapter's setup handler failed` | The adapter's own `lifecycle.setup` returned `false` |
 
 ## ACP agents

@@ -455,7 +455,9 @@ function M.connect(adapter)
           running[id] = nil
           prepared = prepared or resolved
           local calls = #tools > 0 and adapters.call_handler(prepared, "format_calls", { tools = tools }) or {}
-          for _, call in ipairs(calls) do
+          -- Every call is read before any is emitted, so a broken one can't fail a reply whose other tools have run
+          local arguments_by_call = {}
+          for index, call in ipairs(calls) do
             local arguments = call["function"].arguments
             local ok, decoded = pcall(vim.json.decode, arguments ~= "" and arguments or "{}")
             if not ok then
@@ -465,12 +467,15 @@ function M.connect(adapter)
                 message = ("Could not read the arguments of the tool call %s"):format(call["function"].name),
               })
             end
+            arguments_by_call[index] = decoded
+          end
+          for index, call in ipairs(calls) do
             -- `_data` is the adapter's own, e.g. Gemini's signature. The session keeps it for history only
             emit({
               type = "tool_call",
               id = call.id,
               name = call["function"].name,
-              arguments = decoded,
+              arguments = arguments_by_call[index],
               _data = call._data,
             })
           end

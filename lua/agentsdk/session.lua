@@ -75,6 +75,11 @@ local function close_all_on_exit()
   })
 end
 
+-- What a plugin sends to retry a prompt whose finished tool calls are already in the history
+local CONTINUE = "The last reply was cut off. Continue from where it stopped, without repeating finished tool calls."
+
+local UNANSWERED = "The prompt ended before this tool call was answered, so it may not have finished"
+
 local function stopped_event()
   return { type = "error", message = "The reply was stopped", cancelled = true }
 end
@@ -204,6 +209,62 @@ local function flush(session, turn)
   end
 end
 
+---@param round table
+---@param reasoning table? The adapter's own form of the reasoning, which replaces the plain text
+---@return table
+local function assistant_message(round, reasoning)
+  local assistant = { role = "llm", content = table.concat(round.text) }
+  if #round.reasoning > 0 then
+    assistant.reasoning = { content = table.concat(round.reasoning) }
+  end
+  if reasoning then
+    assistant.reasoning = reasoning
+  end
+  if #round.tool_calls > 0 then
+    assistant.tools = {
+      calls = {},
+    }
+    for index, tool_call in ipairs(round.tool_calls) do
+      assistant.tools.calls[index] = {
+        id = tool_call.id,
+        type = "function",
+        ["function"] = {
+          name = tool_call.name,
+          arguments = vim.json.encode(tool_call.arguments or vim.empty_dict()),
+        },
+        _data = round.data and round.data[index] or nil,
+      }
+    end
+  end
+  return assistant
+end
+
+---Cut a failed prompt's messages back to its finished tool calls, as those may have changed the user's files
+---@return boolean kept false when no tool call finished, so nothing belongs in the history
+local function keep_finished_tools(session, turn)
+  local round = turn.round
+  if session.adapter.type ~= "http" then
+    for _, tool_call in ipairs(turn.tool_calls) do
+      if tool_call.status == "completed" or tool_call.status == "failed" then
+        turn.messages[#turn.messages + 1] = assistant_message(round)
+        return true
+      end
+    end
+    return false
+  end
+
+  if round.ended and round.answered == 0 then
+    turn.messages[#turn.messages] = nil
+  elseif round.ended then
+    -- Providers reject a call with no result, so one the plugin never answered gets an error
+    for index, tool_call in ipairs(round.tool_calls) do
+      turn.messages[#turn.messages + 1] = round.results[index]
+        or { role = "tool", content = UNANSWERED, tools = { call_id = tool_call.id, is_error = true } }
+    end
+  end
+  return #turn.messages > 1
+end
+
 local function finish(session, turn, reply, err)
   turn.finished = true
   if session.turn == turn then
@@ -219,7 +280,11 @@ local function finish(session, turn, reply, err)
     end
     fire(session, "Done", { reply = reply })
   else
-    err = vim.tbl_extend("force", err, { prompt = turn.prompt })
+    local kept = keep_finished_tools(session, turn)
+    if kept then
+      vim.list_extend(session.messages, turn.messages)
+    end
+    err = vim.tbl_extend("force", err, { prompt = turn.prompt, retry = kept and CONTINUE or turn.prompt })
     deliver(session, turn, err)
     local fields = vim.tbl_extend("force", {}, err)
     fields.type = nil
@@ -300,30 +365,7 @@ local function end_round(session, turn, raw)
     turn.usage[field] = type(value) == "number" and (turn.usage[field] or 0) + value or value
   end
 
-  local assistant = { role = "llm", content = table.concat(round.text) }
-  if #round.reasoning > 0 then
-    assistant.reasoning = { content = table.concat(round.reasoning) }
-  end
-  if raw.reasoning then
-    assistant.reasoning = raw.reasoning
-  end
-  if #round.tool_calls > 0 then
-    assistant.tools = {
-      calls = {},
-    }
-    for index, call in ipairs(round.tool_calls) do
-      assistant.tools.calls[index] = {
-        id = call.id,
-        type = "function",
-        ["function"] = {
-          name = call.name,
-          arguments = vim.json.encode(call.arguments or vim.empty_dict()),
-        },
-        _data = round.data and round.data[index] or nil,
-      }
-    end
-  end
-  turn.messages[#turn.messages + 1] = assistant
+  turn.messages[#turn.messages + 1] = assistant_message(round, raw.reasoning)
 
   if round.owed == 0 then
     return finish(session, turn, build_reply(turn))
@@ -627,12 +669,17 @@ end
 ---@return agentsdk.Reply?, table?
 function Session:ask(content, opts)
   local task = self:prompt(content, opts)
+  local turn = self.turn
   local ok, reply, err = vim.async.pawait(task)
   if ok then
     return reply, err
   end
+  if turn and turn.result and turn.result[2] then
+    return nil, turn.result[2]
+  end
   local stopped = reply == "closed" and stopped_event() or { type = "error", message = tostring(reply) }
   stopped.prompt = content
+  stopped.retry = content
   return nil, stopped
 end
 
