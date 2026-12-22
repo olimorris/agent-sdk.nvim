@@ -31,8 +31,22 @@ T["gives the latest API to a plugin that names no version"] = function()
   eq(use("latest"), true)
 end
 
-T["tells the user to update the plugin when its version is no longer supported"] = function()
-  eq(use("0.4"), "your_plugin needs AgentSDK 0.4, but 0.6.2 is installed. Update your_plugin")
+T["gives the latest API to a plugin whose version is no longer supported, and warns the user once"] = function()
+  local notify, seen = vim.notify, {}
+  MiniTest.finally(function()
+    vim.notify = notify
+  end)
+  vim.notify = function(message, level)
+    seen[#seen + 1] = { message, level }
+  end
+  eq({ use("0.5"), #seen }, { true, 0 })
+  eq({ use("0.4"), use("0.4") }, { true, true })
+  eq(seen, {
+    {
+      "your_plugin was built for AgentSDK 0.4, which 0.6.2 no longer supports. If something breaks, update your_plugin",
+      vim.log.levels.WARN,
+    },
+  })
 end
 
 T["tells the user to update AgentSDK when the plugin needs a newer one"] = function()

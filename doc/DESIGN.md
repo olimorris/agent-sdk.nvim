@@ -30,7 +30,7 @@ AgentSDK is a headless library that does this once. Users configure their adapte
 
 ## Plugins
 
-- Get the SDK from `require("agentsdk").use({ plugin, version })`, which raises when the installed SDK doesn't support that version. No version means the latest API ([0034](adr/0034-plugins-name-the-version-they-were-built-for.md))
+- Get the SDK from `require("agentsdk").use({ plugin, version })`, which raises when the plugin needs a newer SDK. No version means the latest API, and so does one that's no longer supported, with a warning to the user ([0034](adr/0034-plugins-name-the-version-they-were-built-for.md))
 - Refer to adapters by the name the user gave them. `sdk.adapter(name)` returns the adapter, or `nil, err` with an error the plugin can show the user
 - Take the user's choice as one `adapter` option: a name, or `{ name = ..., model = ... }`
 - May override the model for a session

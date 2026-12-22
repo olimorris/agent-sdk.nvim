@@ -91,7 +91,9 @@ Returned by `sdk.past_sessions()`, or in the `error` handler from `session:resum
 
 ## Raised errors
 
-`use()` raises `... needs AgentSDK ..., but ... is installed` when the installed AgentSDK doesn't support the plugin's version. The user fixes it by updating whichever one the message names.
+`use()` raises `... needs AgentSDK ..., but ... is installed` when the installed AgentSDK is older than the plugin's version. The user fixes it by updating AgentSDK.
+
+It doesn't raise when the plugin's version is too old. It warns the user with `... was built for AgentSDK ..., which ... no longer supports`, and gives the plugin the latest API. To stop the warning, update the plugin.
 
 The rest are bugs in the plugin, so they're raised where the call was made:
 

@@ -48,7 +48,7 @@ end
 ---@field plugin string The plugin's name, for error messages
 ---@field version? string The AgentSDK version the plugin was built for, like "0.1". Default "latest"
 
----Get the API for a plugin, or raise an error if its version isn't supported
+---Get the API for a plugin, or raise an error if it needs a newer AgentSDK
 ---@param opts agentsdk.UseOpts
 ---@return agentsdk.Plugin
 function M.use(opts)
@@ -66,14 +66,17 @@ function M.use(opts)
     error(('AgentSDK: %s asked for version %s. Use one like "0.1"'):format(opts.plugin, vim.inspect(wanted)), 2)
   end
 
-  -- Raised rather than returned, so a plugin can't carry on with an API it wasn't built for.
-  -- Level 0 drops the file and line, as the user reads this one
   local version = require("agentsdk.version")
-  local outdated = vim.version.gt(parsed, version.current) and "AgentSDK"
-    or vim.version.lt(parsed, version.oldest) and opts.plugin
-  if outdated then
-    local message = "%s needs AgentSDK %s, but %s is installed. Update %s"
-    error(message:format(opts.plugin, wanted, version.current, outdated), 0)
+  if vim.version.gt(parsed, version.current) then
+    -- Raised rather than returned, so a plugin can't carry on without an API it needs.
+    -- Level 0 drops the file and line, as the user reads this one
+    local message = "%s needs AgentSDK %s, but %s is installed. Update AgentSDK"
+    error(message:format(opts.plugin, wanted, version.current), 0)
+  end
+  if vim.version.lt(parsed, version.oldest) then
+    -- The plugin may never use what changed, so it gets the latest API rather than stopping
+    local message = "%s was built for AgentSDK %s, which %s no longer supports. If something breaks, update %s"
+    vim.notify_once(message:format(opts.plugin, wanted, version.current, opts.plugin), vim.log.levels.WARN)
   end
   return require("agentsdk.plugin")
 end
