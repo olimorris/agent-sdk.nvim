@@ -829,4 +829,22 @@ T["file requests"]["a request for the capability that wasn't advertised is metho
   eq(answer_to(7).error.code, -32601)
 end
 
+T["the ACP support page lists exactly the methods the SDK uses as supported"] = function()
+  local documented = {}
+  for line in io.lines("doc/reference/acp.mdx") do
+    local method, supported = line:match("^| `([%l_/]+)` | (%a+) |")
+    if method and (supported == "Yes" or supported == "Partly") then
+      documented[#documented + 1] = method
+    end
+  end
+  local used = vim.tbl_values(require("agentsdk.acp.methods"))
+  -- The page's last table lists kinds of `session/update`, which aren't methods
+  documented = vim.tbl_filter(function(name)
+    return name:find("/", 1, true) or name == "initialize" or name == "authenticate"
+  end, documented)
+  table.sort(documented)
+  table.sort(used)
+  eq(documented, used)
+end
+
 return T
