@@ -34,7 +34,7 @@ end
 ---@param args? table
 ---@return any
 local function delegate(self, name, args)
-  local handler = require("agentsdk.adapters.http").get_handler(base(self), name)
+  local handler = require("agentsdk.adapters.http").get_handler({ adapter = base(self), name = name })
   if handler then
     return handler(self, args or {})
   end
@@ -211,7 +211,7 @@ return {
         local api = token.api_base(copilot)
         self.headers.Authorization = "Bearer " .. copilot.token
 
-        local fetched, fetch_err = models.get(api, self.headers, copilot)
+        local fetched, fetch_err = models.get({ base = api, headers = self.headers, token = copilot })
         if fetched then
           self.models = vim.tbl_deep_extend("force", vim.deepcopy(fetched), self.models or {})
         else
@@ -269,7 +269,7 @@ return {
           return nil, err
         end
         local headers = vim.deepcopy(self.headers or {})
-        local fetched, fetch_err = models.get(token.api_base(copilot), headers, copilot)
+        local fetched, fetch_err = models.get({ base = token.api_base(copilot), headers = headers, token = copilot })
         if not fetched then
           return nil, fetch_err
         end

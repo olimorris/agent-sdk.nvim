@@ -23,13 +23,13 @@ local read_file_schema = {
 local T = MiniTest.new_set()
 
 T["anthropic takes the schema as input_schema"] = function()
-  eq(tools.translate("anthropic", { read_file }), {
+  eq(tools.translate({ format = "anthropic", tools = { read_file } }), {
     { name = "read_file", description = "Read a file from the user's project", input_schema = read_file_schema },
   })
 end
 
 T["openai chat completions nests each tool under function"] = function()
-  eq(tools.translate("openai", { read_file }), {
+  eq(tools.translate({ format = "openai", tools = { read_file } }), {
     {
       type = "function",
       ["function"] = {
@@ -42,7 +42,7 @@ T["openai chat completions nests each tool under function"] = function()
 end
 
 T["openai responses keeps each tool flat"] = function()
-  eq(tools.translate("openai_responses", { read_file }), {
+  eq(tools.translate({ format = "openai_responses", tools = { read_file } }), {
     {
       type = "function",
       name = "read_file",
@@ -53,7 +53,7 @@ T["openai responses keeps each tool flat"] = function()
 end
 
 T["gemini sends each tool as a flat function"] = function()
-  eq(tools.translate("gemini", { read_file, list_buffers }), {
+  eq(tools.translate({ format = "gemini", tools = { read_file, list_buffers } }), {
     {
       type = "function",
       name = "read_file",
@@ -85,7 +85,7 @@ T["gemini drops additionalProperties and strict, which its schema doesn't take"]
       },
     },
   }
-  eq(tools.translate("gemini", { tool })[1].parameters, {
+  eq(tools.translate({ format = "gemini", tools = { tool } })[1].parameters, {
     type = "object",
     properties = {
       edits = { type = "array", items = { type = "object", properties = { line = { type = "integer" } } } },
@@ -96,7 +96,7 @@ T["gemini drops additionalProperties and strict, which its schema doesn't take"]
 end
 
 T["a tool without parameters is sent an empty object schema"] = function()
-  local schema = tools.translate("anthropic", { list_buffers })[1].input_schema
+  local schema = tools.translate({ format = "anthropic", tools = { list_buffers } })[1].input_schema
   eq(schema.type, "object")
   eq(vim.json.encode(schema.properties), "{}")
 end
@@ -110,14 +110,14 @@ T["empty properties are encoded as a JSON object at any depth"] = function()
       properties = { options = { type = "object", properties = {} } },
     },
   }
-  local schema = tools.translate("openai", { tool })[1]["function"].parameters
+  local schema = tools.translate({ format = "openai", tools = { tool } })[1]["function"].parameters
   eq(vim.json.encode(schema.properties.options.properties), "{}")
 end
 
 T["translating leaves the plugin's tables unchanged"] = function()
   local tool = vim.deepcopy(list_buffers)
   tool.parameters = { type = "object", properties = {} }
-  tools.translate("anthropic", { tool })
+  tools.translate({ format = "anthropic", tools = { tool } })
   eq(
     tool,
     { name = "list_buffers", description = "List the open buffers", parameters = { type = "object", properties = {} } }
@@ -126,7 +126,7 @@ end
 
 T["an unknown format raises"] = function()
   MiniTest.expect.error(function()
-    tools.translate("cohere", { read_file })
+    tools.translate({ format = "cohere", tools = { read_file } })
   end, "no tool format")
 end
 

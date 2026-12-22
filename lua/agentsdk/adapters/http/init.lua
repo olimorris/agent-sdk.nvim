@@ -42,10 +42,10 @@ local M = {}
 
 local CATEGORIES = { "lifecycle", "request", "response", "tools" }
 
----@param adapter agentsdk.HTTPAdapter
----@param name string
+---@param opts { adapter: agentsdk.HTTPAdapter, name: string }
 ---@return function|nil
-function M.get_handler(adapter, name)
+function M.get_handler(opts)
+  local adapter, name = opts.adapter, opts.name
   for _, category in ipairs(CATEGORIES) do
     local handlers = adapter.handlers and adapter.handlers[category]
     if handlers and handlers[name] then
@@ -54,12 +54,11 @@ function M.get_handler(adapter, name)
   end
 end
 
----@param adapter agentsdk.HTTPAdapter
----@param name string
----@param args? table
+---@param opts { adapter: agentsdk.HTTPAdapter, args?: table, name: string }
 ---@return any|nil
-function M.call_handler(adapter, name, args)
-  local handler = M.get_handler(adapter, name)
+function M.call_handler(opts)
+  local adapter, args, name = opts.adapter, opts.args, opts.name
+  local handler = M.get_handler({ adapter = adapter, name = name })
   if handler then
     return handler(adapter, args or {})
   end
@@ -85,10 +84,10 @@ function M.make_from_schema(adapter)
 end
 
 ---Write each setting to where its schema entry's `mapping` points
----@param adapter agentsdk.HTTPAdapter
----@param settings? table
+---@param opts { adapter: agentsdk.HTTPAdapter, settings?: table }
 ---@return agentsdk.HTTPAdapter
-function M.map_schema_to_params(adapter, settings)
+function M.map_schema_to_params(opts)
+  local adapter, settings = opts.adapter, opts.settings
   settings = settings or M.make_from_schema(adapter)
 
   for k, v in pairs(settings) do
@@ -113,10 +112,10 @@ function M.map_schema_to_params(adapter, settings)
 end
 
 ---Replace roles in the messages with the adapter's defined roles
----@param messages table
----@param roles table
+---@param opts { messages: table, roles: table }
 ---@return table
-function M.map_roles(messages, roles)
+function M.map_roles(opts)
+  local messages, roles = opts.messages, opts.roles
   for _, message in ipairs(messages) do
     if message.role then
       message.role = roles[message.role:lower()] or message.role

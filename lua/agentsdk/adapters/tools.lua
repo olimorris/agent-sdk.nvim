@@ -121,10 +121,10 @@ function M.validate(tools)
 end
 
 ---Turn the SDK's tools into the value of the target API's `tools` field
----@param format "anthropic"|"gemini"|"openai"|"openai_responses"
----@param tools agentsdk.Tool[]
+---@param opts { format: "anthropic"|"gemini"|"openai"|"openai_responses", tools: agentsdk.Tool[] }
 ---@return table
-function M.translate(format, tools)
+function M.translate(opts)
+  local format, tools = opts.format, opts.tools
   local translate = M.formats[format]
   if not translate then
     error(("AgentSDK: no tool format named %s"):format(vim.inspect(format)), 2)

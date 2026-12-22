@@ -102,7 +102,7 @@ return {
     request = {
       build_parameters = function(self, args)
         local model = adapter_utils.model_choice(self)
-        local params = parameters.translate(args.params, "anthropic", model)
+        local params = parameters.translate({ model = model, params = args.params, target = "anthropic" })
 
         params.max_tokens = params.max_tokens or vim.tbl_get(model or {}, "meta", "max_tokens") or 4096
 
@@ -225,7 +225,7 @@ return {
         end, messages)
 
         -- 8. Merge consecutive messages with the same role
-        messages = adapter_utils.merge_messages(messages)
+        messages = adapter_utils.merge_messages({ messages = messages })
 
         -- 9. Ensure that any consecutive tool results are merged
         if has_tools then
@@ -266,7 +266,7 @@ return {
         if not self.opts.tools then
           return nil
         end
-        return { tools = tool_formats.translate("anthropic", args.tools) }
+        return { tools = tool_formats.translate({ format = "anthropic", tools = args.tools }) }
       end,
 
       build_reasoning = function(self, args)

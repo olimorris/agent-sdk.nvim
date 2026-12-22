@@ -43,14 +43,17 @@ local acp_adapter = require("agentsdk.adapters.acp")
 local Prompt = {}
 Prompt.__index = Prompt
 
----@param connection agentsdk.ACP.Connection
----@param handlers agentsdk.ACP.Prompt.Handlers
----@param messages table
+---@param opts { connection: agentsdk.ACP.Connection, handlers: agentsdk.ACP.Prompt.Handlers, messages: table }
 ---@return agentsdk.ACP.Prompt
-function Prompt.new(connection, handlers, messages)
-  local built = acp_adapter.call_handler(connection.resolved, "build_messages", {
-    messages = messages,
-    capabilities = connection.agent_info and connection.agent_info.agentCapabilities,
+function Prompt.new(opts)
+  local connection, handlers, messages = opts.connection, opts.handlers, opts.messages
+  local built = acp_adapter.call_handler({
+    adapter = connection.resolved,
+    args = {
+      messages = messages,
+      capabilities = connection.agent_info and connection.agent_info.agentCapabilities,
+    },
+    name = "build_messages",
   })
 
   return setmetatable({
@@ -65,19 +68,23 @@ end
 
 function Prompt:send()
   self.connection.active_prompt = self
-  self.connection:send(METHODS.SESSION_PROMPT, {
-    sessionId = self.connection.session_id,
-    prompt = self.messages,
-  }, function(result, err)
-    self.connection:release(self)
-    if err then
-      return self:fail(err)
-    end
-    if type(result) ~= "table" or type(result.stopReason) ~= "string" then
-      return self:fail("the agent ended its turn without a stop reason")
-    end
-    self:complete(result.stopReason, result.usage)
-  end)
+  self.connection:send({
+    callback = function(result, err)
+      self.connection:release(self)
+      if err then
+        return self:fail(err)
+      end
+      if type(result) ~= "table" or type(result.stopReason) ~= "string" then
+        return self:fail("the agent ended its turn without a stop reason")
+      end
+      self:complete({ stop_reason = result.stopReason, usage = result.usage })
+    end,
+    method = METHODS.SESSION_PROMPT,
+    params = {
+      sessionId = self.connection.session_id,
+      prompt = self.messages,
+    },
+  })
 end
 
 ---Mark the prompt finished, so a late response or a second cancel does nothing
@@ -118,9 +125,9 @@ function Prompt:on_update(update)
   end
 end
 
----@param id number
----@param params table
-function Prompt:on_permission(id, params)
+---@param opts { id: number, params: table }
+function Prompt:on_permission(opts)
+  local id, params = opts.id, opts.params
   local answered = false
   local function respond(option_id)
     if answered then
@@ -129,7 +136,7 @@ function Prompt:on_permission(id, params)
     answered = true
     self._permissions[id] = nil
     local outcome = option_id and { outcome = "selected", optionId = option_id } or { outcome = "cancelled" }
-    self.connection:respond(id, { outcome = outcome })
+    self.connection:respond({ id = id, result = { outcome = outcome } })
   end
   self._permissions[id] = respond
 
@@ -141,10 +148,9 @@ end
 
 Prompt.UNANSWERED = "The prompt ended before the editor answered"
 
----@param handler "read_file"|"write_file"
----@param id number
----@param params table
-function Prompt:on_file(handler, id, params)
+---@param opts { handler: "read_file"|"write_file", id: number, params: table }
+function Prompt:on_file(opts)
+  local handler, id, params = opts.handler, opts.id, opts.params
   local answered = false
   local function answer(err, result)
     if answered then
@@ -155,7 +161,7 @@ function Prompt:on_file(handler, id, params)
     if err then
       self.connection:write({ id = id, error = { code = -32603, message = tostring(err) } })
     else
-      self.connection:respond(id, result)
+      self.connection:respond({ id = id, result = result })
     end
   end
   local function fail(err)
@@ -203,9 +209,9 @@ function Prompt:fail(message)
   end
 end
 
----@param stop_reason string
----@param usage? table
-function Prompt:complete(stop_reason, usage)
+---@param opts { stop_reason: string, usage?: table }
+function Prompt:complete(opts)
+  local stop_reason, usage = opts.stop_reason, opts.usage
   if self:_finish() then
     self:_fail_files()
     call(self.handlers.done, stop_reason, usage)
@@ -220,7 +226,7 @@ function Prompt:cancel()
     return
   end
   if self.connection.session_id then
-    self.connection:notify(METHODS.SESSION_CANCEL, { sessionId = self.connection.session_id })
+    self.connection:notify({ method = METHODS.SESSION_CANCEL, params = { sessionId = self.connection.session_id } })
   end
   -- Ref: https://agentclientprotocol.com/protocol/prompt-turn#cancellation
   for _, respond in pairs(self._permissions) do

@@ -18,7 +18,7 @@ The SDK ships one adapter per API format, never one per provider, and a provider
 
 - A function's docblock describes it in one sentence on one line, ideally under 80 characters and never over 120. Reasons and caveats go in `--` comments inside the function
 - Params are alphabetical: `self` first, then required, then optional, then callbacks. `@field` lines and the keys of a table type are alphabetical too
-- A function that plugins or custom adapters call takes one param. When it needs more than one value, that param is an `opts` table. See [ADR 0029](doc/adr/0029-public-functions-take-one-opts-table.md)
+- A function on a module or class takes one param, and only a `local` function can take several. When it needs more than one value, that param is an `opts` table. See [ADR 0029](doc/adr/0029-module-functions-take-one-opts-table.md)
 
 ## Decisions
 

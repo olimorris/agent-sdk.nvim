@@ -202,7 +202,7 @@ return {
     request = {
       build_parameters = function(self, args)
         local model = adapter_utils.model_choice(self)
-        local params = parameters.translate(args.params, "gemini", model)
+        local params = parameters.translate({ model = model, params = args.params, target = "gemini" })
 
         if model and model.opts and model.opts.can_reason then
           -- Ask for thought summaries, so reasoning carries text
@@ -299,7 +299,7 @@ return {
         if not self.opts.tools then
           return nil
         end
-        return { tools = tool_formats.translate("gemini", args.tools) }
+        return { tools = tool_formats.translate({ format = "gemini", tools = args.tools }) }
       end,
 
       build_reasoning = function(self, args)

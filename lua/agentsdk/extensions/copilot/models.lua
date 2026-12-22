@@ -76,13 +76,17 @@ local function transform(model)
     }
 end
 
+---@class agentsdk.CopilotModels.GetOpts
+---@field base string The API base URL
+---@field headers table The adapter's headers
+---@field token agentsdk.CopilotToken
+
 ---Fetch the models the user's plan serves, cached until the token changes
 ---@async
----@param base string The API base URL
----@param headers table The adapter's headers
----@param token agentsdk.CopilotToken
+---@param opts agentsdk.CopilotModels.GetOpts
 ---@return table<string, agentsdk.CopilotModel>|nil models, string|nil err
-function M.get(base, headers, token)
+function M.get(opts)
+  local base, headers, token = opts.base, opts.headers, opts.token
   return lock:with(function()
     if M.cache.token == token.token and M.cache.models then
       return M.cache.models

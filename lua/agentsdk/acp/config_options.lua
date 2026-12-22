@@ -17,10 +17,10 @@ function M.flatten(options)
     :totable()
 end
 
----@param category string
----@param config_options table[]
+---@param opts { category: string, config_options: table[] }
 ---@return table|nil
-function M.find(category, config_options)
+function M.find(opts)
+  local category, config_options = opts.category, opts.config_options
   for _, opt in ipairs(config_options or {}) do
     if opt.category == category and opt.type == "select" then
       return opt
@@ -65,12 +65,11 @@ function M.categories(desired)
 end
 
 ---The `session/set_option` change a desired value needs, if any
----@param category string
----@param config_options table[]
----@param value string
+---@param opts { category: string, config_options: table[], value: string }
 ---@return { id: string, value: string }|nil change, string|nil err
-function M.change(category, config_options, value)
-  local opt = M.find(category, config_options)
+function M.change(opts)
+  local category, config_options, value = opts.category, opts.config_options, opts.value
+  local opt = M.find({ category = category, config_options = config_options })
   if not opt then
     return nil, ("the agent has no %s option"):format(category)
   end

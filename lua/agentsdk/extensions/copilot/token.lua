@@ -79,10 +79,13 @@ local function oauth_token()
       return nil
     end
     local result = async.system({
-      "sqlite3",
-      db,
-      "SELECT token_ciphertext FROM oauth_tokens WHERE auth_authority == 'github.com' LIMIT 1",
-    }, { text = true })
+      cmd = {
+        "sqlite3",
+        db,
+        "SELECT token_ciphertext FROM oauth_tokens WHERE auth_authority == 'github.com' LIMIT 1",
+      },
+      text = true,
+    })
     local token = result.code == 0 and vim.trim(result.stdout or "") or ""
     if token ~= "" then
       return token

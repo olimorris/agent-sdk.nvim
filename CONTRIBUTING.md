@@ -19,7 +19,7 @@ You need Neovim 0.13 or later, plus a tool for each kind of change:
 | `make test` | Runs every test |
 | `make test_file FILE=tests/test_session.lua` | Runs one test file |
 | `make format` | Formats `lua/` and `tests/` |
-| `make lint` | Checks docblocks, param order and public function signatures |
+| `make lint` | Checks docblocks, param order and function signatures |
 | `make lint_docs` | Lints `README.md` and the docs site's pages |
 | `make docs` | Serves the docs site locally |
 

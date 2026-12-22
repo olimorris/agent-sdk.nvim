@@ -3,15 +3,6 @@
 --=============================================================================
 local IDEAL, MAX = 80, 120
 
--- Plugins and custom adapters call these, so they take one opts table (ADR 0029)
-local PUBLIC_FILES = {
-  ["lua/agentsdk/init.lua"] = true,
-  ["lua/agentsdk/permissions.lua"] = true,
-  ["lua/agentsdk/session.lua"] = true,
-  ["lua/agentsdk/test.lua"] = true,
-}
-local PUBLIC_NAMES = { ["client:request"] = true, ["connection:request"] = true }
-
 local errors, warnings = {}, {}
 
 ---@param line number
@@ -125,9 +116,11 @@ local function check_function(fn, lines, path)
   if expected then
     report(fn.row, errors, ("%s's params should be ordered: %s"):format(fn.name, expected), path)
   end
-  local public = fn.name == "connect" or fn.name:match("%.connect$") or PUBLIC_NAMES[fn.name]
-  if (public or (PUBLIC_FILES[path] and fn.exported)) and #params > 1 then
-    report(fn.row, errors, ("%s is public, so it takes one opts table"):format(fn.name), path)
+  local count = #vim.tbl_filter(function(name)
+    return name ~= "self" and name ~= "_"
+  end, fn.params)
+  if fn.exported and count > 1 then
+    report(fn.row, errors, ("%s takes %d params, give it one opts table (ADR 0029)"):format(fn.name, count), path)
   end
 end
 
@@ -161,8 +154,8 @@ local function named_functions(source)
     -- A table's undocumented function is a callback too, unless it's the public `connect`
     local documented = text and vim.split(source, "\n")[row - 1] or ""
     if text and (owner:type() ~= "field" or text == "connect" or documented:match("^%s*%-%-%-")) then
-      -- Exported functions sit on a table, as in `M.setup` or `Session:prompt`
-      local exported = text:find("[.:]") ~= nil
+      -- Exported functions sit on a module or class, as in `M.setup`, or are an adapter's `connect`
+      local exported = text == "connect" or text:find("[.:]") ~= nil
       table.insert(found, { exported = exported, name = text, params = params, row = row })
     end
   end

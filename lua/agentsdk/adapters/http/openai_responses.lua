@@ -236,7 +236,7 @@ return {
     request = {
       build_parameters = function(self, args)
         local model = adapter_utils.model_choice(self)
-        local params = parameters.translate(args.params, "openai_responses", model)
+        local params = parameters.translate({ model = model, params = args.params, target = "openai_responses" })
 
         if model and model.opts and model.opts.can_reason then
           -- Ref: https://platform.openai.com/docs/guides/reasoning#encrypted-reasoning-items
@@ -324,7 +324,7 @@ return {
         if not self.opts.tools then
           return nil
         end
-        return { tools = tool_formats.translate("openai_responses", args.tools) }
+        return { tools = tool_formats.translate({ format = "openai_responses", tools = args.tools }) }
       end,
 
       build_reasoning = function(self, args)

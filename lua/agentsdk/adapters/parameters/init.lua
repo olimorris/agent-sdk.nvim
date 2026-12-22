@@ -37,12 +37,16 @@ function M.mapping(target)
   return require("agentsdk.adapters.parameters." .. target)
 end
 
+---@class agentsdk.adapters.parameters.TranslateOpts
+---@field model? agentsdk.Model The model's entry in the adapter's `models`, for `needs`
+---@field params table
+---@field target string The mapping's file name, e.g. "openai" or "acp"
+
 ---Turn the SDK's parameters into the target API's
----@param params table
----@param target string The mapping's file name, e.g. "openai" or "acp"
----@param model? agentsdk.Model The model's entry in the adapter's `models`, for `needs`
+---@param opts agentsdk.adapters.parameters.TranslateOpts
 ---@return table
-function M.translate(params, target, model)
+function M.translate(opts)
+  local model, params, target = opts.model, opts.params, opts.target
   local mapping = M.mapping(target)
   local result = vim.deepcopy(params or {})
 

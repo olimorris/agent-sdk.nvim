@@ -31,10 +31,10 @@
 
 local Adapter = {}
 
----@param adapter agentsdk.ACPAdapter
----@param name string
+---@param opts { adapter: agentsdk.ACPAdapter, name: string }
 ---@return function|nil
-function Adapter.get_handler(adapter, name)
+function Adapter.get_handler(opts)
+  local adapter, name = opts.adapter, opts.name
   for _, category in ipairs({ "lifecycle", "request" }) do
     local handlers = adapter.handlers and adapter.handlers[category]
     if handlers and handlers[name] then
@@ -43,12 +43,11 @@ function Adapter.get_handler(adapter, name)
   end
 end
 
----@param adapter agentsdk.ACPAdapter
----@param name string
----@param args? table
+---@param opts { adapter: agentsdk.ACPAdapter, args?: table, name: string }
 ---@return any|nil
-function Adapter.call_handler(adapter, name, args)
-  local handler = Adapter.get_handler(adapter, name)
+function Adapter.call_handler(opts)
+  local adapter, args, name = opts.adapter, opts.args, opts.name
+  local handler = Adapter.get_handler({ adapter = adapter, name = name })
   if handler then
     return handler(adapter, args or {})
   end
