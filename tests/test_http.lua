@@ -55,6 +55,37 @@ T["the key from the user's cmd: reaches the headers, not the command line"] = fu
   eq(call.opts.url, "https://api.anthropic.com/v1/messages")
 end
 
+T["a key in the URL reaches the request, not the debug log"] = function()
+  local log = require("agentsdk.log")
+  local format_func, level = log.format_func, vim.log.get_level(log)
+  local entries = {}
+  vim.log.set_format_func(log, function(min_level, entry_level, ...)
+    if entry_level >= min_level then
+      entries[#entries + 1] = { ... }
+    end
+  end)
+  MiniTest.finally(function()
+    vim.log.set_format_func(log, format_func)
+    vim.log.set_level(log, level)
+  end)
+
+  local url = "https://example.com/v1/messages?key=${api_key}"
+  agentsdk.setup({ adapters = { anthropic = anthropic({ url = url }) }, log_level = "debug" })
+  fake.on_call = function(call)
+    fake_http.deliver(call, stub("anthropic_text.txt"))
+  end
+  sdk.session({ adapter = sdk.adapter("anthropic") }):prompt({ content = "hi" }):wait(1000)
+
+  eq(fake.calls[1].opts.url, "https://example.com/v1/messages?key=dummy-key")
+  eq(vim.inspect(entries):find("dummy-key", 1, true), nil)
+  eq(
+    vim.tbl_filter(function(entry)
+      return entry[1] == "http request"
+    end, entries),
+    { { "http request", "anthropic", url } }
+  )
+end
+
 T["the body and headers files are deleted once the request ends"] = function()
   fake.on_call = function(call)
     fake_http.deliver(call, stub("anthropic_text.txt"))

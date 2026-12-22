@@ -172,8 +172,8 @@ function Client:request(opts)
 
   local body = self.methods.encode(Client.merge_body({ adapter = adapter, payload = payload }))
   local url = adapter_utils.set_env_vars({ adapter = adapter, object = adapter.url })
-  -- Never log the headers or env: they hold the user's credentials
-  log.debug("http request", adapter.name, url)
+  -- Never log the headers, env or filled-in URL: they hold the user's credentials
+  log.debug("http request", adapter.name, adapter.url)
   log.trace("http body", body)
   local body_file = write_temp_file(".json", body)
   local raw, headers_file = Client.build_curl_args({ adapter = adapter, stream = adapter.opts and adapter.opts.stream })
