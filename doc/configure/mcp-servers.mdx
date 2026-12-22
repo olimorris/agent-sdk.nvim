@@ -27,7 +27,7 @@ Then name it in the setup of each plugin that should have it:
 require("your_plugin").setup({ adapter = "anthropic", mcp_servers = { "database" } })
 ```
 
-A plugin only gets the servers you name. The plugin has to support the option, so check its README.
+A plugin that can't work without a server may ask for one by default, such as `fetch`. Define a server with that name, or pass your own `mcp_servers` to replace the default. Any other plugin only gets the servers you name. The plugin has to support the option, so check its README.
 
 ## Options
 

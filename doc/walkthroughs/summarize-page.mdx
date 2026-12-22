@@ -7,7 +7,7 @@ keywords: ["walkthrough", "plugin", "mcp", "mcp server", "fetch", "summarize", "
 
 This page builds a web page summarizer in **61 lines of Lua**. The [Model Context Protocol](https://modelcontextprotocol.io) (MCP) is a standard way to give an LLM or agent tools, so you can use one somebody else has written instead of writing your own.
 
-This plugin uses an [MCP server](/configure/mcp-servers) that fetches a web page as text. The user sets it up in AgentSDK and gives it to your plugin by name, so you write no MCP code.
+This plugin uses an [MCP server](/configure/mcp-servers) that fetches a web page as text. The user sets it up in AgentSDK and your plugin asks for it by name, so you write no MCP code.
 
 They run `:Summarize` with a link, and a summary appears below the cursor:
 
@@ -22,7 +22,7 @@ New to LLMs and agents? Read [Core concepts](/concepts) first. To try the plugin
 Everything goes in one file, `lua/your_plugin.lua`.
 
 <Steps>
-  <Step title="Let the user choose the MCP servers">
+  <Step title="Ask for the MCP server">
     Your plugin doesn't define an MCP server, just as it doesn't define an adapter. The user sets up both once, in their own config:
 
     ```lua
@@ -39,22 +39,20 @@ Everything goes in one file, `lua/your_plugin.lua`.
 
     This is [Fetch](https://github.com/modelcontextprotocol/servers/tree/main/src/fetch), a server from the MCP project. It has one tool, also called `fetch`. `allowed_tools` lets that tool run without asking.
 
-    The user then gives your plugin the server by name:
-
-    ```lua
-    require("your_plugin").setup({ adapter = "claude_code", mcp_servers = { "fetch" } })
-    ```
-
-    Your plugin starts with somewhere to keep those options, and a namespace for the mark it leaves in the buffer:
+    Your plugin asks for the server by name, in `mcp_servers`. The namespace is for the mark it leaves in the buffer:
 
     ```lua
     local sdk = require("agentsdk")
 
     local M = {}
 
-    local config = {}
+    local config = { mcp_servers = { "fetch" } }
     local ns = vim.api.nvim_create_namespace("your_plugin")
     ```
+
+    `fetch` is a default, so a user who gave the server another name can pass their own `mcp_servers` to `setup()`.
+
+    Only set a default when your plugin can't work without the server, as the user isn't asked first. Otherwise, leave it empty and let them choose. A chat plugin shouldn't get their database server unless they say so.
   </Step>
   <Step title="Mark the cursor">
     A summary takes a few seconds, and the user can keep typing while they wait. An [extmark](https://neovim.io/doc/user/api.html#extmarks) moves with the text around it, so the plugin still knows where the summary goes:
@@ -153,7 +151,7 @@ local sdk = require("agentsdk")
 
 local M = {}
 
-local config = {}
+local config = { mcp_servers = { "fetch" } }
 local ns = vim.api.nvim_create_namespace("your_plugin")
 
 local function mark_cursor()
@@ -228,7 +226,7 @@ require("agentsdk").setup({
   },
 })
 
-require("your_plugin").setup({ adapter = "claude_code", mcp_servers = { "fetch" } })
+require("your_plugin").setup({ adapter = "claude_code" })
 ```
 
 1. Run `uvx mcp-server-fetch --help` in a terminal, which downloads the server

@@ -150,7 +150,7 @@ A model or **agent** using a tool. The **plugin** runs its own tools, and an **a
 _Avoid_: Function call, tool use
 
 **MCP server**:
-A program that offers tools over the Model Context Protocol. The **user** defines it and chooses which **plugins** get it.
+A program that offers tools over the Model Context Protocol. The **user** defines it and chooses which **plugins** get it, though a **plugin** that needs one can ask for it by default.
 _Avoid_: MCP tool for the server itself, MCP plugin
 
 **Permission request**:
