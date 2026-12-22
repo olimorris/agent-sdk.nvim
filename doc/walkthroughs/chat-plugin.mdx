@@ -1,37 +1,17 @@
 ---
 title: "Build a chat plugin"
 sidebarTitle: "Build a chat plugin"
-description: "Build a working Neovim chat plugin on AgentSDK in about 100 lines: let the user pick an adapter, stream replies into a buffer, stop a reply and close the session."
+description: "Build a working Neovim chat plugin on AgentSDK in 104 lines of Lua: let the user pick an adapter, stream replies into a buffer, stop a reply and close the session."
 keywords: ["walkthrough", "plugin", "chat", "session", "prompt", "streaming"]
 ---
 
-This page builds a chat plugin in 104 lines of Lua. `:AgentChat` opens a chat buffer. The user writes under `## You` and presses `<CR>`, and the reasoning and answer stream in. `<C-c>` stops a reply, and closing the window ends the chat.
+This page builds the core of [CodeCompanion's](https://github.com/olimorris/codecompanion.nvim) chat in **104 lines of Lua**.
+
+`:AgentChat` opens a chat buffer. The user writes under `## You` and presses `<CR>`, and the reasoning and answer stream in. `<C-c>` stops a reply, and closing the window ends the chat.
 
 AgentSDK handles the adapter, credentials, history and transport. Your plugin owns the buffer, the keymaps and what it does with each reply.
 
-New to LLMs and agents? Read [Core concepts](/concepts) first.
-
-## What your user has already done
-
-Before your plugin runs, your user has installed AgentSDK and set up their adapters in their own config:
-
-```lua
-require("agentsdk").setup({
-  adapters = {
-    claude_code = {
-      base = "acp",
-      commands = { default = { "claude-agent-acp" } },
-      env = {
-        CLAUDE_CODE_OAUTH_TOKEN = "cmd:op read op://Private/Claude_Code/credential --no-newline",
-      },
-    },
-  },
-})
-```
-
-`claude_code` is their name for the adapter. The token comes from their password manager. Your plugin never sees this config. It only asks for `claude_code` by name.
-
-To try your plugin yourself, add an adapter to your own config. See [Installation](/installation#set-up-an-adapter-to-develop-with).
+New to LLMs and agents? Read [Core concepts](/concepts) first. To try the plugin yourself, you need an adapter in your own config. See [Installation](/installation#set-up-an-adapter-to-develop-with).
 
 ## Build the plugin
 
@@ -39,7 +19,23 @@ Everything goes in one file, `lua/your_plugin.lua`.
 
 <Steps>
   <Step title="Let the user pick an adapter">
-    Your plugin doesn't define or configure adapters. The user sets them up once in `agentsdk.setup()`, as above, and every plugin built on AgentSDK shares them. That way your plugin works with any adapter AgentSDK supports, HTTP or ACP, and never touches a credential.
+    Your plugin doesn't define or configure adapters. The user sets them up once, in their own config, and every plugin built on AgentSDK shares them:
+
+    ```lua
+    require("agentsdk").setup({
+      adapters = {
+        claude_code = {
+          base = "acp",
+          commands = { default = { "claude-agent-acp" } },
+          env = {
+            CLAUDE_CODE_OAUTH_TOKEN = "cmd:op read op://Private/Claude_Code/credential --no-newline",
+          },
+        },
+      },
+    })
+    ```
+
+    `claude_code` is their name for the adapter. The token comes from their password manager. Your plugin never sees this config, so it works with any adapter AgentSDK supports, HTTP or ACP, and never touches a credential.
 
     All your plugin needs is an `adapter` option for the user to name the one they want. It has no default, as your plugin can't know which adapters the user has set up:
 
@@ -55,18 +51,6 @@ Everything goes in one file, `lua/your_plugin.lua`.
 
     ```lua
     require("your_plugin").setup({ adapter = "claude_code" })
-    ```
-
-    `setup()` stores the option and adds the `:AgentChat` command. `:AgentChat other_adapter` opens a chat with any other adapter the user has set up:
-
-    ```lua
-    function M.setup(opts)
-      config = vim.tbl_extend("force", config, opts or {})
-
-      vim.api.nvim_create_user_command("AgentChat", function(args)
-        chat(args.args ~= "" and args.args or config.adapter)
-      end, { nargs = "?", desc = "Chat with an AgentSDK adapter" })
-    end
     ```
 
     Link to [Configure adapters](/configure/adapters) from your README so users know where to set them up.
@@ -161,7 +145,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
 
     `sdk.session()` returns straight away. Nothing is sent until the first prompt.
   </Step>
-  <Step title="Send a prompt">
+  <Step title="Send the prompt">
     `<CR>` sends everything under the last `## You`:
 
     ```lua
@@ -213,6 +197,21 @@ Everything goes in one file, `lua/your_plugin.lua`.
       heading("## You")
       vim.cmd.startinsert()
     end
+    ```
+  </Step>
+  <Step title="Add the command">
+    `setup()` stores the option and adds the `:AgentChat` command. `:AgentChat other_adapter` opens a chat with any other adapter the user has set up:
+
+    ```lua
+    function M.setup(opts)
+      config = vim.tbl_extend("force", config, opts or {})
+
+      vim.api.nvim_create_user_command("AgentChat", function(args)
+        chat(args.args ~= "" and args.args or config.adapter)
+      end, { nargs = "?", desc = "Chat with an AgentSDK adapter" })
+    end
+
+    return M
     ```
   </Step>
 </Steps>
@@ -341,6 +340,14 @@ Run `:AgentChat`, write a question under `## You`, then press `<Esc>` and `<CR>`
 <Note>
 This chat rejects every request the agent makes to edit files or run commands. To allow more, change its [permission policy](/reference/permissions).
 </Note>
+
+## What's left out
+
+To stay short, this plugin leaves out a few things yours may want:
+
+- **Tool calls:** the chat doesn't show the tools an agent runs. Add a [`tool_call` handler](/reference/tool-calls#on-an-acp-agent)
+- **Past sessions:** closing the window ends the chat for good. Let the user [resume a past session](/reference/sessions#resuming-a-past-session)
+- **Retrying:** after an error, the user has to write the prompt again. Send [`data.retry`](/reference/sessions#failed-prompts) instead
 
 ## Next steps
 

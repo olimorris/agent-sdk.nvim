@@ -1,13 +1,15 @@
 ---
 title: "Build a spelling fixer with a tool"
 sidebarTitle: "Build a spelling fixer"
-description: "Give a model a tool it can call to edit the user's buffer. Build :FixSpell on AgentSDK: define the tool, answer each tool call and wait for the reply."
+description: "Build a Neovim spelling fixer on AgentSDK in 72 lines of Lua: define a tool that edits the user's buffer, answer each tool call and wait for the reply."
 keywords: ["walkthrough", "plugin", "tool", "tool call", "spelling", "edit", "buffer", "ask"]
 ---
 
+This page builds a spelling fixer in **72 lines of Lua**.
+
 A spellchecker knows that `recieve` is wrong. It doesn't know that "over their" should be "over there", as both are real words. A model does, but it can't change the user's buffer by itself.
 
-A [tool](/concepts#tool-calls) lets it. Your plugin describes something it can do, and the model asks for it when it needs to. This page gives a model one tool, `fix_spelling`, in 72 lines of Lua.
+A [tool](/concepts#tool-calls) lets it. Your plugin describes something it can do, and the model asks for it when it needs to. This plugin gives it one tool, `fix_spelling`.
 
 The user runs `:FixSpell`, and the mistakes in the current buffer are corrected in place:
 
