@@ -42,6 +42,14 @@
         ]
       },
       {
+        "group": "Build a plugin",
+        "pages": [
+          "build/quickstart",
+          "build/testing",
+          "build/integrating"
+        ]
+      },
+      {
         "group": "Walkthroughs",
         "pages": [
           "walkthroughs/chat-plugin",
@@ -61,14 +69,6 @@
           "configure/mcp-servers",
           "configure/credentials",
           "configure/logging"
-        ]
-      },
-      {
-        "group": "Build a plugin",
-        "pages": [
-          "build/quickstart",
-          "build/testing",
-          "build/integrating"
         ]
       },
       {
