@@ -116,6 +116,7 @@ local session = sdk.session({
 | --- | --- |
 | `session:prompt(opts)` | Sends a prompt and returns a `vim.async` task. Closing the task stops the reply |
 | `session:ask(opts)` | The same, inside a `vim.async` task. Returns `reply, err` |
+| `session:resume(opts)` | Reopens a past session and returns a `vim.async` task. Only in a session that hasn't started. See [Past sessions](#past-sessions) |
 | `session:close()` | Stops any reply in progress and ends the session. For ACP, stops the agent's process |
 | `session.id`, `session.adapter`, `session.model`, `session.closed` | Read-only. The same `id` that User events carry, the adapter, the model asked for (or `nil`), and whether the session is closed |
 | `session.messages` | The history, read-only. On ACP, a record of what the SDK saw |
@@ -127,6 +128,12 @@ local session = sdk.session({
 - `content`: the prompt, as a string or a list of blocks like `{ type = "text", text = "..." }`. Required
 - `stream`: `false` delivers every event in one burst once the reply is complete. A reply with a tool call arrives as one burst up to the tool call, and another once the call is answered. Defaults to `true`
 - `on`: handlers for this prompt only. Each replaces the session's handler for the same event or request
+
+### Past sessions
+
+`sdk.past_sessions(adapter)`, inside a `vim.async` task, lists the sessions an agent kept for Neovim's current directory. Each has an `id`, and a `title` and `updated_at` (ISO 8601) that can be `nil`. It returns `nil, err` on HTTP, and for an agent that can't list them.
+
+`session:resume({ id = id, on = { ... } })` reopens one in a new session. The old conversation arrives in the plugin's handlers in order: `on.prompt` for each of the user's prompts, then `on.text`, `on.reasoning`, `on.request.tool_call` and `on.tool_update` for the agent's side. It ends in one `on.done` with the last reply, or one `on.error` with no `prompt` or `retry`. The next `session:prompt()` carries on from it. On HTTP it ends in `on.error`: save `session.messages` and use `session:set_messages()` instead.
 
 ### Tools
 
@@ -158,6 +165,7 @@ Events tell the plugin something and ask nothing of it.
 
 | Handler | Payload |
 | --- | --- |
+| `on.prompt` | `data.prompt`, a prompt from a past session. Only while a session resumes |
 | `on.text` | `data.text`, a piece of the answer |
 | `on.reasoning` | `data.text`, a piece of the reasoning |
 | `on.usage` | `data.input_tokens` (all the tokens sent, cached or not), `data.output_tokens`. Also `data.cache_read_input_tokens` and `data.cache_creation_input_tokens`, which are part of `data.input_tokens`, each `nil` when the provider or agent doesn't report it. Gemini never reports cache writes |
@@ -176,6 +184,7 @@ Requests ask the plugin for something. The reply waits until the handler answers
 
 ```lua
 on = {
+  prompt = function(data) end,
   text = function(data) end,
   done = function(data) end,
   error = function(data) end,
@@ -199,7 +208,7 @@ on = {
 - Every prompt ends with exactly one `done` or one `error`
 - Stopping a reply ends the prompt with an `error` whose `cancelled` is `true`
 - A prompt that ends in `error` keeps its finished tool calls in the history, along with the prompt, and drops the unfinished reply. If no tool call finished, it adds nothing. `data.retry` holds the `content` to pass to `session:prompt()` to try again, and `data.prompt` holds the original prompt, to return to the user
-- Calling `session:prompt()`, `session:ask()` or `session:set_messages()` while a reply is in progress raises an error
+- Calling `session:prompt()`, `session:ask()`, `session:resume()` or `session:set_messages()` while a reply is in progress raises an error
 - An `on.request.permission` handler must call `data.respond()`. The agent waits until it does. `data.respond(nil)` cancels
 - Without an `on.request.permission` handler, the SDK picks the agent's reject option, or cancels the request when the agent offers none
 - An `on.request.tool_call` handler must call `data.respond()` or `data.fail()` when `data.needs_result` is `true`. The prompt carries on once every call is answered, and ends in one `done`. Without one, the SDK fails every call
@@ -212,6 +221,7 @@ on = {
 The plugin's code is the same for both, except:
 
 - An ACP agent keeps its own history. `session.messages` is a record of the prompts, text, reasoning and tool calls the SDK saw, and is never sent back to the agent. `session:set_messages()` changes nothing and returns `false, err`
+- Only an ACP agent keeps past sessions. On HTTP, `sdk.past_sessions()` returns `nil, err` and `session:resume()` ends in an `error`
 - On ACP, `system_prompt` is added to the agent's own instructions. On HTTP, it is the whole system prompt
 - On ACP, `tools` is ignored and tool calls have `needs_result = false`: the agent runs its own tools, and `data.respond()` and `data.fail()` do nothing. On HTTP, the model calls the session's `tools`, `needs_result` is `true` and the plugin owes a result
 - An ACP agent reads files, writes files and runs commands itself, behind permission requests. It sees unsaved changes only when the plugin supplies `on.request.read_file`, and writes through Neovim only when it supplies `on.request.write_file`. It never runs commands through Neovim
@@ -238,4 +248,4 @@ local scripted = require("agentsdk.test").adapter({
 require("agentsdk").setup({ adapters = { scripted = scripted } })
 ```
 
-A `permission_request` event in a script reaches the plugin's `on.request.permission` handler. It takes `tool_call` and `options` as in [Requests](#requests). `scripted.responses` lists the option ids the plugin's handlers responded with, in order, with `vim.NIL` for a cancel. A script can also hold `reasoning`, `usage`, `tool_call`, `tool_update`, `read_file` and `write_file` events. The two file events need their own `respond` and `fail` functions in the script.
+A `permission_request` event in a script reaches the plugin's `on.request.permission` handler. It takes `tool_call` and `options` as in [Requests](#requests). `scripted.responses` lists the option ids the plugin's handlers responded with, in order, with `vim.NIL` for a cancel. A script can also hold `reasoning`, `usage`, `tool_call`, `tool_update`, `read_file` and `write_file` events. `past_sessions` scripts what `sdk.past_sessions()` returns, and `session:resume()` replays the next entry in `replies`, which can hold `prompt` events. The two file events need their own `respond` and `fail` functions in the script.

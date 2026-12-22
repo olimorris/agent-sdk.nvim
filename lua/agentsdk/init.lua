@@ -49,6 +49,21 @@ function M.adapter(name)
   return adapters.resolve(name)
 end
 
+---List the sessions an agent kept for the current directory
+---@async
+---@param adapter agentsdk.Adapter
+---@return agentsdk.PastSession[]? sessions
+---@return string? err
+function M.past_sessions(adapter)
+  if type(adapter) ~= "table" then
+    error("AgentSDK: sdk.past_sessions() needs an adapter from sdk.adapter()", 2)
+  end
+  if type(adapter.past_sessions) ~= "function" then
+    return nil, ("AgentSDK: the adapter %s doesn't keep past sessions"):format(tostring(adapter.name))
+  end
+  return adapter.past_sessions(adapter)
+end
+
 ---Start a session with an adapter
 ---@param opts agentsdk.SessionOpts
 ---@return agentsdk.Session
