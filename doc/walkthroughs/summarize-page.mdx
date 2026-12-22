@@ -5,15 +5,11 @@ description: "Build a Neovim plugin on AgentSDK in 61 lines of Lua that fetches 
 keywords: ["walkthrough", "plugin", "mcp", "mcp server", "fetch", "summarize", "url", "buffer"]
 ---
 
-This page builds a web page summarizer in **61 lines of Lua**.
+This page builds a web page summarizer in **61 lines of Lua**. The [Model Context Protocol](https://modelcontextprotocol.io) (MCP) is a standard way to give a model tools, so you can use one somebody else has written instead of writing your own.
 
-A model over HTTP can't open a link. You could write a tool that downloads a page and turns it into text, but there's already an [MCP server](/configure/mcp-servers) that does.
+This plugin uses an [MCP server](/configure/mcp-servers) that fetches a web page as text. The user sets it up in AgentSDK and gives it to your plugin by name, so you write no MCP code.
 
-The [Model Context Protocol](https://modelcontextprotocol.io) (MCP) is a standard way to give a model tools, so you can use one somebody else has written instead of writing your own. An **MCP server** is a program that offers those tools.
-
-The user sets up a server in AgentSDK, then chooses which plugins get it. AgentSDK does the rest, so there's no MCP code in your plugin.
-
-The user runs `:Summarize` with a link, and a summary appears below the cursor:
+They run `:Summarize` with a link, and a summary appears below the cursor:
 
 ```vim
 :Summarize https://example.com
