@@ -102,6 +102,9 @@ function M.resolve(name)
     adapter.connect = acp.connect
     adapter.past_sessions = adapter.past_sessions or acp.past_sessions
   end
+  if adapter.type == "http" and adapter.past_sessions == nil then
+    adapter.past_sessions = require("agentsdk.store").past_sessions
+  end
   return setmetatable(adapter, Adapter)
 end
 

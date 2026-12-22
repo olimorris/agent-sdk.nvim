@@ -10,7 +10,7 @@ paths: ["lua/agentsdk/session.lua", "lua/agentsdk/acp/init.lua", "lua/agentsdk/i
 
 Agents keep their sessions after they end. A plugin that wants a `/resume` command needs to list them, reopen one and show the user the old conversation. ACP's `session/load` sends that conversation back as the same updates a live reply uses, plus the user's own prompts, which a live reply never carries.
 
-HTTP providers keep nothing, so there's no counterpart to share a name with (ADR 0003).
+HTTP providers keep nothing. How HTTP gets the same calls is in [0032](0032-http-and-acp-get-the-same-capabilities-where-its-sensible.md).
 
 ## Decision
 
@@ -20,7 +20,7 @@ HTTP providers keep nothing, so there's no counterpart to share a name with (ADR
 - `done` receives the last reply, and `session.messages` then holds the whole conversation
 - A failed or stopped resume adds nothing to the history and stops the agent, so the session can resume or prompt afresh
 - Resuming fires no User events (ADR 0020), as a listener has already seen those prompts and tool calls
-- On HTTP, listing returns `nil, err` and resuming ends in an `error`. Neither raises
+- When an agent supports neither, listing returns `nil, err` and resuming ends in an `error`. Neither raises
 - The SDK has no command or picker for it. Those are the plugin's (ADR 0001)
 
 ## Alternatives rejected

@@ -66,7 +66,8 @@ Returned by `sdk.past_sessions()`, or in the `error` handler from `session:resum
 
 | Error | Cause and fix |
 | --- | --- |
-| `the adapter ... doesn't keep past sessions` or `the adapter ... can't reopen past sessions` | It's an HTTP adapter. Save `session.messages` in your plugin instead |
+| `the adapter ... doesn't keep past sessions` or `the adapter ... can't reopen past sessions` | It's a [complete adapter](/configure/custom-adapters#write-a-complete-adapter) for an agent, and doesn't supply `past_sessions` or `connection:resume()` |
+| `couldn't reopen the session: ...` | A session the SDK saved is missing or damaged. The reason follows |
 | `the agent can't list its past sessions` or `the agent can't reopen past sessions` | The agent doesn't support it. Updating the agent may help |
 | `the agent couldn't list its past sessions: ...` | The agent's own message follows |
 | `the agent couldn't reopen the session: ...` | The agent's own message follows. Often the session was deleted, or belongs to another directory |

@@ -104,6 +104,7 @@ local session = sdk.session({
   mode = "plan", -- optional, ACP agents only
   model = "claude-opus-5", -- optional, nil keeps the user's default
   on = { ... }, -- handlers for every prompt in the session
+  save = true, -- optional, saves an HTTP session so it can be resumed. An ACP agent saves its own
   system_prompt = "...", -- optional
   thought_level = "high", -- optional: mode, model and thought_level map to every adapter, see doc/configure/parameters.mdx
   tools = { ... }, -- optional, see Tools
@@ -131,9 +132,11 @@ local session = sdk.session({
 
 ### Past sessions
 
-`sdk.past_sessions(adapter)`, inside a `vim.async` task, lists the sessions an agent kept for Neovim's current directory. Each has an `id`, and a `title` and `updated_at` (ISO 8601) that can be `nil`. It returns `nil, err` on HTTP, and for an agent that can't list them.
+`sdk.past_sessions(adapter)`, inside a `vim.async` task, lists the past sessions from Neovim's current directory: on HTTP the ones started with `save = true`, on ACP the ones the agent kept. Each has an `id`, and a `title` and `updated_at` (ISO 8601) that can be `nil`. It returns `nil, err` for an agent that can't list them.
 
-`session:resume({ id = id, on = { ... } })` reopens one in a new session. The old conversation arrives in the plugin's handlers in order: `on.prompt` for each of the user's prompts, then `on.text`, `on.reasoning`, `on.request.tool_call` and `on.tool_update` for the agent's side. It ends in one `on.done` with the last reply, or one `on.error` with no `prompt` or `retry`. The next `session:prompt()` carries on from it. On HTTP it ends in `on.error`: save `session.messages` and use `session:set_messages()` instead.
+`session:resume({ id = id, on = { ... } })` reopens one in a new session. The old conversation arrives in the plugin's handlers in order: `on.prompt` for each of the user's prompts, then `on.text`, `on.reasoning`, `on.request.tool_call` and `on.tool_update` for the agent's side. It ends in one `on.done` with the last reply, or one `on.error` with no `prompt` or `retry`. The next `session:prompt()` carries on from it. Replayed tool calls have `needs_result = false` on both transports, so a handler that checks it never runs a tool twice. Pass `save = true` and the same `tools` to the new session too.
+
+Saving writes the whole conversation, including what tools read, to `stdpath("data") .. "/agentsdk/sessions"`, unencrypted. Turn it on only for conversations the user can resume, and say so in the plugin's README.
 
 ### Tools
 
@@ -221,7 +224,7 @@ on = {
 The plugin's code is the same for both, except:
 
 - An ACP agent keeps its own history. `session.messages` is a record of the prompts, text, reasoning and tool calls the SDK saw, and is never sent back to the agent. `session:set_messages()` changes nothing and returns `false, err`
-- Only an ACP agent keeps past sessions. On HTTP, `sdk.past_sessions()` returns `nil, err` and `session:resume()` ends in an `error`
+- An ACP agent keeps its own past sessions and ignores `save`. On HTTP, the SDK keeps the ones started with `save = true`
 - On ACP, `system_prompt` is added to the agent's own instructions. On HTTP, it is the whole system prompt
 - On ACP, `tools` is ignored and tool calls have `needs_result = false`: the agent runs its own tools, and `data.respond()` and `data.fail()` do nothing. On HTTP, the model calls the session's `tools`, `needs_result` is `true` and the plugin owes a result
 - An ACP agent reads files, writes files and runs commands itself, behind permission requests. It sees unsaved changes only when the plugin supplies `on.request.read_file`, and writes through Neovim only when it supplies `on.request.write_file`. It never runs commands through Neovim

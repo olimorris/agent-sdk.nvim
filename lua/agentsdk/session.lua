@@ -1,4 +1,5 @@
 local log = require("agentsdk.log")
+local store = require("agentsdk.store")
 
 local M = {}
 
@@ -54,6 +55,7 @@ local M = {}
 ---@field mode string?
 ---@field model string?
 ---@field on agentsdk.Handlers?
+---@field save boolean? Save the session so it can be resumed. An ACP agent saves its own whatever this says
 ---@field system_prompt string?
 ---@field thought_level string?
 ---@field tools agentsdk.Tool[]? Sent to HTTP adapters with every request. ACP agents run their own tools, so ignore it
@@ -81,6 +83,7 @@ local M = {}
 ---@field mode string?
 ---@field model string?
 ---@field on agentsdk.Handlers
+---@field saved_as agentsdk.SavePlace? Where the session is saved, when the SDK saves it
 ---@field system_prompt string?
 ---@field thought_level string?
 ---@field tools agentsdk.Tool[]?
@@ -320,6 +323,14 @@ local function keep_finished_tools(session, turn)
   return #turn.messages > 1
 end
 
+---Save the session, if the plugin asked and the adapter doesn't keep its own
+local function save(session)
+  local place = session.saved_as
+  if place then
+    store.save(vim.tbl_extend("error", place, { messages = session.messages }))
+  end
+end
+
 local function disconnect(session)
   live[session] = nil
   if session.connection then
@@ -336,6 +347,9 @@ end
 local function finish_resume(session, turn, err, reply)
   if reply then
     vim.list_extend(session.messages, turn.messages)
+    if session.saved_as then
+      session.saved_as.id = turn.resume
+    end
     local handler = handler_for("done", session, turn)
     if handler then
       call(reply, handler)
@@ -362,6 +376,7 @@ local function finish(session, turn, err, reply)
     finish_resume(session, turn, err, reply)
   elseif reply then
     vim.list_extend(session.messages, turn.messages)
+    save(session)
     flush(session, turn)
     local handler = handler_for("done", session, turn)
     if handler then
@@ -372,6 +387,7 @@ local function finish(session, turn, err, reply)
     local kept = keep_finished_tools(session, turn)
     if kept then
       vim.list_extend(session.messages, turn.messages)
+      save(session)
     end
     err = vim.tbl_extend("force", err, { prompt = turn.prompt, retry = kept and CONTINUE or turn.prompt })
     deliver(err, session, turn)
@@ -408,6 +424,12 @@ local function send(session, turn)
   local method = connection.request
   if turn.resume then
     method, opts.id = connection.resume, turn.resume
+    if method == nil and session.adapter.past_sessions == store.past_sessions then
+      opts.adapter, opts.cwd = session.adapter.name, vim.fn.getcwd()
+      method = function(_, resume_opts)
+        return store.resume(resume_opts)
+      end
+    end
     if type(method) ~= "function" then
       local message = ("AgentSDK: the adapter %s can't reopen past sessions"):format(tostring(session.adapter.name))
       return emit({ type = "error", message = message }, session, turn)
@@ -480,6 +502,8 @@ end
 local function end_round(raw, session, turn)
   if turn.resume then
     end_replayed_reply(turn)
+    -- Saved messages hold what the events can't, such as a provider's reasoning signatures
+    turn.messages = raw.messages or turn.messages
     return finish(session, turn, nil, build_reply(turn))
   end
   local round = turn.round
@@ -526,7 +550,8 @@ local function tool_call_event(raw, session, turn)
   round.data[index] = data
   turn.tool_calls[#turn.tool_calls + 1] = vim.deepcopy(tool_call)
 
-  if session.adapter.type ~= "http" then
+  -- A replayed call has already run, so running it again could change the user's files
+  if session.adapter.type ~= "http" or turn.resume then
     local function ignore() end
     return vim.tbl_extend("force", raw, { needs_result = false, respond = ignore, fail = ignore })
   end
@@ -751,6 +776,11 @@ function M.new(opts)
     model = opts.model or adapter.model,
     on = opts.on or {},
     queue = {},
+    saved_as = opts.save and adapter.past_sessions == store.past_sessions and {
+      adapter = adapter.name,
+      cwd = vim.fn.getcwd(),
+      id = store.new_id(),
+    } or nil,
     system_prompt = opts.system_prompt,
     thought_level = opts.thought_level,
     tools = opts.tools and vim.deepcopy(opts.tools),
@@ -817,7 +847,7 @@ function Session:resume(opts)
   if self.turn then
     error("AgentSDK: a reply is already in progress", 2)
   end
-  if self.connection then
+  if self.connection or #self.messages > 0 then
     error("AgentSDK: this session has already started, so resume in a new one", 2)
   end
   return run(self, new_resume(opts))
@@ -855,6 +885,10 @@ function Session:set_messages(messages)
     return false, "AgentSDK: an ACP agent owns its history, so the messages were not changed"
   end
   self.messages = vim.deepcopy(messages)
+  -- An emptied history is a new conversation, which mustn't replace the saved one
+  if self.saved_as and #messages == 0 then
+    self.saved_as.id = store.new_id()
+  end
   return true
 end
 
