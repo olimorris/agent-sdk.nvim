@@ -22,6 +22,14 @@ _Avoid_: Plugin developer, plugin user
 The person who installs a **plugin** and sets up their **adapters**. The user always picks the **adapter**.
 _Avoid_: End user, customer
 
+**Declared version**:
+The **AgentSDK** version a **plugin** says it was built for, in `use()`.
+_Avoid_: Target version, required version
+
+**Translator**:
+Code that gives a **plugin** the API of its older **declared version**, on top of the current one.
+_Avoid_: Shim, compatibility layer, polyfill
+
 ### Models and agents
 
 **Model**:

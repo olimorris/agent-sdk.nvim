@@ -1,5 +1,6 @@
 -- The cached token counts in usage, which every HTTP adapter reports under the names ACP agents use
-local sdk = require("agentsdk")
+local agentsdk = require("agentsdk")
+local sdk = agentsdk.use({ plugin = "tests" })
 local fake_http = dofile("tests/fake_http.lua")
 
 local eq = MiniTest.expect.equality
@@ -79,7 +80,7 @@ end
 
 local function make(adapter, replies, on)
   adapter = vim.tbl_deep_extend("force", { env = { api_key = "cmd:printf dummy-key" } }, adapter)
-  sdk.setup({ adapters = { mine = adapter } })
+  agentsdk.setup({ adapters = { mine = adapter } })
   fake.on_call = function(call, number)
     fake_http.deliver(call, replies[number])
   end

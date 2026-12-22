@@ -34,7 +34,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
     `reviews` stores them by the file's buffer number. `win` is the split, which every review shares so that the screen doesn't fill up with windows:
 
     ```lua
-    local sdk = require("agentsdk")
+    local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
 
     local M = {}
 
@@ -181,7 +181,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
 
 <Accordion title="lua/your_plugin.lua">
 ```lua
-local sdk = require("agentsdk")
+local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
 
 local M = {}
 

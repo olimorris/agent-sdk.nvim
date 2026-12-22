@@ -1,5 +1,6 @@
 -- An `on.request` handler that raises before it answers: the SDK answers for it, so the reply carries on
-local sdk = require("agentsdk")
+local agentsdk = require("agentsdk")
+local sdk = agentsdk.use({ plugin = "tests" })
 local fake_acp = dofile("tests/fake_acp.lua")
 local fake_http = dofile("tests/fake_http.lua")
 
@@ -45,7 +46,7 @@ local T = MiniTest.new_set({
 ---Prompt over HTTP with a model that calls one tool, then says "Done"
 ---@param opts { on: table?, prompt_on: table?, stream: boolean }
 local function call_tool(opts)
-  sdk.setup({ adapters = { openai = { base = "openai", env = { api_key = "cmd:printf dummy-key" } } } })
+  agentsdk.setup({ adapters = { openai = { base = "openai", env = { api_key = "cmd:printf dummy-key" } } } })
   local replies = opts.stream and { TOOL_CALL_STREAM, DONE_STREAM } or { TOOL_CALL, DONE }
   http.on_call = function(call, number)
     fake_http.deliver(call, replies[number])
@@ -66,7 +67,7 @@ end
 ---@param request { method: string, params: table }
 ---@param opts { on: table?, prompt_on: table?, stream: boolean? }
 local function agent_request(request, opts)
-  sdk.setup({ adapters = { agent = { base = "acp", commands = { default = { "some-agent" } } } } })
+  agentsdk.setup({ adapters = { agent = { base = "acp", commands = { default = { "some-agent" } } } } })
   local prompt
   agent.on_prompt = function(message)
     prompt = message
@@ -239,7 +240,7 @@ T["acp answers"]["the test adapter's file request isn't failed once it's answere
       },
     },
   })
-  sdk.setup({ adapters = { scripted = scripted } })
+  agentsdk.setup({ adapters = { scripted = scripted } })
   local session = sdk.session({
     adapter = sdk.adapter("scripted"),
     on = { request = { read_file = answer_then_crash("text") } },

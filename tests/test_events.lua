@@ -1,4 +1,5 @@
-local sdk = require("agentsdk")
+local agentsdk = require("agentsdk")
+local sdk = agentsdk.use({ plugin = "tests" })
 local test = require("agentsdk.test")
 
 local eq = MiniTest.expect.equality
@@ -15,7 +16,7 @@ end
 
 local function make(opts, session_opts)
   local scripted = test.adapter(opts)
-  sdk.setup({ adapters = { scripted = scripted } })
+  agentsdk.setup({ adapters = { scripted = scripted } })
   session_opts = session_opts or {}
   session_opts.adapter = sdk.adapter("scripted")
   return scripted, sdk.session(session_opts)
@@ -65,7 +66,7 @@ end
 local T = MiniTest.new_set({
   hooks = {
     pre_case = function()
-      sdk.setup({ adapters = {} })
+      agentsdk.setup({ adapters = {} })
       group = vim.api.nvim_create_augroup("agentsdk_test_events", { clear = true })
     end,
     post_case = function()
@@ -323,7 +324,7 @@ T["two sessions fire different session ids and their own adapter"] = function()
   local log = listen()
   local first_adapter = test.adapter({ model = "a", replies = { { text("1"), DONE } } })
   local second_adapter = test.adapter({ type = "acp", model = "b", replies = { { text("2"), DONE } } })
-  sdk.setup({ adapters = { first = first_adapter, second = second_adapter } })
+  agentsdk.setup({ adapters = { first = first_adapter, second = second_adapter } })
   local first = sdk.session({ adapter = sdk.adapter("first") })
   local second = sdk.session({ adapter = sdk.adapter("second") })
 

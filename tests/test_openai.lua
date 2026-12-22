@@ -1,4 +1,5 @@
-local sdk = require("agentsdk")
+local agentsdk = require("agentsdk")
+local sdk = agentsdk.use({ plugin = "tests" })
 local fake_http = dofile("tests/fake_http.lua")
 
 local eq = MiniTest.expect.equality
@@ -44,7 +45,7 @@ end
 
 local function make(replies, opts)
   opts = opts or {}
-  sdk.setup({ adapters = { openai = opts.adapter or extend("openai") } })
+  agentsdk.setup({ adapters = { openai = opts.adapter or extend("openai") } })
   fake.on_call = function(call, number)
     fake_http.deliver(call, replies[number])
   end

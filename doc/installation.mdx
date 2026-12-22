@@ -42,6 +42,24 @@ Tell your users to install AgentSDK with your plugin:
 
 Both stay on version `0.1`, so an update brings fixes and never the breaking changes in `0.2`. AgentSDK is in beta, and its API can change between those versions. Move to a new one once you've tested your plugin on it.
 
+## Say which version you built for
+
+Your plugin gets the SDK from `use()`, with its own name and the AgentSDK version you built it for:
+
+```lua
+local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
+```
+
+Every plugin shares one install, so another plugin can move your user to a newer AgentSDK. Naming your version protects yours:
+
+- **While your version is supported**, your plugin keeps working on newer releases
+- **Once it isn't**, your plugin stops with a message the user can act on, like `your_plugin needs AgentSDK 0.1, but 0.4.0 is installed. Update your_plugin`
+- **If the user's AgentSDK is too old**, the message tells them to update AgentSDK
+
+When a release replaces part of the API, the old way keeps working. Before 1.0, that lasts for at least one minor version. From 1.0, it lasts until the next major version.
+
+Without a `version`, your plugin gets the latest API, and an update can break it. Leave it out only in code you don't publish.
+
 ## Set up an adapter to develop with
 
 Your plugin uses whichever adapter the user names, so you need one of your own to try it. Add one to your Neovim config:

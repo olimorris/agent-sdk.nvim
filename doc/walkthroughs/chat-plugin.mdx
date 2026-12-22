@@ -40,12 +40,14 @@ Everything goes in one file, `lua/your_plugin.lua`.
     All your plugin needs is an `adapter` option for the user to name the one they want. It has no default, as your plugin can't know which adapters the user has set up:
 
     ```lua
-    local sdk = require("agentsdk")
+    local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
 
     local M = {}
 
     local config = {}
     ```
+
+    `use()` gives your plugin the SDK, for the [version you built it for](/installation#say-which-version-you-built-for).
 
     The user then names their adapter when they set up your plugin:
 
@@ -220,7 +222,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
 
 <Accordion title="lua/your_plugin.lua">
 ```lua
-local sdk = require("agentsdk")
+local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
 
 local M = {}
 

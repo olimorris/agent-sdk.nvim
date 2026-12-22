@@ -31,7 +31,9 @@ The tests need no API keys or agents.
 
 | Path | What's there |
 | --- | --- |
-| `lua/agentsdk/init.lua` | The public API |
+| `lua/agentsdk/init.lua` | What the user calls, `setup()`, and what a plugin starts from, `use()` |
+| `lua/agentsdk/plugin.lua` | The API a plugin gets from `use()` |
+| `lua/agentsdk/version.lua` | The SDK's version, and the oldest one a plugin can be built for |
 | `lua/agentsdk/session.lua` | Sessions, prompts, handlers, and history |
 | `lua/agentsdk/http/` | The HTTP transport |
 | `lua/agentsdk/acp/` | The ACP transport |
@@ -61,5 +63,6 @@ Suggest a new feature in [Discussions](https://github.com/olimorris/agentsdk.nvi
 2. Update the docs in the same pull request when the public API changes, in `doc/reference/`, and in `doc/transports.mdx` when HTTP and ACP differ
 3. Run `make format`, `make lint` and `make test`. GitHub Actions checks all three
 4. Run `make lint_docs` if you edited the docs, until it reports 0 errors and 0 warnings
-5. Title it like the existing commits: `feat: ...`, `fix: ...`, `docs: ...` or `test: ...`
-6. Fill in the pull request template, including how you used AI. If a coding agent opens the pull request, tell it to use `.github/pull_request_template.md`
+5. If it breaks the API, keep the old way working through a translator, with a warning ([ADR 0034](doc/adr/0034-plugins-name-the-version-they-were-built-for.md))
+6. Title it like the existing commits: `feat: ...`, `fix: ...`, `docs: ...` or `test: ...`
+7. Fill in the pull request template, including how you used AI. If a coding agent opens the pull request, tell it to use `.github/pull_request_template.md`

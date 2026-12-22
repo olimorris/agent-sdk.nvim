@@ -7,8 +7,7 @@
     ".": {
       "initial-version": "0.1.0",
       "extra-files": [
-        "lua/agentsdk/adapters/acp/acp.lua",
-        "lua/agentsdk/mcp/init.lua"
+        "lua/agentsdk/version.lua"
       ]
     }
   }

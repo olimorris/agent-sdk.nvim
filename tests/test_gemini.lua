@@ -1,4 +1,5 @@
-local sdk = require("agentsdk")
+local agentsdk = require("agentsdk")
+local sdk = agentsdk.use({ plugin = "tests" })
 local fake_http = dofile("tests/fake_http.lua")
 
 local eq = MiniTest.expect.equality
@@ -44,7 +45,7 @@ end
 
 local function make(replies, opts)
   opts = opts or {}
-  sdk.setup({ adapters = { gemini = gemini(opts.adapter) } })
+  agentsdk.setup({ adapters = { gemini = gemini(opts.adapter) } })
   fake.on_call = function(call, number)
     fake_http.deliver(call, replies[number])
   end
@@ -194,7 +195,7 @@ T["the next request sends the thought, the call and their signatures back with t
 end
 
 T["history: system, user, model and tool messages become input steps"] = function()
-  sdk.setup({ adapters = { gemini = gemini() } })
+  agentsdk.setup({ adapters = { gemini = gemini() } })
   fake.on_call = function(call)
     fake_http.deliver(call, stub("gemini_text.txt"))
   end
@@ -363,7 +364,7 @@ T["the session's tools are sent in the Interactions format"] = function()
 end
 
 T["an API error ends the prompt with Gemini's message"] = function()
-  sdk.setup({ adapters = { gemini = gemini() } })
+  agentsdk.setup({ adapters = { gemini = gemini() } })
   fake.on_call = function(call)
     fake_http.deliver(call, '{"error":{"code":400,"message":"Bad key","status":"INVALID_ARGUMENT"}}', 400)
   end

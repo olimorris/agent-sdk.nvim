@@ -42,7 +42,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
     Your plugin asks for the server by name, in `mcp_servers`. The namespace is for the mark it leaves in the buffer:
 
     ```lua
-    local sdk = require("agentsdk")
+    local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
 
     local M = {}
 
@@ -147,7 +147,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
 
 <Accordion title="lua/your_plugin.lua">
 ```lua
-local sdk = require("agentsdk")
+local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
 
 local M = {}
 

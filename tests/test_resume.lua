@@ -1,4 +1,5 @@
-local sdk = require("agentsdk")
+local agentsdk = require("agentsdk")
+local sdk = agentsdk.use({ plugin = "tests" })
 local fake_acp = dofile("tests/fake_acp.lua")
 
 local eq = MiniTest.expect.equality
@@ -14,7 +15,7 @@ local function finish(message)
 end
 
 local function adapter(config)
-  sdk.setup({ adapters = { agent = config or { base = "acp", commands = { default = { "some-agent" } } } } })
+  agentsdk.setup({ adapters = { agent = config or { base = "acp", commands = { default = { "some-agent" } } } } })
   return assert(sdk.adapter("agent"))
 end
 

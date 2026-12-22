@@ -1,5 +1,6 @@
 -- A chat one HTTP adapter wrote, tool round included, sent through another with set_messages()
-local sdk = require("agentsdk")
+local agentsdk = require("agentsdk")
+local sdk = agentsdk.use({ plugin = "tests" })
 local fake_http = dofile("tests/fake_http.lua")
 
 local eq = MiniTest.expect.equality
@@ -50,7 +51,7 @@ local function reply_text(name)
 end
 
 local function open(name, replies)
-  sdk.setup({ adapters = { [name] = { base = name, env = { api_key = "cmd:printf dummy-key" } } } })
+  agentsdk.setup({ adapters = { [name] = { base = name, env = { api_key = "cmd:printf dummy-key" } } } })
   local offset = #fake.calls
   fake.on_call = function(call, number)
     fake_http.deliver(call, reply_text(replies[number - offset]))

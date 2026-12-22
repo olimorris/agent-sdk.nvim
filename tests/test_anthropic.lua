@@ -1,4 +1,5 @@
-local sdk = require("agentsdk")
+local agentsdk = require("agentsdk")
+local sdk = agentsdk.use({ plugin = "tests" })
 local fake_http = dofile("tests/fake_http.lua")
 
 local eq = MiniTest.expect.equality
@@ -48,7 +49,7 @@ end
 
 local function make(replies, opts)
   opts = opts or {}
-  sdk.setup({ adapters = { anthropic = anthropic(opts.adapter) } })
+  agentsdk.setup({ adapters = { anthropic = anthropic(opts.adapter) } })
   fake.on_call = function(call, number)
     fake_http.deliver(call, replies[number])
   end
@@ -311,7 +312,7 @@ T["parameters: no effort for a model that can't reason"] = function()
 end
 
 T["parameters: the session's thought_level wins over the user's"] = function()
-  sdk.setup({ adapters = { anthropic = anthropic({ parameters = { thought_level = "low" } }) } })
+  agentsdk.setup({ adapters = { anthropic = anthropic({ parameters = { thought_level = "low" } }) } })
   fake.on_call = function(call)
     fake_http.deliver(call, stub("anthropic_text.txt"))
   end

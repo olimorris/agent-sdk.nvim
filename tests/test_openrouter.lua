@@ -1,4 +1,5 @@
-local sdk = require("agentsdk")
+local agentsdk = require("agentsdk")
+local sdk = agentsdk.use({ plugin = "tests" })
 local fake_http = dofile("tests/fake_http.lua")
 
 local eq = MiniTest.expect.equality
@@ -18,7 +19,7 @@ end
 local function make(on)
   local config = documented_config()
   config.env = { api_key = "cmd:printf dummy-key" }
-  sdk.setup({ adapters = { openrouter = config } })
+  agentsdk.setup({ adapters = { openrouter = config } })
   fake.on_call = function(call)
     fake_http.deliver(call, fake_http.read("tests/stubs/openai_streaming.txt"))
   end

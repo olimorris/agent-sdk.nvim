@@ -1,4 +1,5 @@
-local sdk = require("agentsdk")
+local agentsdk = require("agentsdk")
+local sdk = agentsdk.use({ plugin = "tests" })
 local test = require("agentsdk.test")
 
 local eq = MiniTest.expect.equality
@@ -13,7 +14,7 @@ end
 
 T["records requests including model and system prompt"] = function()
   local scripted = test.adapter({ model = "m1", replies = { { { type = "done" } } } })
-  sdk.setup({ adapters = { scripted = scripted } })
+  agentsdk.setup({ adapters = { scripted = scripted } })
   local session = sdk.session({ adapter = sdk.adapter("scripted"), system_prompt = "be brief" })
   session:prompt({ content = "hi", stream = false }):wait(1000)
 
@@ -31,7 +32,7 @@ T["the reply cursor is shared across sessions"] = function()
       { { type = "text", text = "two" }, { type = "done" } },
     },
   })
-  sdk.setup({ adapters = { scripted = scripted } })
+  agentsdk.setup({ adapters = { scripted = scripted } })
   local first = sdk.session({ adapter = sdk.adapter("scripted") })
   local second = sdk.session({ adapter = sdk.adapter("scripted") })
 
@@ -41,7 +42,7 @@ end
 
 T["errors when no reply is left"] = function()
   local scripted = test.adapter({ replies = { { { type = "done" } } } })
-  sdk.setup({ adapters = { scripted = scripted } })
+  agentsdk.setup({ adapters = { scripted = scripted } })
   local session = sdk.session({ adapter = sdk.adapter("scripted") })
   session:prompt({ content = "a" }):wait(1000)
 
@@ -64,7 +65,7 @@ T["scripted.responses fills in through setup and sdk.adapter"] = function()
       },
     },
   })
-  sdk.setup({ adapters = { scripted = scripted } })
+  agentsdk.setup({ adapters = { scripted = scripted } })
   local session = sdk.session({
     adapter = sdk.adapter("scripted"),
     on = {

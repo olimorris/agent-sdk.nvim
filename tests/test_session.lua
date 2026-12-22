@@ -1,4 +1,5 @@
-local sdk = require("agentsdk")
+local agentsdk = require("agentsdk")
+local sdk = agentsdk.use({ plugin = "tests" })
 local test = require("agentsdk.test")
 
 local eq = MiniTest.expect.equality
@@ -11,7 +12,7 @@ local DONE = { type = "done" }
 
 local function make(opts, session_opts)
   local scripted = test.adapter(opts)
-  sdk.setup({ adapters = { scripted = scripted } })
+  agentsdk.setup({ adapters = { scripted = scripted } })
   session_opts = session_opts or {}
   session_opts.adapter = sdk.adapter("scripted")
   return scripted, sdk.session(session_opts)
@@ -50,7 +51,7 @@ local ALL = { "text", "reasoning", "tool_call", "usage", "done", "error" }
 local T = MiniTest.new_set({
   hooks = {
     pre_case = function()
-      sdk.setup({ adapters = {} })
+      agentsdk.setup({ adapters = {} })
     end,
   },
 })
@@ -939,7 +940,7 @@ T["handlers run off the fast context"] = function()
       }
     end,
   }
-  sdk.setup({ adapters = { fast = adapter } })
+  agentsdk.setup({ adapters = { fast = adapter } })
   local session = sdk.session({ adapter = sdk.adapter("fast") })
   local seen = {}
   local reply = session
@@ -963,7 +964,7 @@ T["handlers run off the fast context"] = function()
 end
 
 T["a failing connect becomes an error event"] = function()
-  sdk.setup({
+  agentsdk.setup({
     adapters = {
       broken = {
         type = "http",
@@ -984,7 +985,7 @@ T["a failing connect becomes an error event"] = function()
 end
 
 T["a failing request becomes an error event"] = function()
-  sdk.setup({
+  agentsdk.setup({
     adapters = {
       broken = {
         type = "http",
@@ -1006,7 +1007,7 @@ end
 
 T["connects once and closes the connection on session close"] = function()
   local connects, closes = 0, 0
-  sdk.setup({
+  agentsdk.setup({
     adapters = {
       counting = {
         type = "http",
@@ -1035,7 +1036,7 @@ end
 
 T["VimLeavePre closes every connected session"] = function()
   local closes = 0
-  sdk.setup({
+  agentsdk.setup({
     adapters = {
       counting = {
         type = "http",
@@ -1070,14 +1071,14 @@ T["the effective model is the session's or the adapter's"] = function()
   eq(scripted.requests[1].model, "default")
 
   scripted = test.adapter({ model = "default", replies = { { DONE } } })
-  sdk.setup({ adapters = { scripted = scripted } })
+  agentsdk.setup({ adapters = { scripted = scripted } })
   sdk.session({ adapter = sdk.adapter("scripted"), model = "override" }):prompt({ content = "a" }):wait(1000)
   eq(scripted.requests[1].model, "override")
 end
 
 T["the session's mode and thought_level reach the adapter"] = function()
   local scripted = test.adapter({ replies = { { DONE } } })
-  sdk.setup({ adapters = { scripted = scripted } })
+  agentsdk.setup({ adapters = { scripted = scripted } })
   sdk
     .session({ adapter = sdk.adapter("scripted"), mode = "plan", thought_level = "high" })
     :prompt({ content = "a" })
@@ -1095,7 +1096,7 @@ T["the session's tools reach every request of a prompt"] = function()
       { DONE },
     },
   })
-  sdk.setup({ adapters = { scripted = scripted } })
+  agentsdk.setup({ adapters = { scripted = scripted } })
   local session = sdk.session({
     adapter = sdk.adapter("scripted"),
     tools = TOOLS,
@@ -1116,7 +1117,7 @@ end
 T["changing the plugin's tool table after the session starts changes nothing"] = function()
   local tools = vim.deepcopy(TOOLS)
   local scripted = test.adapter({ replies = { { DONE } } })
-  sdk.setup({ adapters = { scripted = scripted } })
+  agentsdk.setup({ adapters = { scripted = scripted } })
   local session = sdk.session({ adapter = sdk.adapter("scripted"), tools = tools })
   tools[1].name = "changed"
   session:prompt({ content = "a" }):wait(1000)
@@ -1124,7 +1125,7 @@ T["changing the plugin's tool table after the session starts changes nothing"] =
 end
 
 T["invalid tools raise when the session is created"] = function()
-  sdk.setup({ adapters = { scripted = test.adapter() } })
+  agentsdk.setup({ adapters = { scripted = test.adapter() } })
   MiniTest.expect.error(function()
     sdk.session({ adapter = sdk.adapter("scripted"), tools = { { name = "read file", description = "d" } } })
   end, "tool 1 needs a name")

@@ -1,5 +1,6 @@
 local fake_acp = dofile("tests/fake_acp.lua")
-local sdk = require("agentsdk")
+local agentsdk = require("agentsdk")
+local sdk = agentsdk.use({ plugin = "tests" })
 
 local eq = MiniTest.expect.equality
 
@@ -40,7 +41,7 @@ end
 
 local function make(opts)
   local adapter = { base = "acp", commands = { default = { "some-agent" } }, defaults = opts.defaults }
-  sdk.setup({ adapters = { agent = adapter }, mcp_servers = opts.servers })
+  agentsdk.setup({ adapters = { agent = adapter }, mcp_servers = opts.servers })
   return sdk.session({ adapter = sdk.adapter("agent"), mcp_servers = opts.names, on = opts.on })
 end
 
@@ -56,7 +57,7 @@ local T = MiniTest.new_set({
     end,
     post_case = function()
       agent.restore()
-      sdk.setup({})
+      agentsdk.setup({})
     end,
   },
 })

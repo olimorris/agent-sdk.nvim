@@ -1,4 +1,5 @@
-local sdk = require("agentsdk")
+local agentsdk = require("agentsdk")
+local sdk = agentsdk.use({ plugin = "tests" })
 local test = require("agentsdk.test")
 
 local eq = MiniTest.expect.equality
@@ -25,7 +26,7 @@ end
 local function make(opts, session_opts, servers)
   opts.capabilities = opts.capabilities or { tools = true }
   local scripted = test.adapter(opts)
-  sdk.setup({ adapters = { scripted = scripted }, mcp_servers = servers or { fake = server() } })
+  agentsdk.setup({ adapters = { scripted = scripted }, mcp_servers = servers or { fake = server() } })
   local defaults = { adapter = sdk.adapter("scripted"), mcp_servers = { "fake" } }
   return scripted, sdk.session(vim.tbl_extend("force", defaults, session_opts or {}))
 end
@@ -49,7 +50,7 @@ local T = MiniTest.new_set({
       path = vim.fn.tempname()
     end,
     post_case = function()
-      sdk.setup({})
+      agentsdk.setup({})
     end,
   },
 })

@@ -13,7 +13,7 @@ local LEGACY = { "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05" }
 
 local CLIENT_INFO = {
   name = "agentsdk.nvim",
-  version = "0.1.0", -- x-release-please-version
+  version = require("agentsdk.version").current,
 }
 
 local UNSUPPORTED_VERSION = -32022

@@ -23,6 +23,17 @@ Use only the API in the [reference](/reference/api). When the plugin needs somet
 
     **Done when** every feature that talks to a model maps to a conversation with all five answered.
   </Step>
+  <Step title="Name the version you're building for">
+    Get the SDK from `use()`, with the plugin's name and the AgentSDK version you're building it for:
+
+    ```lua
+    local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
+    ```
+
+    Never leave `version` out of a published plugin, as [an update can then break it](/installation#say-which-version-you-built-for).
+
+    **Done when** every file that uses the SDK gets it from `use()`, with the same version.
+  </Step>
   <Step title="Add the user's config">
     Add one `adapter` option to the plugin's setup. It takes the adapter's name as a string, or a table with a name and a model:
 
