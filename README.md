@@ -12,10 +12,10 @@ AgentSDK.nvim does that work once. It's an SDK enabling you to connect Neovim pl
 > [!WARNING]
 > AgentSDK is in beta, and the API may change.
 
-**[Read the docs](https://agent-sdk.olimorris.dev)**, or go straight to:
+**[Read the docs](https://agentsdk.olimorris.dev)**, or go straight to:
 
-- [Build a plugin](https://agent-sdk.olimorris.dev/build/quickstart), if you write plugins
-- [Configure adapters](https://agent-sdk.olimorris.dev/configure/adapters), if you use a plugin built on AgentSDK
+- [Build a plugin](https://agentsdk.olimorris.dev/build/quickstart), if you write plugins
+- [Configure adapters](https://agentsdk.olimorris.dev/configure/adapters), if you use a plugin built on AgentSDK
 - [CONTRIBUTING.md](CONTRIBUTING.md), if you want to change the SDK
 
 ## Features
@@ -111,13 +111,13 @@ end
 return M
 ```
 
-Your plugin can also let the user [pick a model](https://agent-sdk.olimorris.dev/configure/adapters#choosing-a-model-in-a-plugin) for it alone.
+Your plugin can also let the user [pick a model](https://agentsdk.olimorris.dev/configure/adapters#choosing-a-model-in-a-plugin) for it alone.
 
-The same code works when the user picks an agent, like Claude Code. To build a full plugin, follow the [chat plugin walkthrough](https://agent-sdk.olimorris.dev/walkthroughs/chat-plugin).
+The same code works when the user picks an agent, like Claude Code. To build a full plugin, follow the [chat plugin walkthrough](https://agentsdk.olimorris.dev/walkthroughs/chat-plugin).
 
 ## Adapters
 
-AgentSDK ships one adapter per API format. Any other provider extends one of them, in your config or in its own plugin. Pull requests that add an adapter are declined. See [supported providers and agents](https://agent-sdk.olimorris.dev/configure/supported) for what works today.
+AgentSDK ships one adapter per API format. Any other provider extends one of them, in your config or in its own plugin. Pull requests that add an adapter are declined. See [supported providers and agents](https://agentsdk.olimorris.dev/configure/supported) for what works today.
 
 ## License
 
