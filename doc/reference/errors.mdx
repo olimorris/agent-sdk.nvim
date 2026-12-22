@@ -1,11 +1,11 @@
 ---
-title: "Errors and how to fix them"
+title: "Errors"
 sidebarTitle: "Errors"
-description: "Every error AgentSDK gives a plugin or its user, where it arrives, what causes it and how to fix it."
+description: "Every error AgentSDK gives a plugin or its user, where it arrives, what causes it, and how to fix it."
 keywords: ["errors", "troubleshooting", "timed out", "curl", "agent exited", "error handler"]
 ---
 
-An error reaches your plugin in one of three ways:
+Look up any error AgentSDK gives your plugin or its user, and how to fix it. An error arrives in one of three ways:
 
 - **Returned**, as `nil, err` from `sdk.adapter()` and `sdk.past_sessions()`, or `false, err` from `setup()` and `session:set_messages()`
 - **In the `error` handler**, as `data.message`, when a prompt or a resume fails
@@ -13,7 +13,7 @@ An error reaches your plugin in one of three ways:
 
 Many start with `AgentSDK:`, left out below. A `...` stands for text that varies. To see what was sent before a failure, turn up the [log](/configure/logging).
 
-## Setting up an adapter
+## Adapter setup
 
 Returned by `sdk.adapter()`. The user fixes these in their `agentsdk.setup()`:
 
@@ -34,7 +34,7 @@ These end the first prompt that needs the credential. See [Credentials](/configu
 | Error | Cause and fix |
 | --- | --- |
 | `could not start curl: ...` | `curl` isn't installed, or isn't on Neovim's `PATH` |
-| `curl: (6) Could not resolve host: ...`, or another `curl:` message | The request never got a reply. Check the network, the adapter's `url` and the [proxy](/configure/adapters#proxy) |
+| `curl: (6) Could not resolve host: ...`, or another `curl:` message | The request never got a reply. Check the network, the adapter's `url`, and the [proxy](/configure/adapters#proxy) |
 | `curl exited with code ...` | The same, when curl gave no message. Look the code up in [curl's manual](https://curl.se/docs/manpage.html#EXIT) |
 | `invalid_request_error: ...`, or another type and message | The provider refused the request, in its own words |
 | `404 error: ...`, or another status | The provider refused the request without a message the SDK can read. The response's body follows. Often the `url` is wrong |
@@ -103,9 +103,9 @@ The rest are bugs in the plugin, so they're raised where the call was made:
 | `... asked for version ...` | Pass a version like `"0.1"`, not a range |
 | `sdk.session() needs an adapter from sdk.adapter()` | Pass the adapter itself, not its name |
 | `adapter has no connect function` | The adapter has no `base`, and no `type` or `connect`. See [Write an adapter](/configure/custom-adapters#write-a-complete-adapter) |
-| `tool "..." needs a description`, or another message about `tools` | Fix the [tool's definition](/reference/tool-calls#giving-the-model-your-tools) |
+| `tool "..." needs a description`, or another message about `tools` | Fix the [tool's definition](/reference/tool-calls#define-tools) |
 | `mcp_servers must be a list of names` | Pass a list, even for one server |
-| `a reply is already in progress` | Wait for `done` or `error` before the next `prompt()`, `ask()`, `resume()` or `set_messages()` |
+| `a reply is already in progress` | Wait for `done` or `error` before the next `prompt()`, `ask()`, `resume()`, or `set_messages()` |
 | `the session is closed` | Start a new session |
 | `sdk.past_sessions() needs an adapter from sdk.adapter()` | Pass the adapter itself, not its name |
 | `session:resume() needs the id of a session from sdk.past_sessions()` | Pass `{ id = ... }` |
@@ -113,7 +113,7 @@ The rest are bugs in the plugin, so they're raised where the call was made:
 
 `session:set_messages()` doesn't raise on an ACP agent. It returns `false` and `an ACP agent owns its history, so the messages were not changed`.
 
-## In tests
+## Tests
 
 | Error | Fix |
 | --- | --- |

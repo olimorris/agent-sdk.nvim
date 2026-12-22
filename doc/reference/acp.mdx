@@ -5,11 +5,11 @@ description: "Which parts of the Agent Client Protocol (ACP) AgentSDK supports: 
 keywords: ["acp", "agent client protocol", "support", "sessions", "slash commands", "plans", "terminals", "elicitation"]
 ---
 
-AgentSDK talks to agents like Claude Code over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP). It covers what a plugin needs to hold a conversation with an agent, but not everything in the protocol. This page lists what's supported, so you know what your plugin can rely on.
+Your plugin can hold a conversation with an agent, like Claude Code, over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP). AgentSDK supports what that needs, but not everything in the protocol. This page lists what's supported, so you know what your plugin can rely on.
 
 AgentSDK uses version 1 of ACP. This page was last checked against version 1.39.0 of its schema, in December 2026. Version 2 is in preview, and isn't supported yet.
 
-## What a plugin can do
+## Features
 
 | Feature | Supported | |
 | --- | --- | --- |
@@ -17,18 +17,18 @@ AgentSDK uses version 1 of ACP. This page was last checked against version 1.39.
 | Send prompts and stop a reply | Yes | See [Sessions](/reference/sessions) |
 | Send images | Partly | Left out of the prompt when the agent can't take them |
 | Stream text and reasoning | Yes | See [Handlers](/reference/api#handlers) |
-| Follow tool calls, including a subagent's | Yes | See [Tool calls](/reference/tool-calls#on-an-acp-agent) |
-| Give the agent your plugin's tools | Partly | Only for an agent that can call them, such as Claude Code and Codex. See [Tool calls](/reference/tool-calls#on-an-acp-agent) |
+| Follow tool calls, including a subagent's | Yes | See [Tool calls](/reference/tool-calls#acp-agents) |
+| Give the agent your plugin's tools | Partly | Only for an agent that can call them, such as Claude Code and Codex. See [Tool calls](/reference/tool-calls#acp-agents) |
 | Answer permission requests | Yes | See [Permissions](/reference/permissions) |
 | Read and write files through the editor | Yes | See [File requests](/reference/files) |
 | Token usage | Yes | The counts for each prompt, in [`usage`](/reference/api#usage) |
 | Connect the agent to MCP servers | Yes | The ones the user [gives your plugin](/configure/mcp-servers), and any in the adapter's [`defaults.mcpServers`](/configure/providers#other-acp-agents) |
 | Add a system prompt | Partly | Only for an agent that accepts one |
-| Set the mode, model and thinking level | Partly | When the session starts, not during it. See [Parameters](/configure/parameters) |
-| List and reopen past sessions | Yes | See [Resuming a past session](/reference/sessions#resuming-a-past-session) |
+| Set the mode, model, and thinking level | Partly | When the session starts, not during it. See [Parameters](/configure/parameters) |
+| List and reopen past sessions | Yes | See [Resume a past session](/reference/sessions#resume-a-past-session) |
 | List the agent's slash commands | No | The user can still type one in a prompt |
 | Show the agent's plan | No | |
-| Show the context window, cost or session title | No | |
+| Show the context window, cost, or session title | No | |
 | Let the agent ask the user a question | No | Permission requests are the only thing an agent can ask |
 | Run commands in the editor's terminal | No | On purpose. See [Terminals](#terminals) |
 
@@ -42,7 +42,7 @@ ACP lets an agent ask the editor to run commands for it. AgentSDK tells every ag
 
 The same list by ACP method, for checking against the [specification](https://agentclientprotocol.com/protocol/v1/overview).
 
-### From AgentSDK to the agent
+### Methods AgentSDK calls
 
 | Method | Supported | |
 | --- | --- | --- |
@@ -63,7 +63,7 @@ The same list by ACP method, for checking against the [specification](https://ag
 | `session/set_config_option` | Partly | When the session starts, and only for options with a list of values |
 | `session/set_mode` | No | The mode is set as a [session config option](https://agentclientprotocol.com/protocol/v1/session-config-options) |
 
-### From the agent to AgentSDK
+### Methods the agent calls
 
 | Method | Supported | |
 | --- | --- | --- |

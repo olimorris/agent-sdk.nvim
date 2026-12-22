@@ -242,8 +242,8 @@ Over HTTP, this needs an adapter that supports tools. Without one, the model nev
 To stay short, this plugin leaves out a few things yours may want:
 
 - **Pages it can't read:** the model says why, and that goes in the buffer like a summary
-- **Asking the user:** a [permission handler](/reference/permissions#asking-the-user) can offer each tool that isn't in `allowed_tools`
-- **Stopping:** use [`session:prompt()`](/reference/sessions#stopping-a-reply), and keep the task it returns
+- **Asking the user:** a [permission handler](/reference/permissions#ask-the-user) can offer each tool that isn't in `allowed_tools`
+- **Stopping:** use [`session:prompt()`](/reference/sessions#stop-a-reply), and keep the task it returns
 
 ## Next steps
 
