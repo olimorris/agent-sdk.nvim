@@ -357,7 +357,7 @@ T["a tool call keeps its name when an update sends null, and has none when the a
     agent.update({ sessionUpdate = "tool_call", toolCallId = "t2", title = "Read b.lua", name = vim.NIL })
     finish(message)
   end
-  local reply = make():prompt("hi"):wait(1000)
+  local reply = make():prompt({ content = "hi" }):wait(1000)
 
   eq({ reply.tool_calls[1].name, reply.tool_calls[2].name }, { "Read", nil })
 end
