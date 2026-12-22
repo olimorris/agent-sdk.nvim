@@ -137,10 +137,10 @@ Tool calls are passed straight through to the plugin's `on.request.tool_call` ha
 
 ## Adapters
 
-- Port CodeCompanion's clients and adapters, keeping its structure and names, and drop what the SDK doesn't need ([0014](adr/0014-transports-and-adapters-are-ports-of-codecompanion.md))
+- Port CodeCompanion's clients and adapters, keeping its structure and names, and drop what the SDK doesn't need ([0027](adr/0027-transports-and-adapters-port-codecompanion.md))
 - The ACP client follows CodeCompanion's flow with leaner code and its own names. Each file's header names the CodeCompanion file it came from
 - HTTP adapters use CodeCompanion's nested handlers (`lifecycle`, `request`, `response`, `tools`). Built-ins ship no `schema`: a default `model`, a `models` map with per-model flags, and plain `parameters`. A user can still add a `schema`
-- One adapter per API format, and every other provider extends one ([0015](adr/0015-one-adapter-per-api-format.md))
+- One adapter per API format, and every other provider extends one ([0026](adr/0026-one-adapter-per-api-format-plus-extensions.md))
 - Each API's mapping from the shared parameters (`mode`, `model`, `thought_level`) to its own fields is a data file in `lua/agentsdk/adapters/parameters/`, with a link to the vendor's docs for every field. An adapter calls `parameters.translate()` in `build_parameters`, and a new API format adds a file there
 - HTTP: Anthropic, OpenAI Chat Completions, OpenAI Responses and Gemini (its Interactions API) are built. Copilot is built as a shipped extension of `openai` in `lua/agentsdk/extensions/copilot.lua`, which hands the format work to the `openai` and `openai_responses` handlers, picking one per request in `setup`
 - ACP: one `acp` adapter in CodeCompanion's ACP adapter shape (`commands`, `defaults`, `handlers`). Agents like Claude Code are the user's config extending it, with a Configure page each ([0017](adr/0017-one-acp-adapter.md)). The `initialize` params live in `initialize`, which CodeCompanion calls `parameters`

@@ -2,7 +2,7 @@
 date: 2026-11-17
 topics: ["adapters"]
 paths: ["lua/agentsdk/adapters/init.lua", "doc/configure/adapters.mdx"]
-amended_by: [22]
+amended_by: [22, 26]
 ---
 # Adapters name their base instead of calling extend()
 
