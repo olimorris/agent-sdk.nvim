@@ -10,7 +10,7 @@ The SDK ships one `acp` adapter, and every agent, like Claude Code, Codex or Gem
 
 CodeCompanion ships an adapter per agent, but each one differs from the others only in that config. The only code, in Claude Code's adapter, decided whether to sign in. The SDK makes that generic: it calls `authenticate` only with the method the user set in `defaults.auth_method`, and otherwise lets the agent sign in with what it has. When an agent then refuses to start a session, the error lists the agent's auth methods.
 
-This settles the open question in [0015](0015-one-adapter-per-api-format.md): ACP agents follow the same rule as HTTP providers.
+This settles the open question in [0015](superseded/0015-one-adapter-per-api-format.md): ACP agents follow the same rule as HTTP providers.
 
 ## Considered options
 

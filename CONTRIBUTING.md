@@ -47,7 +47,7 @@ The tests need no API keys or agents.
 [AGENTS.md](AGENTS.md) holds the rules for people and coding agents alike. The three that decide most reviews:
 
 - **HTTP and ACP are interchangeable.** A plugin's code must work unchanged on either ([ADR 0003](doc/adr/0003-one-session-api-for-http-and-acp.md))
-- **No new adapters.** The SDK ships one adapter per API format, and every other provider extends one of them. If an extension can't do what you need, a pull request that makes the base adapter more extensible is welcome ([ADR 0015](doc/adr/0015-one-adapter-per-api-format.md))
+- **No new adapters.** The SDK ships one adapter per API format, and every other provider extends one of them. If an extension can't do what you need, a pull request that makes the base adapter more extensible is welcome ([ADR 0026](doc/adr/0026-one-adapter-per-api-format-plus-extensions.md))
 - **One term per concept.** Code, docs, and pull requests use the terms in the [glossary](doc/GLOSSARY.md)
 
 ## Open a pull request
