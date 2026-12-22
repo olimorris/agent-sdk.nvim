@@ -11,6 +11,9 @@ M.SERVER = "agentsdk"
 
 local MCP_VERSION = "2026-07-28"
 
+-- Claude Code drops a call that hasn't responded within a minute, or that then goes quiet for five
+M.PROGRESS_MS = 30000
+
 ---@param agent_info table The agent's `initialize` result
 ---@return boolean
 function M.supported(agent_info)
@@ -64,6 +67,38 @@ function M.answer(opts)
     return { error = { code = -32601, message = "Method not found: " .. opts.method } }
   end
   return { result = result }
+end
+
+---Report progress until a tool call is answered, so the agent keeps waiting
+---@param opts { notify: fun(message: table), params: table }
+---@return fun() stop
+function M.keep_alive(opts)
+  local meta = opts.params.params._meta
+  local token = type(meta) == "table" and meta.progressToken
+  if token == nil or token == false or token == vim.NIL then
+    return function() end
+  end
+
+  local progress = 0
+  local timer = assert(vim.uv.new_timer())
+  local function report()
+    progress = progress + 1
+    opts.notify({
+      serverId = opts.params.serverId,
+      requestId = opts.params.requestId,
+      method = "notifications/progress",
+      params = { progressToken = token, progress = progress },
+    })
+  end
+  report()
+  -- A timer still runs while `vim.fn.confirm()` blocks Neovim
+  timer:start(M.PROGRESS_MS, M.PROGRESS_MS, report)
+
+  return function()
+    if not timer:is_closing() then
+      timer:close()
+    end
+  end
 end
 
 ---Build the outcome of a `tools/call`

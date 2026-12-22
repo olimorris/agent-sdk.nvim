@@ -239,12 +239,19 @@ end
 function Prompt:on_tool(opts)
   local id, params = opts.id, opts.params
   local answered = false
+  local stop = tools.keep_alive({
+    notify = function(message)
+      self.connection:notify({ method = METHODS.MCP_MESSAGE, params = message })
+    end,
+    params = params,
+  })
   local function answer(content, is_error)
     if answered then
       return
     end
     answered = true
     self._requests[id] = nil
+    stop()
     self.connection:respond({ id = id, result = tools.outcome({ content = content, is_error = is_error }) })
   end
   local function fail(message)
