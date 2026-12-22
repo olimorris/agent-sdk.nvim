@@ -19,7 +19,7 @@ Returned by `sdk.adapter()`. The user fixes these in their `agentsdk.setup()`:
 
 | Error | Fix |
 | --- | --- |
-| `no adapter named "..."` | Add an adapter by that name, or correct the name given to the plugin. A name like `table: 0x...` means the plugin passed on a [`{ name, model }` table](/configure/adapters#choosing-a-model-in-a-plugin) without unpacking it |
+| `no adapter named "..."` | Add an adapter by that name, or correct the name given to the plugin. A name like `table: 0x...` means the plugin passed on a [`{ name, model }` table](/configure/adapters#let-the-user-pick-a-model) without unpacking it |
 | `adapter "..." has the base "...", which isn't a built-in adapter` | Set `base` to one of the [built-in adapters](/configure/adapters#built-in-adapters) |
 | `adapter "..." must be a table or the name of a built-in adapter` | Give the adapter a table or a string |
 
@@ -27,7 +27,7 @@ Returned by `sdk.adapter()`. The user fixes these in their `agentsdk.setup()`:
 
 ## Credentials
 
-These end the first prompt that needs the credential. See [Credentials](/configure/credentials#when-it-fails).
+These end the first prompt that needs the credential. See [Credentials](/configure/credentials#troubleshooting).
 
 ## HTTP adapters
 
@@ -71,7 +71,7 @@ These end the session's first prompt. The user fixes them in their `agentsdk.set
 | `MCP server "..." needs allowed_tools to be a list` | Give it a list of tool names |
 | `an MCP server can't be named "agentsdk"` | Give the server another name |
 
-A server that can't start isn't an error. See [If tools are missing](/configure/mcp-servers#if-tools-are-missing).
+A server that can't start isn't an error. See [Troubleshooting](/configure/mcp-servers#troubleshooting).
 
 ## Past sessions
 

@@ -44,7 +44,7 @@ Use only the API in the [reference](/reference/api). When the plugin needs somet
 
     The name is the one the user gave the adapter in `agentsdk.setup()`. API keys, URLs and adapter definitions live there, so your plugin's config holds only the name and the model. If conversations need different adapters, give each its own option with the same shape. In the plugin's README, show the user both forms and link to [Configure adapters](/configure/adapters).
 
-    `sdk.adapter()` takes only the name, so [unpack the table](/configure/adapters#choosing-a-model-in-a-plugin) in your plugin.
+    `sdk.adapter()` takes only the name, so [unpack the table](/configure/adapters#let-the-user-pick-a-model) in your plugin.
 
     If the model could use tools from the user's [MCP servers](/configure/mcp-servers), add an `mcp_servers` option too. It takes a list of names, which you pass to `sdk.session()` as `mcp_servers`. Leave it empty by default, unless the plugin can't work without a server.
 

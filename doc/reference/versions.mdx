@@ -57,7 +57,7 @@ When two plugins ask you to pin different versions, pin the newer one. The older
 
 ## How it's checked
 
-Each version that adds to the API or changes it has a **contract**: tests that use AgentSDK as a plugin built for that version does. They cover both transports, the user's config, custom adapters and saved sessions.
+Each version that adds to the API or changes it has a **contract**: tests that use AgentSDK as a plugin built for that version does. They cover both transports, the user's config, custom adapters, and past sessions.
 
 Once a version is released, its contract is frozen. Every change to AgentSDK is tested against every contract, and fails if it breaks one. A contract is only removed when support for its version ends.
 

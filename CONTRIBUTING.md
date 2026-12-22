@@ -1,7 +1,7 @@
 # Contributing
 
 > [!IMPORTANT]
-> We don't accept pull requests that add an adapter. To support another provider or agent, [extend a built-in adapter](https://agentsdk.olimorris.dev/configure/adapters#extending-an-adapter) in your config, or [publish an adapter](https://agentsdk.olimorris.dev/configure/custom-adapters) as its own plugin.
+> We don't accept pull requests that add an adapter. To support another provider or agent, [extend a built-in adapter](https://agentsdk.olimorris.dev/configure/adapters#extend-an-adapter) in your config, or [publish an adapter](https://agentsdk.olimorris.dev/configure/custom-adapters) as its own plugin.
 
 ## Set up
 
@@ -46,6 +46,7 @@ The tests need no API keys or agents.
 | `doc/**/*.mdx` | The docs site |
 | `doc/agentsdk.txt` | The vimdoc. Generated, so edit the docs site's pages instead |
 | `doc/GLOSSARY.md` | The terms to use in code, docs, and pull requests |
+| `doc/STYLE.md` | How to write the docs |
 | `doc/DESIGN.md` | How the SDK is designed |
 | `doc/adr/` | Why it's designed that way. `python3 doc/adr/adr.py find <path>` lists the decisions behind a file |
 
@@ -77,9 +78,9 @@ A contract uses only what the docs promise, never the SDK's internals. The reaso
 ## Open a pull request
 
 1. Add a test for new behaviour
-2. Update the docs in the same pull request when the public API changes, in `doc/reference/`, and in `doc/transports.mdx` when HTTP and ACP differ
+2. Update the docs in the same pull request when the public API changes, in `doc/reference/`, and in `doc/transports.mdx` when HTTP and ACP differ. Follow the [style guide](doc/STYLE.md)
 3. Run `make format`, `make lint`, `make check_contracts` and `make test`. GitHub Actions checks all four
-4. Run `make lint_docs` if you edited the docs, until it reports 0 errors and 0 warnings
+4. Run `make lint_docs` if you edited the docs, until it reports 0 errors and 0 warnings. GitHub Actions checks this too
 5. If it adds to the API or changes it, follow [Change the API](#change-the-api)
 6. Title it like the existing commits: `feat: ...`, `fix: ...`, `docs: ...` or `test: ...`
 7. Fill in the pull request template, including how you used AI. If a coding agent opens the pull request, tell it to use `.github/pull_request_template.md`

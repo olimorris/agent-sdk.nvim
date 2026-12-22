@@ -5,7 +5,7 @@ description: "Set up an MCP server once in AgentSDK, choose which plugins get it
 keywords: ["mcp", "mcp server", "model context protocol", "tools", "allowed_tools", "stdio", "permissions"]
 ---
 
-An MCP server is a program that offers tools to an LLM or agent, such as reading a web page or querying a database. You set each one up once in AgentSDK, then choose which plugins get it. It works with HTTP adapters and ACP agents.
+An MCP server gives an LLM or agent more tools, such as reading a web page or querying a database. Set each server up once in AgentSDK, then choose which plugins get it. It works with HTTP adapters and ACP agents.
 
 First, define the server in your own config:
 
@@ -57,15 +57,15 @@ An agent decides for itself when to ask. In some modes it runs any tool without 
 
 ## Credentials
 
-`env` takes the same values as an adapter's, so a credential can come from an environment variable, a file or a password manager. See [Credentials](/configure/credentials#where-a-credential-can-live). A plugin never sees them.
+`env` takes the same values as an adapter's, so a credential can come from an environment variable, a file, or a password manager. See [Credentials](/configure/credentials#credential-sources). A plugin never sees them.
 
-## Servers for one agent
+## Give a server to one agent
 
 To give a server to an agent in every plugin, put it in the adapter's [`defaults.mcpServers`](/configure/providers#other-acp-agents) instead. That takes ACP's format and has no `allowed_tools`. If both have a server with the same name, the one in `mcp_servers` is used.
 
-## If tools are missing
+## Troubleshooting
 
-A server that can't start doesn't stop the reply. The model answers without its tools, and the [log](/configure/logging) says why. Check that:
+If a server's tools are missing, the server may not have started. That doesn't stop the reply. The model answers without its tools, and the [log](/configure/logging) says why. Check that:
 
 - The command runs in a terminal, and is on Neovim's `PATH`
 - The server has had time to download, if it's started with `uvx` or `npx`. Run it once in a terminal first, or raise `timeout`

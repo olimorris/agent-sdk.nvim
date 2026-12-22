@@ -33,3 +33,18 @@ jobs:
 
       - name: Run tests
         run: make test
+
+  docs:
+    runs-on: ubuntu-latest
+    env:
+      VALE_VERSION: 3.32.0
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Vale
+        run: |
+          curl -fsSL "https://github.com/vale-cli/vale/releases/download/v${VALE_VERSION}/vale_${VALE_VERSION}_Linux_64-bit.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin vale
+
+      - name: Lint the docs
+        run: make lint_docs

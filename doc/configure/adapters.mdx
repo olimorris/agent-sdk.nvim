@@ -1,20 +1,20 @@
 ---
-title: "Configure adapters and credentials"
+title: "Configure adapters"
 sidebarTitle: "Adapters"
-description: "Set up LLM and agent adapters once in AgentSDK, store API keys in environment variables, files or a password manager, and pick an adapter by name."
+description: "Set up LLM and agent adapters once in AgentSDK, store API keys in environment variables, files, or a password manager, and pick an adapter by name."
 keywords: ["adapters", "setup", "credentials", "api key", "env", "1password"]
 ---
 
-Your plugin never chooses an adapter. Your users set up their adapters once, in AgentSDK, then tell your plugin which one to use by name.
+Set up each provider or agent once, as an adapter, and every plugin built on AgentSDK can use it. You choose which adapter each plugin gets.
 
 ```mermaid
 flowchart LR
-    A["The user's config<br/>agentsdk.setup()"] -->|"defines anthropic<br/>and claude_code"| B["AgentSDK"]
-    A -->|"adapter = #quot;anthropic#quot;"| C["Your plugin"]
+    A["Your config<br/>agentsdk.setup()"] -->|"defines anthropic<br/>and claude_code"| B["AgentSDK"]
+    A -->|"adapter = #quot;anthropic#quot;"| C["The plugin"]
     C -->|"sdk.adapter(#quot;anthropic#quot;)"| B
 ```
 
-First, the user sets up their adapters in their own config:
+First, set up your adapters in your Neovim config:
 
 ```lua
 require("agentsdk").setup({
@@ -33,18 +33,17 @@ require("agentsdk").setup({
 })
 ```
 
-Then, in the same config, they set up your plugin and name the adapter it should use:
+Then, in the same config, set up the plugin and name the adapter it should use:
 
 ```lua
--- The user picks their anthropic adapter for your plugin
 require("your_plugin").setup({ adapter = "anthropic" })
 ```
 
-Your plugin takes that name and [resolves it](/walkthroughs/chat-plugin) with `sdk.adapter()`. Another plugin can use the user's `claude_code` adapter at the same time.
+Another plugin can use your `claude_code` adapter at the same time.
 
-The key is the user's name for the adapter. `base` names the built-in adapter it starts from, and the rest of the table overrides any part of it. A string, like `anthropic = "anthropic"`, uses a built-in adapter as it ships.
+The key, like `claude_code`, is your name for the adapter. `base` names the built-in adapter it starts from, and the rest of the table overrides any part of it. A string, like `anthropic = "anthropic"`, uses a built-in adapter as it ships.
 
-A plugin never adds an adapter itself. A user adds a third-party adapter in their own setup:
+A plugin never adds an adapter itself. To use a third-party adapter, add it to your own setup:
 
 ```lua
 require("agentsdk").setup({
@@ -54,7 +53,7 @@ require("agentsdk").setup({
 })
 ```
 
-A third-party adapter is a table like any other, so it can set `base` too, and build on `openai` for example. To publish one, see [Write an adapter](/configure/custom-adapters).
+A third-party adapter is a table like any other, so it can have a `base` too, such as `openai`. To publish one, see [Write an adapter](/configure/custom-adapters).
 
 ## Built-in adapters
 
@@ -81,11 +80,11 @@ anthropic = {
 },
 ```
 
-See [Parameters](/configure/parameters#parameters) for what each key becomes on each adapter.
+See [Parameters](/configure/parameters#shared-parameters) for what each key becomes on each adapter.
 
-## Extending an adapter
+## Extend an adapter
 
-A provider that speaks a built-in adapter's format extends that adapter. Most only need a URL, a key and their models:
+A provider that speaks a built-in adapter's format extends that adapter. Most only need a URL, a key, and their models:
 
 ```lua
 require("agentsdk").setup({
@@ -128,7 +127,7 @@ The `openai` adapter, and any adapter that extends it with no `models` or an emp
 
 Setting `models` turns the fetching off, unless it's empty. `models = {}` lists no models until the fetch fills the list. That suits a provider whose models depend on the machine, like [Ollama](/configure/providers#ollama). To fetch with your own models listed, set your own fetcher in `handlers.lifecycle.fetch_models`. It's an async function that takes the adapter and returns a list of model IDs, or `nil` on failure.
 
-### Going further
+### Override a handler
 
 When a provider's format differs from the base, override the handlers that differ. When nothing the SDK ships is close, write the whole adapter. See [Write an adapter](/configure/custom-adapters).
 
@@ -144,7 +143,7 @@ See [Credentials](/configure/credentials) for every form, when they're read, and
 
 ## Proxy
 
-To send every HTTP adapter request through a proxy, set `http` once in `setup()`:
+To send every HTTP adapter's requests through a proxy, set `http` once in `setup()`:
 
 ```lua
 require("agentsdk").setup({
@@ -158,7 +157,11 @@ require("agentsdk").setup({
 
 These become curl's `--proxy` and `--insecure` flags. They apply only to HTTP adapters. ACP agents make their own requests, so they need their own proxy settings, for example in the agent's environment.
 
-## Choosing a model in a plugin
+## For plugin authors
+
+Take an `adapter` option from the user, and resolve the name they give with `sdk.adapter()`. The [chat plugin walkthrough](/walkthroughs/chat-plugin) shows how.
+
+### Let the user pick a model
 
 Your plugin's `adapter` option can also take a table, so the user can pick a model for your plugin alone. Your plugin supports this itself, as `sdk.adapter()` only takes a name:
 

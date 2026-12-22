@@ -1,17 +1,20 @@
 ---
 title: "Set up a provider or agent"
 sidebarTitle: "Providers and agents"
-description: "Copy-ready AgentSDK setups for Anthropic, Claude Code, Codex, Gemini, Gemini CLI, GitHub Copilot, Ollama, OpenAI Chat Completions and Responses, OpenCode, OpenRouter, OpenAI-compatible providers and any other ACP agent."
+description: "Copy-ready AgentSDK setups for Anthropic, Claude Code, Codex, Gemini, Gemini CLI, GitHub Copilot, Ollama, OpenAI Chat Completions and Responses, OpenCode, OpenRouter, OpenAI-compatible providers, and any other ACP agent."
 keywords: ["acp", "anthropic", "api key", "claude code", "claude-agent-acp", "codex", "codex-acp", "copilot", "deepseek", "gemini", "gemini cli", "github copilot", "google", "ollama", "openai", "opencode", "openrouter", "responses", "setup"]
 ---
 
-Each setup below goes in `require("agentsdk").setup({ adapters = { ... } })`. They all take the same shape. [Credentials](/configure/credentials) go in `env`, and everything else, like the model, how hard it thinks, or any setting the provider or agent accepts, goes in `parameters`. See [parameters](/configure/parameters#parameters) for how each key reaches each provider.
+Copy the setup for your provider or agent into `require("agentsdk").setup({ adapters = { ... } })`. They all take the same shape:
+
+- **`env`** holds [credentials](/configure/credentials)
+- **`parameters`** holds everything else, like the model, how hard it thinks, or any setting the provider or agent accepts. See [Parameters](/configure/parameters) for how each key reaches each provider
 
 You can hand this page to your coding agent to set it up for you.
 
 ## Anthropic
 
-Reads your key from `ANTHROPIC_API_KEY`, so if that's set, `anthropic = "anthropic"` is enough:
+Calls Anthropic's [Messages API](https://platform.claude.com/docs/en/api/messages). Reads your key from `ANTHROPIC_API_KEY`, so if that's set, `anthropic = "anthropic"` is enough:
 
 ```lua
 anthropic = {
@@ -73,7 +76,7 @@ parameters = {
 
 Claude Code decides these values, so they change with its version. A value it doesn't offer ends the prompt in an error that lists the ones it does.
 
-Claude Code reads files, writes files and runs commands itself, behind permission requests that the plugin answers. It works from disk, so it doesn't see unsaved changes unless your plugin supplies [file handlers](/reference/files).
+Claude Code reads files, writes files, and runs commands itself, behind permission requests that the plugin answers. It works from disk, so it doesn't see unsaved changes unless the plugin supplies [file handlers](/reference/files).
 
 ## Codex
 
@@ -131,7 +134,7 @@ Codex decides these values, so they change with its version and your account. A 
 - **`agent`** asks only for actions Codex flags as unsafe
 - **`agent-full-access`** never asks
 
-Codex reads files, writes files and runs commands itself, inside its sandbox and behind permission requests that the plugin answers. It works from disk, so it doesn't see unsaved changes unless your plugin supplies [file handlers](/reference/files).
+Codex reads files, writes files, and runs commands itself, inside its sandbox and behind permission requests that the plugin answers. It works from disk, so it doesn't see unsaved changes unless the plugin supplies [file handlers](/reference/files).
 
 ## Gemini
 
@@ -199,9 +202,9 @@ Gemini CLI doesn't offer its options in a form `parameters` can set, so leave `p
 commands = { default = { "gemini", "--acp", "--model", "gemini-2.5-pro", "--approval-mode", "auto_edit" } },
 ```
 
-`--approval-mode` takes `default`, `auto_edit` or `yolo`. Gemini CLI also reads both from its `settings.json`.
+`--approval-mode` takes `default`, `auto_edit`, or `yolo`. Gemini CLI also reads both from its `settings.json`.
 
-Gemini CLI reads files, writes files and runs commands itself, behind permission requests that the plugin answers. It works from disk, so it doesn't see unsaved changes unless your plugin supplies [file handlers](/reference/files).
+Gemini CLI reads files, writes files, and runs commands itself, behind permission requests that the plugin answers. It works from disk, so it doesn't see unsaved changes unless the plugin supplies [file handlers](/reference/files).
 
 ## GitHub Copilot
 
@@ -222,13 +225,13 @@ copilot = {
 },
 ```
 
-On a session's first prompt it asks Copilot which models your plan offers, and lists those with `auto`. A model's entry says whether it takes Chat Completions or Responses, and whether it can stream, call tools and take images. Each request goes in the model's format, and leaves out what the model can't do.
+On a session's first prompt it asks Copilot which models your plan offers, and lists those with `auto`. A model's entry says whether it takes Chat Completions or Responses, and whether it can stream, call tools, and take images. Each request goes in the model's format, and leaves out what the model can't do.
 
 If you aren't signed in, the first prompt ends in an error that says no Copilot token was found. If you've used up your plan's quota, the prompt ends in the error `Your Copilot quota has been exceeded for this conversation`.
 
 ## Ollama
 
-[Ollama](https://ollama.com) speaks OpenAI's Chat Completions format, so it extends `openai`:
+Calls [Ollama](https://ollama.com), which runs models on your own machine. It accepts OpenAI's Chat Completions format, so it extends `openai`:
 
 ```lua
 ollama = {
@@ -247,7 +250,7 @@ ollama = {
 
 ## OpenAI
 
-Reads your key from `OPENAI_API_KEY`, so if that's set, `openai = "openai"` is enough:
+Calls OpenAI's [Chat Completions API](https://platform.openai.com/docs/api-reference/chat). Reads your key from `OPENAI_API_KEY`, so if that's set, `openai = "openai"` is enough:
 
 ```lua
 openai = {
@@ -264,7 +267,7 @@ Without a `model`, it uses `gpt-4.1`. On a session's first prompt it asks OpenAI
 
 ## OpenAI Responses
 
-Talks to OpenAI's [Responses API](https://platform.openai.com/docs/api-reference/responses) instead of Chat Completions. It reads your key from `OPENAI_API_KEY` too, so `openai_responses = "openai_responses"` is enough:
+Calls OpenAI's [Responses API](https://platform.openai.com/docs/api-reference/responses) instead of Chat Completions. Reads your key from `OPENAI_API_KEY` too, so `openai_responses = "openai_responses"` is enough:
 
 ```lua
 openai_responses = {
@@ -328,11 +331,11 @@ parameters = {
 
 OpenCode decides these values, so they change with its version and the providers you've signed in to. A value it doesn't offer ends the prompt in an error that lists the ones it does. `build` can edit files. `plan` can't, but it can still run commands that your permissions allow.
 
-OpenCode reads files, writes files and runs commands itself. It works from disk and doesn't use a plugin's `read_file` handler, so it never sees unsaved changes.
+OpenCode reads files, writes files, and runs commands itself. It works from disk and doesn't use a plugin's `read_file` handler, so it never sees unsaved changes.
 
 ## OpenRouter
 
-[OpenRouter](https://openrouter.ai) speaks OpenAI's Chat Completions format, so it extends `openai`:
+Calls [OpenRouter](https://openrouter.ai), which serves models from many providers. It accepts OpenAI's Chat Completions format, so it extends `openai`:
 
 ```lua
 openrouter = {
@@ -360,7 +363,7 @@ openrouter = {
 ```
 
 - **`models`** lists the [model IDs](https://openrouter.ai/models) to offer, as `vendor/model`. OpenRouter serves hundreds, so list the ones you use
-- **`parameters.models`** are [fallback models](https://openrouter.ai/docs/guides/routing/model-fallbacks). If `model` is down, rate-limited or refuses the request, OpenRouter tries these in order
+- **`parameters.models`** are [fallback models](https://openrouter.ai/docs/guides/routing/model-fallbacks). If `model` is down, rate-limited, or refuses the request, OpenRouter tries these in order
 - **`parameters.provider`** sets [provider routing](https://openrouter.ai/docs/features/provider-routing): which providers serve the model, and in what order. `sort = "throughput"` picks the fastest. Leave it out to let OpenRouter balance on price and uptime
 - **`build_body`** sends a [session ID](https://openrouter.ai/docs/guides/best-practices/prompt-caching). OpenRouter keeps a session's requests on the same provider, which helps its prompt cache, and groups them in the Sessions view of its logs. The ID is the same for every prompt in one session and different for each new session
 
@@ -368,7 +371,7 @@ Every key in `parameters` that the adapter doesn't translate reaches OpenRouter 
 
 ## Other providers
 
-A provider that accepts OpenAI's Chat Completions format extends `openai` with its URL, key and models:
+A provider that accepts OpenAI's Chat Completions format extends `openai` with its URL, key, and models:
 
 ```lua
 deepseek = {
@@ -385,7 +388,7 @@ deepseek = {
 
 Setting `models` gives the adapter exactly that list. Leave it out and the adapter asks the provider instead, at its `/models` endpoint, here `https://api.deepseek.com/models`. See [Models](/configure/adapters#models).
 
-When a provider's format differs from OpenAI's, override a handler. See [extending an adapter](/configure/adapters#extending-an-adapter).
+When a provider's format differs from OpenAI's, override a handler. See [Write an adapter](/configure/custom-adapters#override-a-handler).
 
 ## Other ACP agents
 
@@ -420,7 +423,9 @@ AgentSDK: the agent couldn't start a session: Authentication required. If the ag
 
 `defaults.mcpServers` gives the agent an MCP server in every plugin, in [ACP's format](https://agentclientprotocol.com/protocol/session-setup#mcp-servers). To choose which plugins get a server, or to use it over HTTP, see [MCP servers](/configure/mcp-servers). `defaults.timeout` is how long to wait for the agent to answer, in milliseconds, and defaults to `20000`.
 
-## If an agent doesn't start
+## Troubleshooting
+
+If an agent doesn't start, the first prompt ends in one of these errors:
 
 | Error | Fix |
 | --- | --- |

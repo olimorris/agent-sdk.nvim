@@ -1,17 +1,11 @@
 ---
-title: "Parameters"
+title: "Configure parameters"
 sidebarTitle: "Parameters"
-description: "How AgentSDK's adapters line up across HTTP and ACP: the shared parameters, what each becomes for Anthropic, Gemini, OpenAI and ACP agents, and how a session overrides them."
+description: "How AgentSDK's adapters line up across HTTP and ACP: the shared parameters, what each becomes for Anthropic, Gemini, OpenAI, and ACP agents, and how a session overrides them."
 keywords: ["acp", "adapters", "mode", "model", "parameters", "reasoning effort", "session config options", "thought_level"]
 ---
 
-An adapter connects AgentSDK to a model or agent. An HTTP adapter like `anthropic`, `gemini` or `openai` calls a provider's API. The `acp` adapter runs an agent like Claude Code and talks to it over [ACP](https://agentclientprotocol.com). Users set adapters up once, in [Configure](/configure/adapters), and plugins use them by name.
-
-Both kinds take their settings in the same shape, so a user's config and a plugin's code read the same whichever kind sits behind them.
-
-## Parameters
-
-`parameters` sets how an adapter behaves, the same way for HTTP adapters and ACP agents. Three keys mean the same thing everywhere:
+Parameters set the model, how hard it thinks, and anything else an adapter sends. Put them in an adapter's `parameters`. Three keys mean the same thing for every HTTP adapter and ACP agent:
 
 ```lua
 parameters = {
@@ -20,6 +14,10 @@ parameters = {
   thought_level = "high",
 }
 ```
+
+## Shared parameters
+
+Each adapter turns the shared keys into its own provider's or agent's setting:
 
 | Key | ACP agent | `anthropic` | `gemini` | `openai` | `openai_responses` |
 | --- | --- | --- | --- | --- | --- |
@@ -32,13 +30,13 @@ The names come from ACP. On an ACP agent, `parameters` are the agent's [session 
 
 On an HTTP adapter, `parameters` are the request body. The adapter turns `thought_level` into the provider's own field, and drops it for a model that can't reason. A `thought_level` of `"default"` keeps the model's own default. Every other key goes to the provider unchanged, so `temperature` or `top_p` work only where the provider accepts them.
 
-Each column comes from a mapping file in [`lua/agentsdk/adapters/parameters/`](https://github.com/olimorris/agentsdk.nvim/tree/main/lua/agentsdk/adapters/parameters), one per API, which links every field to the vendor's documentation. A test checks this table against those files.
+Each column comes from a mapping file in [`lua/agentsdk/adapters/parameters/`](https://github.com/olimorris/agentsdk.nvim/tree/main/lua/agentsdk/adapters/parameters), one per API, which links every field to the provider's documentation. A test checks this table against those files.
 
-Each agent and provider decides which values it accepts. `"high"` works for Claude Code, Anthropic, Gemini and OpenAI, but `"xhigh"` only works for some of them. An ACP agent ends the prompt in an error that lists its values. An HTTP provider returns its own error.
+Each agent and provider decides which values it accepts. `"high"` works for Claude Code, Anthropic, Gemini, and OpenAI, but `"xhigh"` only works for some of them. An ACP agent ends the prompt in an error that lists its values. An HTTP provider returns its own error.
 
-## Setting them per session
+## For plugin authors
 
-A plugin can set `mode`, `model` and `thought_level` for one session. Each replaces the user's value in `parameters` for that session only:
+Your plugin can set `mode`, `model`, and `thought_level` for one session. Each replaces the user's value in `parameters` for that session only:
 
 ```lua
 local session = sdk.session({

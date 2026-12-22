@@ -38,7 +38,9 @@ lint_docs: .vale/styles/Microsoft
 		mkdir -p .vale/docs/$$(dirname $$file); \
 		sed -E -e 's/^ +//' -e 's/^<\/?[A-Z][^>]*>$$//' $$file > .vale/docs/$$file; \
 	done
-	@cd .vale/docs && vale --config ../../.vale.ini .
+	@# Vale only fails on errors, so check for warnings too
+	@cd .vale/docs && out=$$(vale --no-color --config ../../.vale.ini .); echo "$$out"; \
+		echo "$$out" | grep -q ' 0 errors, 0 warnings'
 
 .vale/styles/Microsoft:
 	vale sync
