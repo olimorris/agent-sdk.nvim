@@ -14,7 +14,7 @@ This replaces the second paragraph of [0012](0012-adapters-start-from-codecompan
 ## Consequences
 
 - The docs show how to extend an adapter, including overriding handlers, with Ollama and OpenRouter as examples
-- An adapter for a popular provider can live in its own plugin, and later in an Agent SDK organisation, without a pull request to this repo
+- An adapter for a popular provider can live in its own plugin, and later in an AgentSDK organisation, without a pull request to this repo
 - ACP agents follow the same rule, from one `acp` adapter. See [0017](0017-one-acp-adapter.md)
 
 ## Amendment: The SDK ships extensions

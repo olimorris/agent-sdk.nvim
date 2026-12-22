@@ -1,5 +1,8 @@
 # Contributing
 
+> [!IMPORTANT]
+> We don't accept pull requests that add an adapter. To support another provider or agent, [extend a built-in adapter](https://agent-sdk.olimorris.dev/configure/adapters#extending-an-adapter) in your config, or [publish an adapter](https://agent-sdk.olimorris.dev/configure/custom-adapters) as its own plugin.
+
 ## Set up
 
 You need Neovim 0.13 or later, plus a tool for each kind of change:
@@ -30,20 +33,22 @@ The tests need no API keys or agents.
 | `lua/agent_sdk/http/` | The HTTP transport |
 | `lua/agent_sdk/acp/` | The ACP transport |
 | `lua/agent_sdk/adapters/` | The built-in adapters, and how a user's config resolves to one |
-| `lua/agent_sdk/extensions/` | Vendor extensions of the built-in adapters |
+| `lua/agent_sdk/extensions/` | Extensions that ship with AgentSDK, like GitHub Copilot |
 | `lua/agent_sdk/test.lua` | The scripted test adapter that plugin authors use |
 | `tests/` | The tests. `fake_http.lua` and `fake_acp.lua` stand in for curl and an agent |
 | `doc/**/*.mdx` | The docs site |
+| `doc/GLOSSARY.md` | The terms to use in code, docs, and pull requests |
 | `doc/INTEGRATING.md` | The API and the HTTP and ACP differences on one page, for coding agents |
 | `doc/DESIGN.md` | How the SDK is designed |
 | `doc/adr/` | Why it's designed that way |
 
 ## Before you change something
 
-[AGENTS.md](AGENTS.md) holds the rules for people and coding agents alike. The two that decide most reviews:
+[AGENTS.md](AGENTS.md) holds the rules for people and coding agents alike. The three that decide most reviews:
 
 - **HTTP and ACP are interchangeable.** A plugin's code must work unchanged on either ([ADR 0003](doc/adr/0003-one-session-api-for-http-and-acp.md))
-- **No vendor adapters.** The SDK ships one adapter per API format, and a vendor extends one of them ([ADR 0015](doc/adr/0015-one-adapter-per-api-format.md))
+- **No new adapters.** The SDK ships one adapter per API format, and every other provider extends one of them. If an extension can't do what you need, a pull request that makes the base adapter more extensible is welcome ([ADR 0015](doc/adr/0015-one-adapter-per-api-format.md))
+- **One term per concept.** Code, docs, and pull requests use the terms in the [glossary](doc/GLOSSARY.md)
 
 ## Open a pull request
 

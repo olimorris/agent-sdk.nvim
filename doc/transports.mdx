@@ -1,11 +1,11 @@
 ---
 title: "One API for models and agents"
 sidebarTitle: "Transports"
-description: "How Agent SDK talks to LLMs over HTTP and to agents over ACP, why there are two, and why your plugin's code is the same for both."
+description: "How AgentSDK talks to LLMs over HTTP and to agents over ACP, why there are two, and why your plugin's code is the same for both."
 keywords: ["transport", "http", "acp", "agent", "agent client protocol", "differences"]
 ---
 
-There are two ways to reach an LLM from Neovim today: send requests to a model's API, or talk to an agent like Claude Code. Agent SDK handles both behind one API, so your plugin doesn't need to know which one the user picked.
+There are two ways to reach an LLM from Neovim today: send requests to a model's API, or talk to an agent like Claude Code. AgentSDK handles both behind one API, so your plugin doesn't need to know which one the user picked.
 
 ## A short history
 
@@ -15,7 +15,7 @@ There are two ways to reach an LLM from Neovim today: send requests to a model's
 
 The two work differently. An HTTP request is stateless and the plugin does the work. An agent is long-running and does the work itself.
 
-## How Agent SDK handles both
+## How AgentSDK handles both
 
 Each adapter uses one of the two transports:
 

@@ -1,24 +1,21 @@
 <!-- panvimdoc-ignore-start -->
-
-# Agent SDK
-
 <p align="center">
-<img src="https://github.com/user-attachments/assets/8f4576e6-8313-401a-b114-db0f7f3b793b" alt="agent-sdk.nvim" />
+<img src="https://github.com/user-attachments/assets/8f4576e6-8313-401a-b114-db0f7f3b793b" alt="AgentSDK.nvim" />
 </p>
 
 <!-- panvimdoc-ignore-end -->
 
 Every Neovim plugin that talks to an LLM writes its own HTTP client, stream parser, history, and credential handling. Its users then set up their API keys again, once per plugin.
 
-Agent SDK does that work once. It's an SDK enabling you to connect Neovim plugins to LLMs and agents via HTTP and [ACP](https://agentclientprotocol.com). Like [plenary.nvim](https://github.com/nvim-lua/plenary.nvim) was for early Neovim plugin devs.
+AgentSDK.nvim does that work once. It's an SDK enabling you to connect Neovim plugins to LLMs and agents via HTTP and [ACP](https://agentclientprotocol.com). Like [plenary.nvim](https://github.com/nvim-lua/plenary.nvim) was for early Neovim plugin devs.
 
 > [!WARNING]
-> Agent SDK is in beta, and the API may change.
+> AgentSDK is in beta, and the API may change.
 
 **[Read the docs](https://agent-sdk.olimorris.dev)**, or go straight to:
 
 - [Build a plugin](https://agent-sdk.olimorris.dev/build/quickstart), if you write plugins
-- [Configure adapters](https://agent-sdk.olimorris.dev/configure/adapters), if you use a plugin built on Agent SDK
+- [Configure adapters](https://agent-sdk.olimorris.dev/configure/adapters), if you use a plugin built on AgentSDK
 - [CONTRIBUTING.md](CONTRIBUTING.md), if you want to change the SDK
 
 ## Features
@@ -120,7 +117,7 @@ The same code works when the user picks an agent, like Claude Code. To build a f
 
 ## Adapters
 
-Agent SDK ships one adapter per API format. Any other provider extends one of them, in your config or in its own plugin. Pull requests that add a vendor adapter are declined. See [supported providers and agents](https://agent-sdk.olimorris.dev/configure/supported) for what works today.
+AgentSDK ships one adapter per API format. Any other provider extends one of them, in your config or in its own plugin. Pull requests that add an adapter are declined. See [supported providers and agents](https://agent-sdk.olimorris.dev/configure/supported) for what works today.
 
 ## License
 
