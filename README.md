@@ -8,7 +8,9 @@
 
 <!-- panvimdoc-ignore-end -->
 
-AgentSDK.nvim connects your plugin to LLMs and agents, over HTTP and [ACP](https://agentclientprotocol.com). It handles the streaming, history, and API keys. You decide what to send and what to show.
+AgentSDK.nvim connects your plugin to LLMs and agents, over HTTP and [ACP](https://agentclientprotocol.com). It handles streaming, history, credentials, MCP, and so much more.
+
+All you need to do is build the Neovim side of the plugin.
 
 > [!WARNING]
 > AgentSDK is in beta, and the API may change.
