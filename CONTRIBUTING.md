@@ -1,7 +1,7 @@
 # Contributing
 
 > [!IMPORTANT]
-> We don't accept pull requests that add an adapter. To support another provider or agent, [extend a built-in adapter](https://agent-sdk.olimorris.dev/configure/adapters#extending-an-adapter) in your config, or [publish an adapter](https://agent-sdk.olimorris.dev/configure/custom-adapters) as its own plugin.
+> We don't accept pull requests that add an adapter. To support another provider or agent, [extend a built-in adapter](https://agentsdk.olimorris.dev/configure/adapters#extending-an-adapter) in your config, or [publish an adapter](https://agentsdk.olimorris.dev/configure/custom-adapters) as its own plugin.
 
 ## Set up
 
