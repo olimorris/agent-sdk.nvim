@@ -367,7 +367,7 @@ If it can't sign in, the first prompt ends in an error that lists the agent's me
 AgentSDK: the agent couldn't start a session: Authentication required. If the agent needs signing in, give it a credential in env or set defaults.auth_method to one of: api-key, chat-gpt
 ```
 
-`defaults.mcpServers` takes [ACP's format](https://agentclientprotocol.com/protocol/session-setup#mcp-servers). `defaults.timeout` is how long to wait for the agent to answer, in milliseconds, and defaults to `20000`.
+`defaults.mcpServers` gives the agent an MCP server in every plugin, in [ACP's format](https://agentclientprotocol.com/protocol/session-setup#mcp-servers). To choose which plugins get a server, or to use it over HTTP, see [MCP servers](/configure/mcp-servers). `defaults.timeout` is how long to wait for the agent to answer, in milliseconds, and defaults to `20000`.
 
 ## If an agent doesn't start
 

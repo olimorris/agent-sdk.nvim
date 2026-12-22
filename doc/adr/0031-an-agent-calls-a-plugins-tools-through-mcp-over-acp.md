@@ -34,5 +34,6 @@ When a session has `tools` and the agent reports `mcpCapabilities.acp`, the SDK 
 
 - The transport is a draft, so an agent's update can break it. Only `lua/agentsdk/acp/tools.lua` and the `mcp/message` handler know its shape
 - Agents report MCP tools in different ways, so `tools.is_own` has a check for Claude Code and one for Codex. An agent it doesn't recognise would send the plugin the call twice, first with `needs_result = false`
+- Claude Code drops a tool call that's quiet for too long, such as while the user decides whether to allow it. The SDK sends `notifications/progress` every 30 seconds until the plugin answers
 - Codex starts a session without waiting for its MCP servers, so `session/new` carries Codex's `_meta.mcpStartupAwaitTimeoutMs`. Other agents ignore it
 - A plugin only learns whether an agent takes its tools after the first prompt has started it

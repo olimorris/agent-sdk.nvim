@@ -49,6 +49,8 @@ The tests need no API keys or agents.
 
 ## Before you change something
 
+Suggest a new feature in [Discussions](https://github.com/olimorris/agentsdk.nvim/discussions/new?category=ideas) before you build it. Issues are for bugs.
+
 [AGENTS.md](AGENTS.md) holds the rules for people and coding agents alike. The three that decide most reviews:
 
 - **HTTP and ACP are interchangeable.** A plugin's code must work unchanged on either ([ADR 0003](doc/adr/0003-one-session-api-for-http-and-acp.md))
@@ -61,5 +63,6 @@ The tests need no API keys or agents.
 2. Update the docs in the same pull request when the public API changes, in `doc/reference/`, and in `doc/transports.mdx` when HTTP and ACP differ
 3. Run `make format`, `make lint` and `make test`. GitHub Actions checks all three
 4. Run `make lint_docs` if you edited the docs, until it reports 0 errors and 0 warnings
-5. If it breaks the API, keep the old way working through a translator, with a warning ([ADR 0033](doc/adr/0033-plugins-name-the-version-they-were-built-for.md))
+5. If it breaks the API, keep the old way working through a translator, with a warning ([ADR 0034](doc/adr/0034-plugins-name-the-version-they-were-built-for.md))
 6. Title it like the existing commits: `feat: ...`, `fix: ...`, `docs: ...` or `test: ...`
+7. Fill in the pull request template, including how you used AI. If a coding agent opens the pull request, tell it to use `.github/pull_request_template.md`

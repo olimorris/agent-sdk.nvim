@@ -13,8 +13,8 @@
   },
   "favicon": "/favicon.svg",
   "logo": {
-    "light": "/images/logo.png",
-    "dark": "/images/logo.png"
+    "light": "/images/logo-light.png",
+    "dark": "/images/logo-dark.png"
   },
   "navbar": {
     "primary": {
@@ -42,7 +42,9 @@
         "group": "Walkthroughs",
         "pages": [
           "walkthroughs/chat-plugin",
-          "walkthroughs/code-review"
+          "walkthroughs/code-review",
+          "walkthroughs/fix-spelling",
+          "walkthroughs/summarize-page"
         ]
       },
       {
@@ -53,6 +55,7 @@
           "configure/supported",
           "configure/custom-adapters",
           "configure/parameters",
+          "configure/mcp-servers",
           "configure/credentials",
           "configure/logging"
         ]
@@ -75,6 +78,7 @@
           "reference/permissions",
           "reference/files",
           "reference/acp",
+          "reference/mcp",
           "reference/errors",
           "reference/test-adapter"
         ]

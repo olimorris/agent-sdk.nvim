@@ -97,6 +97,17 @@ on = {
 
 On HTTP, the SDK sends `tool_update` once your plugin answers. For a reply that reads one file, the handlers run in this order: `text`, `request.tool_call`, `tool_update`, `text`, `done`.
 
+## Tools from MCP servers
+
+A session with `mcp_servers` also has the tools of the user's [MCP servers](/configure/mcp-servers). Your plugin doesn't run these, but it can follow along:
+
+- `data.needs_result` is `false`, and `data.respond()` and `data.fail()` do nothing
+- `data.name` holds the server and the tool, like `mcp__database__run_select`. `data.title` is for the user, like `database: run_select`
+- `tool_update` follows when the tool finishes
+- A tool the user hasn't listed in `allowed_tools` goes to your [permission handler](/reference/permissions#tools-from-mcp-servers) first
+
+If you handle `tool_call`, check `data.needs_result` before you answer, as you do for an agent's own tools.
+
 ## On an ACP agent
 
 The same handler runs for your plugin's tools and the agent's own.

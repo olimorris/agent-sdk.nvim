@@ -35,4 +35,4 @@ The SDK can't tell which version a plugin was written for unless the plugin says
 - What plugins share can't be translated for one of them: the user's `setup()` config, and User events. Those must accept or send the old and new forms together
 - A change in behaviour, rather than in names or shapes, may not be translatable
 - release-please raises the minor version for a feature before 1.0, so "one minor version" can be a short time
-- release-please now updates the version in `version.lua`, which ACP agents are sent too
+- release-please now updates the version in `version.lua`, which ACP agents and MCP servers are sent too

@@ -1,0 +1,52 @@
+---
+title: "MCP support"
+sidebarTitle: "MCP support"
+description: "Which parts of the Model Context Protocol (MCP) AgentSDK supports: tools, stdio servers and protocol versions, and what differs between HTTP and ACP."
+keywords: ["mcp", "model context protocol", "support", "stdio", "tools", "resources", "prompts", "versions"]
+---
+
+AgentSDK gives a model or agent the tools of the user's [MCP servers](/configure/mcp-servers). It covers tools from servers that run on the user's machine, but not everything in the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). This page was last checked against version `2026-07-28` of MCP, in December 2026.
+
+## Who runs the server
+
+| | HTTP | ACP |
+| --- | --- | --- |
+| Runs the server | The SDK. Sessions share one process for each server | The agent. Each agent starts its own |
+| Starts | On a session's first prompt | When the agent starts its session |
+| Tools that aren't in `allowed_tools` | Always go to your plugin's [permission handler](/reference/permissions) | Go to it when the agent asks, which depends on its mode |
+| If it crashes | That call fails, and the next one restarts it | Up to the agent |
+
+On ACP, the agent's own MCP support decides what works. The rest of this page is about HTTP.
+
+## What works over HTTP
+
+| Feature | Supported | |
+| --- | --- | --- |
+| Servers that use stdio | Yes | |
+| Remote servers, over Streamable HTTP or SSE | No | |
+| List and call tools | Yes | The list is read once for each session |
+| Text results | Yes | |
+| Structured results | Partly | Sent as JSON when a result has no other content |
+| Images and audio in results | No | The model gets `[image]` or `[audio]` instead |
+| Cancel a call | Yes | When your plugin stops the reply |
+| Tools that ask the user for more input | No | The call fails |
+| Resources and prompts | No | |
+| Sampling and roots | No | |
+
+## Versions
+
+AgentSDK tries `2026-07-28` first, which has no handshake. If the server doesn't support that, it falls back to the older handshake, with `2025-11-25`, `2025-06-18`, `2025-03-26` or `2024-11-05`.
+
+## In your plugin
+
+Take the servers' names from the user and pass them to the session:
+
+```lua
+local session = sdk.session({
+  adapter = adapter,
+  mcp_servers = config.mcp_servers, -- such as { "database" }
+  on = { ... },
+})
+```
+
+A name the user hasn't set up ends the first prompt in an `error`. For how a call reaches your handlers, see [Tool calls](/reference/tool-calls#tools-from-mcp-servers).
