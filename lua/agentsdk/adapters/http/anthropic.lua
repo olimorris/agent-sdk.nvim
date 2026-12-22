@@ -8,10 +8,11 @@ local tool_formats = require("agentsdk.adapters.tools")
 ---Opaque `_data` is tagged with the API format that wrote it, so another adapter's is never sent
 local FORMAT = "anthropic"
 
----Keep the input counts. They are running totals, so a later event's replace an earlier one's
+---Keep the input counts, replacing any from an earlier event
 ---@param self agentsdk.HTTPAdapter
 ---@param usage table
 local function keep_input_tokens(self, usage)
+  -- The counts are running totals
   local temp = self.temp
   temp.uncached_input_tokens = usage.input_tokens or temp.uncached_input_tokens
   for _, field in ipairs({ "cache_read_input_tokens", "cache_creation_input_tokens" }) do
@@ -101,7 +102,7 @@ return {
     request = {
       build_parameters = function(self, args)
         local model = adapter_utils.model_choice(self)
-        local params = parameters.translate("anthropic", args.params, model)
+        local params = parameters.translate(args.params, "anthropic", model)
 
         params.max_tokens = params.max_tokens or vim.tbl_get(model or {}, "meta", "max_tokens") or 4096
 

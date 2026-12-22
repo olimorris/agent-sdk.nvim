@@ -6,7 +6,7 @@ local eq = MiniTest.expect.equality
 local fake
 local saved_key
 
----Load the Ollama block exactly as the docs print it, so the docs and the test can't drift apart
+---Load the Ollama block exactly as the docs print it
 ---@return table
 local function documented_config()
   local doc = fake_http.read("doc/configure/providers.mdx")
@@ -47,7 +47,7 @@ local T = MiniTest.new_set({
 })
 
 T["sends the chat request to local Ollama with the configured model"] = function()
-  make():prompt("hi"):wait(1000)
+  make():prompt({ content = "hi" }):wait(1000)
 
   local call = fake.calls[1]
   eq(call.opts.url, "http://localhost:11434/v1/chat/completions")
@@ -55,7 +55,7 @@ T["sends the chat request to local Ollama with the configured model"] = function
 end
 
 T["a url override sends the request to the other host"] = function()
-  make({ overrides = { url = "http://gpu-box:11434/v1/chat/completions" } }):prompt("hi"):wait(1000)
+  make({ overrides = { url = "http://gpu-box:11434/v1/chat/completions" } }):prompt({ content = "hi" }):wait(1000)
 
   eq(fake.calls[1].opts.url, "http://gpu-box:11434/v1/chat/completions")
 end
@@ -65,7 +65,7 @@ T["doesn't send the user's OPENAI_API_KEY to Ollama"] = function()
   fake.on_get = function(call)
     fake_http.deliver(call, '{"data":[{"id":"llama3.2"}]}')
   end
-  make():prompt("hi"):wait(1000)
+  make():prompt({ content = "hi" }):wait(1000)
   settle()
 
   eq(fake.calls[1].headers_text:find("sk-real-openai-secret", 1, true), nil)
@@ -74,7 +74,7 @@ end
 
 T["the prompt succeeds with no key set anywhere"] = function()
   vim.env.OPENAI_API_KEY = nil
-  local reply, err = make():prompt("hi"):wait(1000)
+  local reply, err = make():prompt({ content = "hi" }):wait(1000)
 
   eq(err, nil)
   eq(reply.text, "Dynamic, Flexible. \n\nIs there anything specific you would like to know about Ruby?")
@@ -93,7 +93,7 @@ T["lists Ollama's installed models and never openai's"] = function()
   end
   no_gpt()
 
-  session:prompt("hi"):wait(1000)
+  session:prompt({ content = "hi" }):wait(1000)
   settle()
 
   eq(fake.gets[1].opts.url, "http://localhost:11434/v1/models")
@@ -113,7 +113,7 @@ T["streamed tool calls come through and are answered"] = function()
   }
   local done = '{"choices":[{"index":0,"message":{"role":"assistant","content":"Done"}}]}'
   local session = make({ on = on, replies = { fake_http.read("tests/stubs/openai_tools_streaming.txt"), done } })
-  local reply = session:prompt("weather?"):wait(1000)
+  local reply = session:prompt({ content = "weather?" }):wait(1000)
 
   eq(calls, {
     { "call_RJU6xfk0OzQF3Gg9cOFS5RY7", "weather", { location = "London", units = "celsius" } },

@@ -64,10 +64,10 @@ Handlers only see this session. A user's config or another plugin can watch ever
 ## Sending a prompt
 
 ```lua
-session:prompt("Why was the nil check moved?")
+session:prompt({ content = "Why was the nil check moved?" })
 ```
 
-A prompt is a string, or a list of content blocks like `{ type = "text", text = "..." }`.
+`content` is a string, or a list of content blocks like `{ type = "text", text = "..." }`.
 
 Send one prompt at a time. Calling `session:prompt()` while a reply is in progress raises an error, so disable your plugin's "send" action until `done` or `error` arrives.
 
@@ -76,17 +76,18 @@ Send one prompt at a time. Calling `session:prompt()` while a reply is in progre
 Pass `stream = false` when you parse the reply rather than show it as it arrives:
 
 ```lua
-session:prompt("List the changed functions as JSON", { stream = false })
+session:prompt({ content = "List the changed functions as JSON", stream = false })
 ```
 
 The same handlers run, all in one burst once the reply is complete. A reply with a tool call arrives as one burst up to the tool call, and another once the call is answered.
 
 ### Handlers for one prompt
 
-`on` in a prompt's options replaces the session's handler of the same name, for that prompt only:
+`on` in a prompt replaces the session's handler of the same name, for that prompt only:
 
 ```lua
-session:prompt("Summarise this hunk", {
+session:prompt({
+  content = "Summarise this hunk",
   on = {
     done = function(data)
       set_summary(data.text)
@@ -100,7 +101,7 @@ session:prompt("Summarise this hunk", {
 `session:prompt()` returns a `vim.async` task. Close it to stop the reply:
 
 ```lua
-local task = session:prompt("Explain this file")
+local task = session:prompt({ content = "Explain this file" })
 
 vim.keymap.set("n", "q", function()
   task:close()
@@ -115,7 +116,7 @@ Inside a `vim.async` task, `session:ask()` waits for the reply and returns `repl
 
 ```lua
 vim.async.run(function()
-  local reply, err = session:ask("Is this function pure?", { stream = false })
+  local reply, err = session:ask({ content = "Is this function pure?", stream = false })
   if not reply then
     return vim.notify(err.message, vim.log.levels.ERROR)
   end
@@ -131,7 +132,7 @@ A prompt can error or be stopped after its tools have already changed files. So 
 
 Over HTTP, a call is finished once your plugin answers it. If only some of a reply's calls were answered, the others get an error as their result. On ACP, a call is finished when the agent reports it `completed` or `failed`.
 
-To try again, send `data.retry`. It's the prompt itself when nothing was kept. Otherwise it asks the model to continue, so finished work isn't repeated. To hand the prompt back to the user, use `data.prompt`.
+To try again, send `data.retry` as the `content`. It's the prompt itself when nothing was kept. Otherwise it asks the model to continue, so finished work isn't repeated. To hand the prompt back to the user, use `data.prompt`.
 
 ```lua
 on = {
@@ -144,7 +145,7 @@ on = {
   end,
 }
 
-session:prompt(retry)
+session:prompt({ content = retry })
 ```
 
 `restore_input` is your plugin's own function, putting the prompt back in its input buffer.
@@ -155,8 +156,8 @@ session:prompt(retry)
 | --- | --- |
 | `data.message` | What went wrong |
 | `data.cancelled` | `true` when your plugin or the agent stopped the reply |
-| `data.prompt` | What was passed to `session:prompt()` |
-| `data.retry` | What to pass to `session:prompt()` to try again |
+| `data.prompt` | The `content` passed to `session:prompt()` |
+| `data.retry` | The `content` to pass to `session:prompt()` to try again |
 
 See [Errors](/reference/errors) for what each message means.
 

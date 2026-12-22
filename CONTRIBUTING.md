@@ -19,6 +19,7 @@ You need Neovim 0.13 or later, plus a tool for each kind of change:
 | `make test` | Runs every test |
 | `make test_file FILE=tests/test_session.lua` | Runs one test file |
 | `make format` | Formats `lua/` and `tests/` |
+| `make lint` | Checks docblocks, param order and public function signatures |
 | `make lint_docs` | Lints `README.md` and the docs site's pages |
 | `make docs` | Serves the docs site locally |
 
@@ -54,6 +55,6 @@ The tests need no API keys or agents.
 
 1. Add a test for new behaviour
 2. Update the docs in the same pull request when the public API changes, in both `doc/reference/` and `doc/INTEGRATING.md`
-3. Run `make format` and `make test`. GitHub Actions checks both
+3. Run `make format`, `make lint` and `make test`. GitHub Actions checks all three
 4. Run `make lint_docs` if you edited the docs, until it reports 0 errors and 0 warnings
 5. Title it like the existing commits: `feat: ...`, `fix: ...`, `docs: ...` or `test: ...`

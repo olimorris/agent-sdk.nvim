@@ -10,8 +10,8 @@ local log = require("agentsdk.log")
 
 ---@class agentsdk.HTTPPayload
 ---@field messages table
----@field tools? agentsdk.Tool[]
 ---@field session_id? string The connection's ID, the same for every request in one session
+---@field tools? agentsdk.Tool[]
 
 ---@class agentsdk.HTTPClient
 ---@field adapter agentsdk.HTTPAdapter
@@ -102,7 +102,7 @@ function Client.merge_body(adapter, payload)
   )
 end
 
----Assemble the curl args shared by every request, plus the adapter's headers file
+---Build the curl args every request shares, plus the adapter's headers file
 ---@async
 ---@param adapter agentsdk.HTTPAdapter
 ---@param opts? { stream?: boolean }
@@ -147,14 +147,14 @@ function Client.new(args)
 end
 
 ---@class agentsdk.HTTPAdapter.RequestActions
----@field callback fun(err: nil|table, data: nil|string|table, adapter: agentsdk.HTTPAdapter|nil) Runs once per streamed line, or once with the whole response
+---@field callback fun(err: table?, data: string|table|nil, adapter: agentsdk.HTTPAdapter?) Per streamed line
 ---@field done? fun() Runs when the request is complete
 
----Send a HTTP request and wait for it to end. Closing the task stops the request
+---Send an HTTP request and wait for it to end
 ---@async
----@param payload agentsdk.HTTPPayload
 ---@param actions agentsdk.HTTPAdapter.RequestActions
-function Client:request(payload, actions)
+---@param payload agentsdk.HTTPPayload
+function Client:request(actions, payload)
   -- Make a copy of the adapter to ensure that we replace variables in every request
   local adapter, err = prepare_adapter(self)
   if not adapter then
@@ -230,6 +230,7 @@ function Client:request(payload, actions)
     end
 
     local job = self.methods.post(request_opts)
+    -- Closing the task stops the request
     return {
       close = function(_, callback)
         if job then
@@ -244,10 +245,10 @@ function Client:request(payload, actions)
   end)
 end
 
----Send a GET with the adapter's headers and wait for the whole response. Closing the task stops the request
+---Send a GET with the adapter's headers and wait for the whole response
 ---@async
 ---@param url string
----@return { status: number, body: string }|nil response, string|nil err
+---@return { body: string, status: number }|nil response, string|nil err
 function Client:get(url)
   local adapter = self.adapter
   local raw, headers_file = Client.build_curl_args(adapter)
@@ -273,6 +274,7 @@ function Client:get(url)
         end)
       end,
     })
+    -- Closing the task stops the request
     return {
       close = function(_, callback)
         if job then
@@ -293,7 +295,7 @@ end
 
 local M = { Client = Client }
 
----Read the provider's error message from an error body, or fall back to the client's message
+---Read the provider's message from an error body, or use the client's
 ---@param err table
 ---@return string
 local function error_message(err)
@@ -309,8 +311,7 @@ local function error_message(err)
   return err.message or "Unknown error"
 end
 
----Let the adapter read an error body. A parse_chat that returns `{ status = "error", output = message }`
----ends the prompt with that message, from a streamed line or an error response alike
+---Read an error body with the adapter's parse_chat, for its own message
 ---@param adapter agentsdk.HTTPAdapter
 ---@param err table
 ---@return string|nil
@@ -325,7 +326,7 @@ local function adapter_error(adapter, err)
   end
 end
 
----Apply the session's model and settings to a copy of the adapter, as CodeCompanion's chat does
+---Apply the session's model and settings to a copy of the adapter
 ---@param adapter agentsdk.HTTPAdapter
 ---@param request agentsdk.Request
 ---@return agentsdk.HTTPAdapter
@@ -341,11 +342,11 @@ local function resolve(adapter, request)
   return resolved
 end
 
----Ask the endpoint which models it serves and replace the adapter's list with them.
----Any failure leaves the static list in place and only reaches the debug log
+---Replace the adapter's model list with the models its endpoint serves
 ---@param adapter agentsdk.HTTPAdapter|agentsdk.Adapter
 ---@return table task
 local function fetch_models(adapter)
+  -- Any failure leaves the static list in place and only reaches the debug log
   return vim.async.run(function()
     local prepared, err = adapter_utils.get_env_vars(vim.deepcopy(adapter))
     if not prepared then
@@ -372,15 +373,18 @@ local function new_session_id()
   return ("%x-%x-%x-%x"):format(vim.uv.os_getpid(), vim.uv.hrtime(), connections, math.random(0, 0x7fffffff))
 end
 
----@param adapter agentsdk.HTTPAdapter
+---Connect a session to an HTTP adapter
+---@param opts agentsdk.ConnectOpts
 ---@return agentsdk.Connection
-function M.connect(adapter)
+function M.connect(opts)
+  local adapter = opts.adapter --[[@as agentsdk.HTTPAdapter]]
   local session_id = new_session_id()
   local running = {}
   local connection = {}
   local models_task
 
-  function connection:request(request, emit)
+  function connection:request(request_opts)
+    local emit, request = request_opts.emit, request_opts.request
     if not models_task and adapters.get_handler(adapter, "fetch_models") then
       models_task = fetch_models(adapter)
       models_task:on_complete(function(err)
@@ -395,7 +399,7 @@ function M.connect(adapter)
     if request.system_prompt then
       table.insert(messages, 1, { role = "system", content = request.system_prompt })
     end
-    messages = adapters.map_roles(resolved.roles or {}, messages)
+    messages = adapters.map_roles(messages, resolved.roles or {})
 
     local tools, reasoning = {}, {}
     local prepared, had_error, cancelled = nil, false, false
@@ -493,11 +497,11 @@ function M.connect(adapter)
     }
 
     local task = vim.async.run(function()
-      client:request({
+      client:request(actions, {
         messages = messages,
         tools = request.tools and #request.tools > 0 and request.tools or nil,
         session_id = session_id,
-      }, actions)
+      })
     end)
     -- A Lua error inside the request would otherwise end the task without a word to the plugin
     task:on_complete(function(err)

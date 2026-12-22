@@ -11,9 +11,9 @@ M.NO_TOKEN = "No GitHub Copilot token was found. Sign in to Copilot with copilot
   .. "or copilot.lua (https://github.com/zbirenbaum/copilot.lua) first"
 
 ---@class agentsdk.CopilotToken
----@field token string The token every request to Copilot sends
----@field expires_at number
 ---@field endpoints? { api?: string }
+---@field expires_at number
+---@field token string The token every request to Copilot sends
 
 ---The exchanged token, and the OAuth token it came from. Shared by every session
 ---@type { oauth: string|nil, token: agentsdk.CopilotToken|nil }
@@ -126,7 +126,7 @@ local function fresh(token)
   return token ~= nil and type(token.expires_at) == "number" and token.expires_at > os.time()
 end
 
----The Copilot token, exchanged again once it expires. Must run inside a vim.async task
+---Get the Copilot token, exchanging it again once it expires
 ---@async
 ---@return agentsdk.CopilotToken|nil token, string|nil err
 function M.get()

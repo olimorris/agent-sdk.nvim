@@ -4,32 +4,50 @@
 local METHODS = require("agentsdk.acp.methods")
 local acp_adapter = require("agentsdk.adapters.acp")
 
+---@class agentsdk.ACP.PermissionRequest
+---@field options table[]
+---@field respond fun(option_id: string|nil)
+---@field tool_call table
+
+---@class agentsdk.ACP.ReadFileRequest
+---@field fail fun(err: string)
+---@field limit number|nil
+---@field line number|nil
+---@field path string
+---@field respond fun(text: string)
+
+---@class agentsdk.ACP.WriteFileRequest
+---@field content string
+---@field fail fun(err: string)
+---@field path string
+---@field respond fun()
+
 ---@class agentsdk.ACP.Prompt.Handlers
----@field text? fun(text: string)
----@field reasoning? fun(text: string)
----@field tool_call? fun(tool_call: table)
----@field tool_update? fun(tool_call: table)
----@field permission? fun(request: { tool_call: table, options: table[], respond: fun(option_id: string|nil) })
----@field read_file? fun(request: { path: string, line: number|nil, limit: number|nil, respond: fun(text: string), fail: fun(err: string) })
----@field write_file? fun(request: { path: string, content: string, respond: fun(), fail: fun(err: string) })
 ---@field done? fun(stop_reason: string, usage: table|nil)
 ---@field error? fun(message: string)
+---@field permission? fun(request: agentsdk.ACP.PermissionRequest)
+---@field read_file? fun(request: agentsdk.ACP.ReadFileRequest)
+---@field reasoning? fun(text: string)
+---@field text? fun(text: string)
+---@field tool_call? fun(tool_call: table)
+---@field tool_update? fun(tool_call: table)
+---@field write_file? fun(request: agentsdk.ACP.WriteFileRequest)
 
 ---@class agentsdk.ACP.Prompt
 ---@field connection agentsdk.ACP.Connection
----@field messages table
 ---@field handlers agentsdk.ACP.Prompt.Handlers
+---@field messages table
+---@field _files table<number, fun(err: string)> File requests still waiting on an answer
 ---@field _finished boolean
 ---@field _permissions table<number, fun(option_id: string|nil)> Permission requests still waiting on an answer
----@field _files table<number, fun(err: string)> File requests still waiting on an answer
 local Prompt = {}
 Prompt.__index = Prompt
 
 ---@param connection agentsdk.ACP.Connection
----@param messages table
 ---@param handlers agentsdk.ACP.Prompt.Handlers
+---@param messages table
 ---@return agentsdk.ACP.Prompt
-function Prompt.new(connection, messages, handlers)
+function Prompt.new(connection, handlers, messages)
   local built = acp_adapter.call_handler(connection.resolved, "build_messages", {
     messages = messages,
     capabilities = connection.agent_info and connection.agent_info.agentCapabilities,
@@ -128,7 +146,7 @@ Prompt.UNANSWERED = "The prompt ended before the editor answered"
 ---@param params table
 function Prompt:on_file(handler, id, params)
   local answered = false
-  local function answer(result, err)
+  local function answer(err, result)
     if answered then
       return
     end
@@ -141,7 +159,7 @@ function Prompt:on_file(handler, id, params)
     end
   end
   local function fail(err)
-    answer(nil, err == nil and "The editor couldn't complete the request" or err)
+    answer(err == nil and "The editor couldn't complete the request" or err)
   end
   self._files[id] = fail
 
@@ -154,7 +172,7 @@ function Prompt:on_file(handler, id, params)
       line = params.line,
       limit = params.limit,
       respond = function(text)
-        answer({ content = text })
+        answer(nil, { content = text })
       end,
       fail = fail,
     })
@@ -163,7 +181,7 @@ function Prompt:on_file(handler, id, params)
       path = params.path,
       content = params.content,
       respond = function()
-        answer(vim.empty_dict())
+        answer(nil, vim.empty_dict())
       end,
       fail = fail,
     })
@@ -194,8 +212,10 @@ function Prompt:complete(stop_reason, usage)
   end
 end
 
----The turn stays active until the agent answers `session/prompt`, so its late updates are dropped rather than reaching the next prompt
+---Stop the prompt and answer everything the agent is still waiting on
 function Prompt:cancel()
+  -- The turn stays active until the agent answers `session/prompt`, so its late updates are dropped
+  -- rather than reaching the next prompt
   if not self:_finish() then
     return
   end

@@ -82,7 +82,7 @@ local T = MiniTest.new_set({
 })
 
 T["posts to the Responses API with a bearer token"] = function()
-  make({ stub("openai_responses_streaming.txt") }):prompt("hi"):wait(1000)
+  make({ stub("openai_responses_streaming.txt") }):prompt({ content = "hi" }):wait(1000)
   eq(fake.calls[1].opts.url, "https://api.openai.com/v1/responses")
   MiniTest.expect.no_equality(fake.calls[1].headers_text:find("Authorization: Bearer dummy-key", 1, true), nil)
 end
@@ -90,7 +90,7 @@ end
 T["streams text, then usage and done"] = function()
   local log, on = recorder()
   local session = make({ stub("openai_responses_streaming.txt") }, { model = "gpt-4.1", on = on })
-  local reply = session:prompt("hi"):wait(1000)
+  local reply = session:prompt({ content = "hi" }):wait(1000)
 
   eq(kinds(log), { "text", "text", "text", "usage", "done" })
   eq(reply.text, "Dynamic, Flexible. \n\nAnything else about Ruby?")
@@ -101,7 +101,7 @@ end
 
 T["a non-streaming reply goes through the same handlers"] = function()
   local session = make({ stub("openai_responses_no_streaming.json") }, { model = "gpt-4.1" })
-  local reply = session:prompt("hi", { stream = false }):wait(1000)
+  local reply = session:prompt({ content = "hi", stream = false }):wait(1000)
 
   eq(fake.calls[1].body.stream, nil)
   eq(reply.text, "Dynamic, Flexible. \n\nAnything else about Ruby?")
@@ -112,7 +112,7 @@ end
 T["streamed function calls fire tool calls with decoded arguments"] = function()
   local log, on = recorder()
   local session = make({ stub("openai_responses_tools_streaming.txt"), done }, { on = on })
-  local reply = session:prompt("weather?"):wait(1000)
+  local reply = session:prompt({ content = "weather?" }):wait(1000)
 
   local calls = vim.tbl_map(
     function(entry)
@@ -131,7 +131,7 @@ T["streamed function calls fire tool calls with decoded arguments"] = function()
 end
 
 T["the next request sends the function calls back with their outputs"] = function()
-  make({ stub("openai_responses_tools_streaming.txt"), done }):prompt("weather?"):wait(1000)
+  make({ stub("openai_responses_tools_streaming.txt"), done }):prompt({ content = "weather?" }):wait(1000)
 
   local input = fake.calls[2].body.input
   eq(#input, 5)
@@ -150,7 +150,7 @@ T["reasoning"] = MiniTest.new_set()
 T["reasoning"]["streams reasoning, then text, and stores the encrypted content"] = function()
   local log, on = recorder()
   local session = make({ stub("openai_responses_reasoning_streaming.txt") }, { on = on })
-  local reply = session:prompt("hi"):wait(1000)
+  local reply = session:prompt({ content = "hi" }):wait(1000)
 
   eq(kinds(log), { "reasoning", "reasoning", "text", "text", "usage", "done" })
   eq(reply.text, "Elegant simplicity.")
@@ -164,8 +164,8 @@ end
 
 T["reasoning"]["the next request sends the reasoning back as an input item"] = function()
   local session = make({ stub("openai_responses_reasoning_streaming.txt"), done })
-  session:prompt("hi"):wait(1000)
-  session:prompt("again"):wait(1000)
+  session:prompt({ content = "hi" }):wait(1000)
+  session:prompt({ content = "again" }):wait(1000)
 
   eq(fake.calls[2].body.input, {
     { role = "user", content = "hi" },
@@ -186,7 +186,7 @@ T["reasoning"]["a non-streaming reply gives the same reasoning"] = function()
   local text = stub("openai_responses_reasoning_streaming.txt")
   local body = text:match('data: ({"type":"response.completed".-)\n'):match('"response":(.*)}$')
   local session = make({ body })
-  local reply = session:prompt("hi", { stream = false }):wait(1000)
+  local reply = session:prompt({ content = "hi", stream = false }):wait(1000)
 
   eq(reply.text, "Elegant simplicity.")
   eq(reply.reasoning, "**Picking two words**\n\nRuby is known for being elegant and simple.")
@@ -202,7 +202,7 @@ T["reasoning"]["reasoning without encrypted content isn't sent back"] = function
     { role = "user", content = "hi" },
     { role = "llm", content = "Hello", reasoning = { content = "From another endpoint" } },
   })
-  session:prompt("again"):wait(1000)
+  session:prompt({ content = "again" }):wait(1000)
 
   eq(fake.calls[1].body.input, {
     { role = "user", content = "hi" },
@@ -221,7 +221,7 @@ T["a mid-stream error ends the prompt in one error"] = function()
     'data: {"type":"error","sequence_number":2,"error":{"type":"server_error","code":"server_error","message":"The server had an error","param":null}}',
     "",
   }, "\n")
-  local reply, err = make({ text }, { on = on }):prompt("hi"):wait(1000)
+  local reply, err = make({ text }, { on = on }):prompt({ content = "hi" }):wait(1000)
   vim.wait(50)
 
   eq(reply, nil)
@@ -235,7 +235,7 @@ T["body"] = MiniTest.new_set()
 
 T["body"]["the system prompt, store, the session's model and streaming"] = function()
   make({ stub("openai_responses_streaming.txt") }, { model = "gpt-4.1", system_prompt = "Be brief" })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
 
   local body = fake.calls[1].body
@@ -249,12 +249,12 @@ T["body"]["the system prompt, store, the session's model and streaming"] = funct
 end
 
 T["body"]["no instructions without a system prompt"] = function()
-  make({ stub("openai_responses_streaming.txt") }):prompt("hi"):wait(1000)
+  make({ stub("openai_responses_streaming.txt") }):prompt({ content = "hi" }):wait(1000)
   eq(fake.calls[1].body.instructions, nil)
 end
 
 T["body"]["a model that can reason asks for encrypted reasoning and a summary"] = function()
-  make({ stub("openai_responses_streaming.txt") }, { model = "gpt-5" }):prompt("hi"):wait(1000)
+  make({ stub("openai_responses_streaming.txt") }, { model = "gpt-5" }):prompt({ content = "hi" }):wait(1000)
 
   local body = fake.calls[1].body
   eq(body.model, "gpt-5")
@@ -267,7 +267,7 @@ T["body"]["thought_level becomes reasoning.effort and mode is dropped"] = functi
       adapter = extend({ parameters = { mode = "plan", thought_level = "high" } }),
       model = "gpt-5",
     })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
 
   local body = fake.calls[1].body
@@ -281,7 +281,7 @@ T["body"]["no reasoning for a model that can't reason"] = function()
       adapter = extend({ parameters = { thought_level = "high" } }),
       model = "gpt-4.1",
     })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
 
   local body = fake.calls[1].body
@@ -296,7 +296,9 @@ local READ_FILE = {
 }
 
 T["body"]["the session's tools are sent in the Responses format"] = function()
-  make({ stub("openai_responses_tools_streaming.txt"), done }, { tools = { READ_FILE } }):prompt("weather?"):wait(1000)
+  make({ stub("openai_responses_tools_streaming.txt"), done }, { tools = { READ_FILE } })
+    :prompt({ content = "weather?" })
+    :wait(1000)
 
   local expected = {
     {
@@ -311,7 +313,7 @@ T["body"]["the session's tools are sent in the Responses format"] = function()
 end
 
 T["body"]["a session without tools sends no tools field"] = function()
-  make({ stub("openai_responses_streaming.txt") }):prompt("hi"):wait(1000)
+  make({ stub("openai_responses_streaming.txt") }):prompt({ content = "hi" }):wait(1000)
   eq(fake.calls[1].body.tools, nil)
 end
 

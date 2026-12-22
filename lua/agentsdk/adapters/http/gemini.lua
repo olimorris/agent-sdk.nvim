@@ -7,11 +7,11 @@ local parameters = require("agentsdk.adapters.parameters")
 local tool_formats = require("agentsdk.adapters.tools")
 
 ---Extract the first complete JSON object from a potentially concatenated string
----Workaround for Gemini bug where multiple JSON objects get concatenated
----Ref: https://github.com/olimorris/codecompanion.nvim/issues/2620
 ---@param args string
 ---@return string
 local function fix_concatenated_args(args)
+  -- Gemini has a bug where multiple JSON objects get concatenated
+  -- Ref: https://github.com/olimorris/codecompanion.nvim/issues/2620
   local ok = pcall(vim.json.decode, args)
   if ok then
     return args
@@ -202,7 +202,7 @@ return {
     request = {
       build_parameters = function(self, args)
         local model = adapter_utils.model_choice(self)
-        local params = parameters.translate("gemini", args.params, model)
+        local params = parameters.translate(args.params, "gemini", model)
 
         if model and model.opts and model.opts.can_reason then
           -- Ask for thought summaries, so reasoning carries text

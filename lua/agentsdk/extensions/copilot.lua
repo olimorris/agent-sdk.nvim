@@ -82,11 +82,12 @@ local function size(message)
   return 0
 end
 
----Whether Copilot refused the request over its quota. Only an error body or a line outside the
----stream's `data:` events is read, so a reply that mentions a quota isn't mistaken for one
+---Whether Copilot refused the request over its quota
 ---@param data string|table|nil
 ---@return boolean
 local function quota_exceeded(data)
+  -- Only an error body or a line outside the stream's `data:` events is read, so a reply that
+  -- mentions a quota isn't mistaken for one
   local text = data
   if type(data) == "table" then
     local status = tonumber(data.status)
@@ -182,15 +183,14 @@ return {
   temp = {
     input_tokens = 0,
   },
-  ---The Copilot token replaces the OpenAI key that `openai` reads, so no `env` is resolved. Merging
-  ---can't drop the inherited `env`, and the models fetch resolves it before any handler runs, so it
-  ---goes here, before the connection uses the adapter
-  ---@param adapter agentsdk.HTTPAdapter
-  ---@param opts? table
+  ---Connect without the `env` inherited from `openai`
+  ---@param opts agentsdk.ConnectOpts
   ---@return agentsdk.Connection
-  connect = function(adapter, opts)
-    adapter.env = nil
-    return require("agentsdk.http").connect(adapter, opts)
+  connect = function(opts)
+    -- The Copilot token replaces the OpenAI key that `openai` reads, so no `env` is resolved. Merging
+    -- can't drop the inherited `env`, and the models fetch resolves it before any handler runs
+    opts.adapter.env = nil
+    return require("agentsdk.http").connect(opts)
   end,
   -- GitHub picks the model
   model = "auto",
@@ -211,7 +211,7 @@ return {
         local api = token.api_base(copilot)
         self.headers.Authorization = "Bearer " .. copilot.token
 
-        local fetched, fetch_err = models.get(copilot, api, self.headers)
+        local fetched, fetch_err = models.get(api, self.headers, copilot)
         if fetched then
           self.models = vim.tbl_deep_extend("force", vim.deepcopy(fetched), self.models or {})
         else
@@ -269,7 +269,7 @@ return {
           return nil, err
         end
         local headers = vim.deepcopy(self.headers or {})
-        local fetched, fetch_err = models.get(copilot, token.api_base(copilot), headers)
+        local fetched, fetch_err = models.get(token.api_base(copilot), headers, copilot)
         if not fetched then
           return nil, fetch_err
         end

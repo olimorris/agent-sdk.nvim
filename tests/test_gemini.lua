@@ -57,7 +57,7 @@ local function make(replies, opts)
   })
 end
 
----A streamed reply with one function call whose arguments arrive as the given string
+---Stream a reply with one function call that has the given arguments
 local function streamed_call(arguments, opts)
   opts = opts or {}
   local start = { id = opts.id, type = "function_call", name = "ls", arguments = vim.empty_dict() }
@@ -93,7 +93,7 @@ local T = MiniTest.new_set({
 T["streams text, then usage and done"] = function()
   local log, on = recorder()
   local session = make({ stub("gemini_text.txt") }, { on = on })
-  local reply = session:prompt("hi"):wait(1000)
+  local reply = session:prompt({ content = "hi" }):wait(1000)
 
   eq(kinds(log), { "text", "text", "usage", "done" })
   eq(reply.text, "AI works ")
@@ -109,7 +109,7 @@ end
 T["streams a thought summary as reasoning"] = function()
   local log, on = recorder()
   local session = make({ stub("gemini_reasoning.txt") }, { on = on })
-  local reply = session:prompt("hi"):wait(1000)
+  local reply = session:prompt({ content = "hi" }):wait(1000)
 
   eq(kinds(log), { "reasoning", "text", "text", "usage", "done" })
   eq(reply.reasoning, "**Evaluating the clues**\n\nI'm considering...")
@@ -124,7 +124,7 @@ end
 T["thinking and a tool call"] = function()
   local log, on = recorder()
   local session = make({ stub("gemini_thinking_tool.txt"), stub("gemini_text.txt") }, { on = on })
-  local reply = session:prompt("hi"):wait(1000)
+  local reply = session:prompt({ content = "hi" }):wait(1000)
 
   eq(kinds(log), { "reasoning", "reasoning", "usage", "tool_call", "text", "text", "usage", "done" })
   -- A text delta inside a thought step is reasoning, not text
@@ -161,7 +161,7 @@ T["the next request sends the thought, the call and their signatures back with t
     { stub("gemini_thinking_tool.txt"), stub("gemini_text.txt") },
     { on = select(2, recorder()), system_prompt = "Be brief" }
   )
-  session:prompt("hi"):wait(1000)
+  session:prompt({ content = "hi" }):wait(1000)
 
   local body = fake.calls[2].body
   eq(body.system_instruction, "Be brief")
@@ -211,7 +211,7 @@ T["history: system, user, model and tool messages become input steps"] = functio
     { role = "tool", content = "a.lua", tools = { call_id = "a" } },
     { role = "llm", content = "One file" },
   })
-  session:prompt("thanks"):wait(1000)
+  session:prompt({ content = "thanks" }):wait(1000)
 
   local body = fake.calls[1].body
   eq(body.system_instruction, "Be brief")
@@ -245,7 +245,7 @@ T["a non-streaming reply goes through the same handlers"] = function()
     },
   })
   local session = make({ turn1, stub("gemini_complete.json") }, { on = on })
-  local reply = session:prompt("hi", { stream = false }):wait(1000)
+  local reply = session:prompt({ content = "hi", stream = false }):wait(1000)
 
   eq(kinds(log), { "usage", "reasoning", "text", "tool_call", "usage", "text", "done" })
   eq(log[4][2].arguments, { location = "London" })
@@ -270,7 +270,7 @@ end
 T["concatenated tool arguments are read as the first object"] = function()
   local log, on = recorder()
   local session = make({ streamed_call('{"path":"a}b"}{"path":"a}b"}', { id = "c1" }), DONE }, { on = on })
-  local reply, err = session:prompt("hi"):wait(1000)
+  local reply, err = session:prompt({ content = "hi" }):wait(1000)
 
   eq(err, nil)
   eq(reply ~= nil, true)
@@ -281,7 +281,7 @@ end
 T["a call without an id gets one, used for its result too"] = function()
   local log, on = recorder()
   local session = make({ streamed_call('{"a":1}'), DONE }, { on = on })
-  session:prompt("hi"):wait(1000)
+  session:prompt({ content = "hi" }):wait(1000)
 
   local id = log[2][2].id
   eq(type(id), "string")
@@ -292,7 +292,7 @@ T["a call without an id gets one, used for its result too"] = function()
 end
 
 T["body: the URL, model, store and thought summaries when streaming"] = function()
-  make({ stub("gemini_text.txt") }):prompt("hi"):wait(1000)
+  make({ stub("gemini_text.txt") }):prompt({ content = "hi" }):wait(1000)
 
   local call = fake.calls[1]
   eq(call.opts.url, "https://generativelanguage.googleapis.com/v1beta/interactions?alt=sse")
@@ -305,7 +305,7 @@ T["body: the URL, model, store and thought summaries when streaming"] = function
 end
 
 T["body: no ?alt=sse when not streaming"] = function()
-  make({ stub("gemini_complete.json") }):prompt("hi", { stream = false }):wait(1000)
+  make({ stub("gemini_complete.json") }):prompt({ content = "hi", stream = false }):wait(1000)
   eq(fake.calls[1].opts.url, "https://generativelanguage.googleapis.com/v1beta/interactions")
 end
 
@@ -314,21 +314,21 @@ T["body: the user's thinking_summaries wins"] = function()
       { stub("gemini_text.txt") },
       { adapter = { parameters = { generation_config = { thinking_summaries = "none" } } } }
     )
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
   eq(fake.calls[1].body.generation_config, { thinking_summaries = "none" })
 end
 
 T["body: a model outside the list gets no thinking settings"] = function()
   make({ stub("gemini_text.txt") }, { model = "gemma-4", adapter = { parameters = { thought_level = "high" } } })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
   eq(fake.calls[1].body.generation_config, nil)
 end
 
 T["parameters: thought_level becomes the thinking level"] = function()
   make({ stub("gemini_text.txt") }, { adapter = { parameters = { mode = "plan", thought_level = "low" } } })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
 
   local body = fake.calls[1].body
@@ -339,7 +339,7 @@ end
 
 T["parameters: a thought_level of default leaves the model's own level"] = function()
   make({ stub("gemini_text.txt") }, { adapter = { parameters = { thought_level = "default" } } })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
   eq(fake.calls[1].body.generation_config, { thinking_summaries = "auto" })
 end
@@ -350,7 +350,7 @@ T["the session's tools are sent in the Interactions format"] = function()
     description = "Read a file",
     parameters = { type = "object", properties = { path = { type = "string" } }, required = { "path" } },
   }
-  make({ stub("gemini_text.txt") }, { tools = { tool } }):prompt("hi"):wait(1000)
+  make({ stub("gemini_text.txt") }, { tools = { tool } }):prompt({ content = "hi" }):wait(1000)
 
   eq(fake.calls[1].body.tools, {
     {
@@ -367,7 +367,7 @@ T["an API error ends the prompt with Gemini's message"] = function()
   fake.on_call = function(call)
     fake_http.deliver(call, '{"error":{"code":400,"message":"Bad key","status":"INVALID_ARGUMENT"}}', 400)
   end
-  local _, err = sdk.session({ adapter = sdk.adapter("gemini") }):prompt("hi", { stream = false }):wait(1000)
+  local _, err = sdk.session({ adapter = sdk.adapter("gemini") }):prompt({ content = "hi", stream = false }):wait(1000)
   eq(err.message, "Bad key")
 end
 

@@ -35,7 +35,7 @@ local function parameters(tool)
   return to_json_schema(tool.parameters or { type = "object", properties = {} })
 end
 
----Gemini's schema subset has no additionalProperties or strict, as CodeCompanion found
+---Remove additionalProperties and strict, which Gemini's schema doesn't have
 ---@param schema table
 local function strip_unsupported_gemini_fields(schema)
   if type(schema) ~= "table" then
@@ -89,7 +89,7 @@ M.formats = {
   end,
 }
 
----Check a plugin's tool definitions, so a mistake fails in the plugin and not as a provider's 400
+---Check a plugin's tool definitions before a provider can reject them
 ---@param tools any
 ---@return boolean ok, string|nil err
 function M.validate(tools)

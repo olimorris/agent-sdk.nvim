@@ -15,10 +15,10 @@ local M = {}
 ---The parameters every adapter understands, and so the only ones a session can set
 M.SHARED = { "mode", "model", "thought_level" }
 
----@param tbl table
 ---@param path string
+---@param tbl table
 ---@param value any
-local function set_path(tbl, path, value)
+local function set_path(path, tbl, value)
   local keys = vim.split(path, ".", { plain = true })
   local node = tbl
   for i = 1, #keys - 1 do
@@ -38,11 +38,11 @@ function M.mapping(target)
 end
 
 ---Turn the SDK's parameters into the target API's
----@param target string The mapping's file name, e.g. "openai" or "acp"
 ---@param params table
+---@param target string The mapping's file name, e.g. "openai" or "acp"
 ---@param model? agentsdk.Model The model's entry in the adapter's `models`, for `needs`
 ---@return table
-function M.translate(target, params, model)
+function M.translate(params, target, model)
   local mapping = M.mapping(target)
   local result = vim.deepcopy(params or {})
 
@@ -54,9 +54,9 @@ function M.translate(target, params, model)
       local allowed = not entry.needs or vim.tbl_get(model or {}, "opts", entry.needs) == true
       if not allowed then
         -- Also clears a value the user set under the vendor's own name, which the model would reject
-        set_path(result, entry.to, nil)
+        set_path(entry.to, result, nil)
       elseif value ~= nil and not vim.list_contains(entry.omit or {}, value) then
-        set_path(result, entry.to, value)
+        set_path(entry.to, result, value)
       end
     end
   end

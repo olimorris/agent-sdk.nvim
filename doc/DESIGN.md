@@ -124,7 +124,7 @@ Tool calls are passed straight through to the plugin's `on.request.tool_call` ha
 - Every prompt ends with exactly one `done` or one `error`
 - `done` receives the whole reply: `reply.text`, `reply.reasoning` and `reply.usage`. `done` always means a reply was added to the history
 - Stopping a reply ends the prompt with an `error` whose `data.cancelled` is `true`
-- A prompt that ends in `error` keeps its finished tool calls in the history, along with the prompt, and drops the unfinished reply. If no tool call finished, it adds nothing. `data.retry` holds what to pass to `session:prompt()` to try again, and `data.prompt` holds the original prompt, to return to the user ([0025](adr/0025-a-failed-prompt-keeps-its-finished-tool-calls.md))
+- A prompt that ends in `error` keeps its finished tool calls in the history, along with the prompt, and drops the unfinished reply. If no tool call finished, it adds nothing. `data.retry` holds the `content` to pass to `session:prompt()` to try again, and `data.prompt` holds the original prompt, to return to the user ([0025](adr/0025-a-failed-prompt-keeps-its-finished-tool-calls.md))
 - Tool calls carry `needs_result`. It is `true` on HTTP, where the plugin owes a result, and `false` on ACP, where the agent runs the tool itself
 - `reply.tool_calls` lists every tool call in the prompt, and `reply.usage` adds up every request the prompt made
 

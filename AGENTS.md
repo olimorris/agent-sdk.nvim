@@ -12,6 +12,14 @@ A plugin's code must work unchanged whether the user picks an HTTP adapter or an
 
 The SDK ships one adapter per API format, never one per provider, and a provider that needs built-in support, like Copilot, gets an extension in `agentsdk.extensions`. If an extension can't reach what it needs, make the base adapter more extensible instead. See [ADR 0026](doc/adr/0026-one-adapter-per-api-format-plus-extensions.md).
 
+## Code style
+
+`make lint` checks these, and CI runs it:
+
+- A function's docblock describes it in one sentence on one line, ideally under 80 characters and never over 120. Reasons and caveats go in `--` comments inside the function
+- Params are alphabetical: `self` first, then required, then optional, then callbacks. `@field` lines and the keys of a table type are alphabetical too
+- A function that plugins or custom adapters call takes one param. When it needs more than one value, that param is an `opts` table. See [ADR 0029](doc/adr/0029-public-functions-take-one-opts-table.md)
+
 ## Decisions
 
 Architecture decisions live in `doc/adr/`. Before planning or changing code, run `python3 doc/adr/adr.py find <paths you'll change>` and read the ADRs that bear on the change. Keep to them unless the user asks for something different.

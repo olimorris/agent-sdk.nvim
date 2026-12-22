@@ -12,11 +12,12 @@ local function validate(replies)
 end
 
 ---@class agentsdk.TestOpts
----@field type "http"|"acp"?
 ---@field capabilities table?
 ---@field model string?
 ---@field replies table[][]?
+---@field type "http"|"acp"?
 
+---Build an adapter that replays scripted replies
 ---@param opts agentsdk.TestOpts?
 ---@return table
 function M.adapter(opts)
@@ -39,8 +40,9 @@ function M.adapter(opts)
     local playbacks = {}
     local connection = {}
 
-    function connection:request(request, emit)
-      requests[#requests + 1] = request
+    function connection:request(request_opts)
+      local emit = request_opts.emit
+      requests[#requests + 1] = request_opts.request
       cursor = cursor + 1
       local number = cursor
       local script = replies[number]

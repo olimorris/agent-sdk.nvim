@@ -3,7 +3,7 @@
 --=============================================================================
 local M = {}
 
----Await a libuv-style function, resuming on the main loop so the task can call vim.fn afterwards
+---Await a libuv-style function and resume on the main loop
 ---@param argc integer The callback's position in `func`'s arguments
 ---@param func function
 ---@return any ...

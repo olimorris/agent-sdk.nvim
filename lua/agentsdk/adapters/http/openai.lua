@@ -23,7 +23,7 @@ local CONSTANTS = {
   },
 }
 
----Find the fields in a `message` or `delta` that aren't in OpenAI's Chat Completions spec
+---Find the fields in a `message` or `delta` that aren't in OpenAI's spec
 ---@param delta table?
 ---@return table|nil
 local function find_extra_fields(delta)
@@ -41,7 +41,7 @@ local function find_extra_fields(delta)
   end
 end
 
----@param opts { tool: table, index: number, id: string }
+---@param opts { id: string, index: number, tool: table }
 ---@return table
 local function create_tool_data(opts)
   local tool = opts.tool
@@ -216,7 +216,7 @@ return {
         return true
       end,
 
-      ---Ask the endpoint which models it serves, e.g. https://api.openai.com/v1/models
+      ---Ask the endpoint which models it serves
       ---@async
       ---@param self agentsdk.HTTPAdapter
       ---@return string[]|nil ids, string|nil err
@@ -248,7 +248,7 @@ return {
 
     request = {
       build_parameters = function(self, args)
-        return parameters.translate("openai", args.params, adapter_utils.model_choice(self))
+        return parameters.translate(args.params, "openai", adapter_utils.model_choice(self))
       end,
 
       build_messages = function(self, args)

@@ -3,7 +3,7 @@ local async = require("agentsdk.utils.async")
 local M = {}
 
 ---Filter a message down to the allowed keys, returning a new table
----@param params { message: table, allowed_words: string[] }
+---@param params { allowed_words: string[], message: table }
 ---@return table
 function M.filter_out_messages(params)
   local message = params.message
@@ -120,8 +120,8 @@ end
 local cmd_cache = {}
 local cmd_running = {}
 
----Run the command in the environment variable, reusing the output of an earlier successful run
----@param opts { var: string, timeout: number }
+---Run a `cmd:` env value, reusing the output of an earlier successful run
+---@param opts { timeout: number, var: string }
 ---@return string|nil, string|nil
 local function run_cmd(opts)
   -- The command runs in the working directory, so the same command can give another project's value
@@ -163,7 +163,7 @@ local function run_cmd(opts)
   return output, err
 end
 
----Drop the cached output of `cmd:` env values so the next request runs them again
+---Drop the cached output of `cmd:` env values, so the next request reruns them
 ---@param adapter? table
 function M.clear_cached_cmds(adapter)
   if not adapter then
@@ -212,7 +212,7 @@ local function replace_var(adapter, opts)
   return result
 end
 
----Resolve the adapter's env into `adapter.env_replaced`. Must run inside a vim.async task
+---Resolve the adapter's env into `adapter.env_replaced`
 ---@async
 ---@param adapter table
 ---@param args? { timeout: number }

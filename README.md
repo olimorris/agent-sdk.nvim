@@ -111,7 +111,7 @@ function M.haiku()
     },
   })
 
-  session:prompt("Write a haiku about Neovim")
+  session:prompt({ content = "Write a haiku about Neovim" })
 end
 
 return M

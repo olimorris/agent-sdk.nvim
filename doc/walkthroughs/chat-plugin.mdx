@@ -175,7 +175,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
 
       if prompt ~= "" and not task then
         heading("## Agent")
-        task = session:prompt(prompt)
+        task = session:prompt({ content = prompt })
       end
     end
 
@@ -296,7 +296,7 @@ local function chat(choice)
 
     if prompt ~= "" and not task then
       heading("## Agent")
-      task = session:prompt(prompt)
+      task = session:prompt({ content = prompt })
     end
   end
 

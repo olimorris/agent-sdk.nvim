@@ -10,8 +10,8 @@ M.API_VERSION = "2025-10-01"
 
 ---@class agentsdk.CopilotModel: agentsdk.Model
 ---@field endpoint "completions"|"responses"
----@field vendor? string
 ---@field opts { can_stream?: boolean, can_use_tools?: boolean, has_vision?: boolean }
+---@field vendor? string
 
 ---Lets GitHub pick the model. It's always there, even when the list can't be fetched
 ---@type agentsdk.CopilotModel
@@ -22,7 +22,7 @@ M.AUTO = {
 }
 
 ---The models of the last fetch, and the token they were fetched with
----@type { token: string|nil, models: table<string, agentsdk.CopilotModel>|nil }
+---@type { models: table<string, agentsdk.CopilotModel>|nil, token: string|nil }
 M.cache = { token = nil, models = nil }
 
 local lock = vim.async.semaphore(1)
@@ -31,7 +31,7 @@ function M.clear()
   M.cache = { token = nil, models = nil }
 end
 
----Turn an entry of Copilot's `/models` into the SDK's shape, or nil for one that can't chat
+---Turn an entry of Copilot's `/models` into the SDK's shape, if it can chat
 ---@param model table
 ---@return string|nil id, agentsdk.CopilotModel|nil entry
 local function transform(model)
@@ -76,13 +76,13 @@ local function transform(model)
     }
 end
 
----Fetch the models the user's Copilot plan serves, cached until the token changes
+---Fetch the models the user's plan serves, cached until the token changes
 ---@async
----@param token agentsdk.CopilotToken
 ---@param base string The API base URL
 ---@param headers table The adapter's headers
+---@param token agentsdk.CopilotToken
 ---@return table<string, agentsdk.CopilotModel>|nil models, string|nil err
-function M.get(token, base, headers)
+function M.get(base, headers, token)
   return lock:with(function()
     if M.cache.token == token.token and M.cache.models then
       return M.cache.models

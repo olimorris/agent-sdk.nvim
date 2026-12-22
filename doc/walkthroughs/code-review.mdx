@@ -145,7 +145,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
     ```lua
       review.append("## " .. question .. "\n\n")
       vim.fn.win_execute(win, "normal! Gkkzt")
-      review.session:prompt(("%s\n\n%s:\n\n%s"):format(question, source, code))
+      review.session:prompt({ content = ("%s\n\n%s:\n\n%s"):format(question, source, code) })
     end
     ```
 
@@ -235,7 +235,7 @@ local function explain(args)
 
   review.append("## " .. question .. "\n\n")
   vim.fn.win_execute(win, "normal! Gkkzt")
-  review.session:prompt(("%s\n\n%s:\n\n%s"):format(question, source, code))
+  review.session:prompt({ content = ("%s\n\n%s:\n\n%s"):format(question, source, code) })
 end
 
 function M.setup(opts)

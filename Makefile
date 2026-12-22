@@ -1,6 +1,6 @@
-.PHONY: docs lint_docs
+.PHONY: docs lint lint_docs
 
-all: format test
+all: format lint test
 
 docs:
 	@echo Serving docs...
@@ -22,6 +22,9 @@ lint_docs: .vale/styles/Microsoft
 format:
 	@echo Formatting...
 	@stylua tests/ lua/ -f ./stylua.toml
+
+lint:
+	@nvim --clean -l scripts/lint.lua
 
 test: deps
 	@echo Testing...

@@ -70,7 +70,7 @@ end
 ---Run a real tool round on the writer and return the history it kept
 local function history(writer)
   local session = open(writer, ADAPTERS[writer].source)
-  local _, err = session:prompt("go"):wait(1000)
+  local _, err = session:prompt({ content = "go" }):wait(1000)
   eq(err, nil)
   local messages = session.messages
   session:close()
@@ -91,11 +91,11 @@ local function history(writer)
   return messages
 end
 
----Send the writer's history through the reader and return the messages part of the body it built
+---Send the writer's history through the reader and return the body's messages
 local function read(reader, messages)
   local session = open(reader, { ADAPTERS[reader].reply })
   eq(session:set_messages(messages), true)
-  local _, err = session:prompt("next"):wait(1000)
+  local _, err = session:prompt({ content = "next" }):wait(1000)
   eq(err, nil)
   session:close()
   local body = fake.calls[#fake.calls].body
@@ -284,7 +284,7 @@ T["the reasoning capability matches what the adapter delivers"] = MiniTest.new_s
 
 T["the reasoning capability matches what the adapter delivers"]["on"] = function(name, replies, expected)
   local session = open(name, replies)
-  local reply, err = session:prompt("go"):wait(1000)
+  local reply, err = session:prompt({ content = "go" }):wait(1000)
   eq(err, nil)
   eq(reply.reasoning ~= nil, expected)
   eq(session.adapter.capabilities.reasoning, expected)
