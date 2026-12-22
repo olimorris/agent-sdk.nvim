@@ -12,8 +12,10 @@ AgentSDK.nvim connects your plugin to LLMs and agents, over HTTP and [ACP](https
 
 All you need to do is build the Neovim side of the plugin.
 
+Requires Neovim 0.13 or later.
+
 > [!WARNING]
-> AgentSDK is in beta, and the API may change.
+> AgentSDK is in beta, and the API will change before 1.0. When it does, the old way keeps working for at least one minor version, as long as your plugin [names the AgentSDK version it was built for](https://agentsdk.olimorris.dev/installation#set-the-version).
 
 ## Features
 
