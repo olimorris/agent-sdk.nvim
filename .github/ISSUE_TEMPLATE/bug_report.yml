@@ -1,0 +1,80 @@
+name: Bug report
+description: Something in AgentSDK doesn't work as documented
+labels: ["bug"]
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Using a plugin built on AgentSDK? Report the bug to that plugin first, unless you can reproduce it with the script below.
+
+        Please search the [existing issues](https://github.com/olimorris/agentsdk.nvim/issues?q=is%3Aissue) before you open a new one.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include the full text of any error
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Script to reproduce it
+      description: Save this as `repro.lua` and change it until it shows the bug. It runs apart from your own config. Leave out API keys
+      render: lua
+      value: |
+        -- Run with: NVIM_APPNAME=agentsdk-repro nvim -u repro.lua
+        vim.pack.add({ "https://github.com/olimorris/agentsdk.nvim" }, { confirm = false })
+
+        local sdk = require("agentsdk")
+
+        sdk.setup({
+          log_level = "debug",
+          adapters = {
+            repro = {
+              base = "anthropic",
+              env = { api_key = "ANTHROPIC_API_KEY" },
+            },
+          },
+        })
+
+        local session
+        session = sdk.session({
+          adapter = assert(sdk.adapter("repro")),
+          on = {
+            done = function(data)
+              vim.print(data.text)
+              session:close()
+            end,
+            error = function(data)
+              vim.print(data.message)
+              session:close()
+            end,
+          },
+        })
+
+        session:prompt({ content = "Hello" })
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      value: |
+        - Neovim (`nvim -v`):
+        - OS:
+        - AgentSDK version or commit:
+        - Provider or agent, and its version:
+        - Model:
+    validations:
+      required: true
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The script logs to `agentsdk.log` in the folder that `:echo stdpath("log")` prints. Remove anything private before you paste it
+      render: text
