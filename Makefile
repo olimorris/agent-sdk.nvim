@@ -28,7 +28,7 @@ vimdoc: deps/panvimdoc
 		-o doc/agentsdk.txt
 	@# Neovim ignores a tag with no space before it, which is how panvimdoc writes one after a long heading
 	@# The first line gains an *agentsdk* tag, so `:h agentsdk` opens at the top
-	@sed -E -i.bak -e '1s/^(\*agentsdk\.txt\*) {11}/\1 *agentsdk*/' -e 's/([^ ])([*|]agentsdk-[^ ]+[*|])$$/\1 \2/' doc/agentsdk.txt && rm doc/agentsdk.txt.bak
+	@sed -E -i.bak -e '1s/^(\*agentsdk\.txt\*) {11}/\1 *agentsdk* /' -e 's/([^ ])([*|]agentsdk-[^ ]+[*|])$$/\1 \2/' doc/agentsdk.txt && rm doc/agentsdk.txt.bak
 
 lint_docs: .vale/styles/Microsoft
 	@echo Linting docs...

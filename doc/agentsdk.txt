@@ -1,4 +1,4 @@
-*agentsdk.txt* *agentsdk*For NVIM v0.13          Last change: 2026 December 22
+*agentsdk.txt* *agentsdk* For NVIM v0.13          Last change: 2026 December 22
 
 ==============================================================================
 Table of Contents                                 *agentsdk-table-of-contents*
