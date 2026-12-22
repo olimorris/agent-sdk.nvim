@@ -50,6 +50,7 @@ The SDK has no file access of its own. It tells the agent the editor can read fi
 
 ## Rules
 
+- OpenCode never calls `read_file`. It calls `write_file` after your plugin allows an edit, but writes the file to disk itself too, so failing the request doesn't stop the edit. Reject the [permission request](/reference/permissions) instead
 - File requests come only from ACP agents. HTTP adapters never send them, so the fields keep ACP's names
 - The agent learns what the editor can do once, when its process starts. Put the handlers in the session's `on`. A prompt's own handler replaces the session's for that prompt, but on its own doesn't tell the agent anything
 - Every path through the handler calls `data.respond()` or `data.fail()`. The agent waits until it does. If the handler throws before it answers, the SDK fails the request

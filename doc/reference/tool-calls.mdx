@@ -102,7 +102,7 @@ On HTTP, the SDK sends `tool_update` once your plugin answers. For a reply that 
 A session with `mcp_servers` also has the tools of the user's [MCP servers](/configure/mcp-servers). Your plugin doesn't run these, but it can follow along:
 
 - `data.needs_result` is `false`, and `data.respond()` and `data.fail()` do nothing
-- `data.name` holds the server and the tool, like `mcp__database__run_select`. `data.title` is for the user, like `database: run_select`
+- `data.name` holds the server and the tool, like `mcp__database__run_select`. `data.title` is for the user, like `database: run_select`. OpenCode sends no name, only a title like `database_run_select`
 - `tool_update` follows when the tool finishes
 - A tool the user hasn't listed in `allowed_tools` goes to your [permission handler](/reference/permissions#tools-from-mcp-servers) first
 
@@ -116,7 +116,7 @@ The same handler runs for your plugin's tools and the agent's own.
 
 Claude Code and Codex can call the session's `tools`. The call works as it does on HTTP: `data.needs_result` is `true`, your plugin answers, and `tool_update` follows. The agent doesn't ask your plugin for permission to call them, as your handler already decides what happens.
 
-Gemini CLI can't call them, and ignores `tools`.
+Gemini CLI and OpenCode can't call them, and ignore `tools`.
 
 The SDK offers the tools through [MCP over ACP](https://agentclientprotocol.com/rfds/mcp-over-acp), which is still a draft, so a new version of an agent may change how it works.
 
@@ -127,7 +127,7 @@ The agent runs these itself:
 - `data.needs_result` is `false`, and `data.respond()` and `data.fail()` do nothing
 - `data.name` is the agent's own name for the tool, such as `Read` in Claude Code. It's `nil` if the agent sends none, so show `data.title` to the user, and use `data.kind` for the sort of tool, such as `edit`
 - `data.meta` holds the agent's own extras
-- The agent asks before running a tool. Your plugin answers in a [permission handler](/reference/permissions)
+- The agent asks before running a tool, if it's set up to. Your plugin answers in a [permission handler](/reference/permissions)
 
 ### Subagent calls
 

@@ -24,6 +24,10 @@ Work out the policy from the conversation's purpose. A reviewer reads and search
 
 `sdk.permissions.allow(kinds)` returns a handler. For a tool call whose kind is in `kinds`, it picks the agent's `allow_once` option. For any other kind, it picks the `reject_once` option. When the agent offers no option of that kind, it cancels the request. On HTTP adapters, the request only comes for an [MCP server's tool](#tools-from-mcp-servers).
 
+<Warning>
+A policy only answers what the agent asks. [OpenCode](/configure/providers#opencode) edits files and runs commands without asking unless the user tells it to ask, so point your users to its setup.
+</Warning>
+
 ## Writing your own policy
 
 For a policy the helper can't express, write the handler yourself. This one does what the helper does:
@@ -59,6 +63,8 @@ Option kinds are `allow_once`, `allow_always`, `reject_once` and `reject_always`
 ## Tools from MCP servers
 
 A user can give your plugin [MCP servers](/configure/mcp-servers). They list the tools they trust in `allowed_tools`, and those never reach your handler. A call to any other tool does, on HTTP and ACP.
+
+OpenCode doesn't say which server a tool belongs to, so when it asks, the request reaches your handler even for a tool in `allowed_tools`.
 
 `sdk.permissions.allow({ "read", "search" })` rejects these calls, as their kind is `other`, or `execute` on Codex. Don't allow those kinds to let them through, as an agent uses them for its own tools too. [Ask the user](#asking-the-user) instead.
 
