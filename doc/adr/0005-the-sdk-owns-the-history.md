@@ -2,7 +2,7 @@
 date: 2026-11-15
 topics: ["history", "sessions"]
 paths: ["lua/agentsdk/session.lua"]
-amended_by: [14]
+amended_by: [14, 27]
 ---
 # The SDK owns the history
 

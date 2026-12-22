@@ -2,6 +2,7 @@
 date: 2026-11-15
 topics: ["adapters"]
 paths: ["lua/agentsdk/adapters/**"]
+superseded_by: [27]
 amended_by: [14, 15]
 ---
 # Adapters start from CodeCompanion's adapter code

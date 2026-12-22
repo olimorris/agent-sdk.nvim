@@ -3,6 +3,7 @@ date: 2026-11-16
 topics: ["adapters", "scope"]
 paths: ["lua/agentsdk/adapters/**", "lua/agentsdk/extensions/**", "doc/configure/**"]
 amends: [12]
+superseded_by: [26]
 amended_by: [22]
 ---
 # The SDK ships one adapter per API format
@@ -22,7 +23,7 @@ This replaces the second paragraph of [0012](0012-adapters-start-from-codecompan
 
 - The docs show how to extend an adapter, including overriding handlers, with Ollama and OpenRouter as examples
 - An adapter for a popular provider can live in its own plugin, and later in an AgentSDK organisation, without a pull request to this repo
-- ACP agents follow the same rule, from one `acp` adapter. See [0017](0017-one-acp-adapter.md)
+- ACP agents follow the same rule, from one `acp` adapter. See [0017](../0017-one-acp-adapter.md)
 
 ## Amendment: The SDK ships extensions
 
