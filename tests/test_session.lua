@@ -1311,4 +1311,140 @@ T["options"]["a handler can close the session as it connects"] = function()
   end
 end
 
+T["title and context usage over HTTP"] = MiniTest.new_set()
+
+local over_http = T["title and context usage over HTTP"]
+
+local function usage(input, output)
+  return { type = "usage", input_tokens = input, output_tokens = output }
+end
+
+---Start an HTTP session whose adapter knows how much its model holds
+local function measured(replies, model)
+  local scripted = test.adapter({ model = model or "big", replies = replies })
+  scripted.models = { big = { meta = { context_window = 1000 } }, plain = {} }
+  agentsdk.setup({ adapters = { scripted = scripted } })
+  local log, on = recorder({ "available_commands", "title", "context_usage", "text", "usage", "done" })
+  return sdk.session({ adapter = sdk.adapter("scripted"), on = on }), log
+end
+
+over_http["the title is the first line of the first prompt, and runs its handler once"] = function()
+  local session, log = measured({ { text("a"), DONE }, { text("b"), DONE } })
+  eq({ session.title, session.context_usage, session.available_commands }, { nil, nil, {} })
+
+  session:prompt({ content = { { type = "text", text = "\n Fix the login bug\nIt fails" } } }):wait(1000)
+  session:prompt({ content = "Thanks" }):wait(1000)
+  eq(kinds(log), { "title", "text", "done", "text", "done" })
+  eq({ log[1][2], session.title }, { { title = "Fix the login bug" }, "Fix the login bug" })
+  eq(session.available_commands, {})
+end
+
+over_http["the title follows a prompt that replaces one the history dropped"] = function()
+  local session = measured({ { { type = "error", message = "overloaded" } }, { text("a"), DONE } })
+  session:prompt({ content = "one" }):wait(1000)
+  eq(session.title, "one")
+  session:prompt({ content = "two" }):wait(1000)
+  eq(session.title, "two")
+end
+
+over_http["the title and context usage go when the history is emptied"] = function()
+  local session, log = measured({ { usage(1, 1), DONE } })
+  session:prompt({ content = "one" }):wait(1000)
+  session:set_messages({})
+  eq({ session.title, session.context_usage, log[#log] }, { nil, nil, { "title", {} } })
+
+  session:set_messages({ { role = "user", content = "restored" } })
+  eq(session.title, "restored")
+end
+
+over_http["context usage is the latest request's, while usage adds up"] = function()
+  local call = { type = "tool_call", id = "t", name = "read", arguments = {} }
+  local session, log = measured({ { usage(100, 20), call, DONE }, { usage(150, 30), usage(150, 30), DONE } })
+  local reply = session
+    :prompt({
+      content = "hi",
+      on = {
+        request = {
+          tool_call = function(data)
+            data.respond("ok")
+          end,
+        },
+      },
+    })
+    :wait(1000)
+
+  local measures = vim.tbl_filter(function(entry)
+    return entry[1] == "context_usage"
+  end, log)
+  eq(measures, {
+    { "context_usage", { used = 120, context_window = 1000 } },
+    { "context_usage", { used = 180, context_window = 1000 } },
+  })
+  eq(session.context_usage, { used = 180, context_window = 1000 })
+  eq(reply.usage, { input_tokens = 250, output_tokens = 50 })
+end
+
+over_http["the context window is nil when the model's entry has none"] = function()
+  for _, model in ipairs({ "plain", "unlisted" }) do
+    local session = measured({ { usage(100, 20), DONE } }, model)
+    session:prompt({ content = "hi" }):wait(1000)
+    eq(session.context_usage, { used = 120 })
+  end
+end
+
+over_http["neither handler waits for a reply that isn't streamed"] = function()
+  local session, log = measured({ { text("a"), usage(1, 1), DONE } })
+  session:prompt({ content = "hi", stream = false }):wait(1000)
+  eq(kinds(log), { "title", "context_usage", "text", "usage", "done" })
+end
+
+T["an adapter can say something about its session with no reply in progress"] = function()
+  local emit
+  local adapter = {
+    type = "acp",
+    connect = function(opts)
+      emit = opts.emit
+      return { close = function() end, request = function() end }
+    end,
+  }
+  agentsdk.setup({ adapters = { custom = adapter } })
+  local log, on = recorder({ "title", "text" })
+  local session = sdk.session({ adapter = sdk.adapter("custom"), on = on })
+  session:connect():wait(1000)
+  emit({ type = "title", title = "Named" })
+  emit({ type = "text", text = "no reply to add this to" })
+  eq(log, { { "title", { title = "Named" } } })
+end
+
+over_http["the context window follows the model when it's switched"] = function()
+  local fake_http = dofile("tests/fake_http.lua")
+  local fake = fake_http.install()
+  MiniTest.finally(fake.restore)
+  fake.on_call = function(call)
+    fake_http.deliver(call, fake_http.read("tests/stubs/openai_streaming.txt"))
+  end
+  agentsdk.setup({
+    adapters = {
+      http = {
+        base = "openai",
+        env = { api_key = "cmd:printf key" },
+        models = { big = { meta = { context_window = 1000 } }, small = { meta = { context_window = 500 } } },
+      },
+    },
+  })
+  local log, on = recorder({ "context_usage" })
+  local session = sdk.session({ adapter = sdk.adapter("http"), model = "big", on = on })
+  session:connect():wait(1000)
+  session:set_option({ id = "model", value = "small" }):wait(1000)
+  eq({ log, session.context_usage }, { {}, nil })
+
+  session:prompt({ content = "hi" }):wait(1000)
+  session:set_option({ id = "model", value = "big" }):wait(1000)
+  eq(log, {
+    { "context_usage", { used = 412, context_window = 500 } },
+    { "context_usage", { used = 412, context_window = 1000 } },
+  })
+  eq(session.context_usage, { used = 412, context_window = 1000 })
+end
+
 return T

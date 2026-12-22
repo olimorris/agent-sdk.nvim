@@ -299,4 +299,29 @@ T["a damaged file isn't listed, and resuming it is an error"] = function()
   eq(err.message, "AgentSDK: couldn't reopen the session: its file is damaged")
 end
 
+T["a session's title is the one it's listed by, and comes back when it's resumed"] = function()
+  answer(text_reply("Hello"))
+  local session = make()
+  ask(session, "Why does login fail?\nHere's the log")
+  local past = list()[1]
+  eq(session.title, past.title)
+
+  local seen = {}
+  local resumed = make()
+  resumed
+    :resume({
+      id = past.id,
+      on = {
+        title = function(data)
+          seen[#seen + 1] = data.title
+        end,
+        done = function()
+          seen[#seen + 1] = "done"
+        end,
+      },
+    })
+    :wait(1000)
+  eq({ resumed.title, seen }, { past.title, { past.title, "done" } })
+end
+
 return T

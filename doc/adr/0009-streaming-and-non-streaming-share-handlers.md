@@ -2,6 +2,7 @@
 date: 2026-11-15
 topics: ["handlers", "sessions"]
 paths: ["lua/agentsdk/session.lua", "lua/agentsdk/http/**"]
+amended_by: [38]
 ---
 # Streaming and non-streaming replies use the same handlers
 

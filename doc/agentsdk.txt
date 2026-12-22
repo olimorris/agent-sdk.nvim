@@ -94,6 +94,7 @@ Table of Contents                                 *agentsdk-table-of-contents*
   - Wait for the reply                  |agentsdk-sessions-wait-for-the-reply|
   - Failed prompts                          |agentsdk-sessions-failed-prompts|
   - History                                        |agentsdk-sessions-history|
+  - Title, context usage, and slash commands |agentsdk-sessions-title,-context-usage,-and-slash-commands|
   - Resume a past session            |agentsdk-sessions-resume-a-past-session|
   - Close a session                        |agentsdk-sessions-close-a-session|
 15. Events                                                   |agentsdk-events|
@@ -212,6 +213,11 @@ history, so each prompt carries on from the last. A chat window is one session.
 Closing the window should close the session. See Sessions
 (|agentsdk-sessions|).
 
+A session also has a title, to name the chat, and its context usage, to show
+how much of the conversation the model can still hold. An agent adds its slash
+commands, like `/plan`. See Title, context usage, and slash commands
+(|agentsdk-sessions-title,-context-usage,-and-slash-commands|).
+
 
 PROMPTS AND REPLIES               *agentsdk-core-concepts-prompts-and-replies*
 
@@ -257,10 +263,10 @@ Permissions (|agentsdk-permissions|).
 HANDLERS                                     *agentsdk-core-concepts-handlers*
 
 Your plugin hears about this through handlers, functions you give the session.
-Each one receives a table, `data`. Most only tell your plugin something:
-`text`, `reasoning`, `usage`, `tool_update`, `done`, and `error`. The ones
-under `request`, like `tool_call` and `permission`, ask your plugin for
-something, and the reply waits until you answer.
+Each one receives a table, `data`. Most only tell your plugin something, like
+`text`, `reasoning`, `usage`, `title`, `done`, and `error`. The ones under
+`request`, like `tool_call` and `permission`, ask your plugin for something,
+and the reply waits until you answer.
 
 Every handler is listed in the API reference (|agentsdk-api-handlers|).
 
@@ -296,79 +302,89 @@ Some differences can't be hidden, because one side can't do what the other
 does. Where that happens, the call still works and does nothing, rather than
 raising an error.
 
-  -------------------------------------------------------------------------------------------------------------------------
-                                                          HTTP                        ACP
-  ------------------------------------------------------- --------------------------- -------------------------------------
-  History                                                 The SDK owns it and sends   The agent owns it. session.messages
-                                                          it on every request         is a record of what the SDK saw,
-                                                                                      never sent back
+  -------------------------------------------------------------------------------------------------------------------------------------------------
+                                                                   HTTP                                       ACP
+  ---------------------------------------------------------------- ------------------------------------------ -------------------------------------
+  History                                                          The SDK owns it and sends it on every      The agent owns it. session.messages
+                                                                   request                                    is a record of what the SDK saw,
+                                                                                                              never sent back
 
-  session:connect()                                       Fetches the list of models. Starts the agent and opens its
-  (|agentsdk-sessions-connect-before-the-first-prompt|)   Does nothing on an adapter  session, which fills in its models
-                                                          that can't fetch them       and whether it can call your tools
+  session:connect()                                                Fetches the list of models. Does nothing   Starts the agent and opens its
+  (|agentsdk-sessions-connect-before-the-first-prompt|)            on an adapter that can't fetch them        session, which fills in its models
+                                                                                                              and whether it can call your tools
 
-  session.options                                         The model, and the thought  Whatever the agent offers, such as
-  (|agentsdk-sessions-change-the-model-or-mode|)          level when the model can    its mode. The agent can change them
-                                                          reason. The SDK makes the   itself
-                                                          list from the adapter       
+  session.options (|agentsdk-sessions-change-the-model-or-mode|)   The model, and the thought level when the  Whatever the agent offers, such as
+                                                                   model can reason. The SDK makes the list   its mode. The agent can change them
+                                                                   from the adapter                           itself
 
-  session:set_option()                                    Sends nothing until the     Asks the agent. Returns false, err
-                                                          next prompt. Accepts a      for a value it doesn't offer
-                                                          value that isn't listed     
+  session:set_option()                                             Sends nothing until the next prompt.       Asks the agent. Returns false, err
+                                                                   Accepts a value that isn't listed          for a value it doesn't offer
 
-  session:set_messages()                                  Replaces the history and    Changes nothing and returns
-                                                          returns true                false, err
+  session:set_messages()                                           Replaces the history and returns true      Changes nothing and returns
+                                                                                                              false, err
 
-  Past sessions                                           The SDK keeps the ones your The agent keeps its own
-  (|agentsdk-sessions-resume-a-past-session|)             plugin starts with          
-                                                          save = true                 
+  Past sessions (|agentsdk-sessions-resume-a-past-session|)        The SDK keeps the ones your plugin starts  The agent keeps its own
+                                                                   with save = true                           
 
-  system_prompt                                           The whole system prompt     Added to the agent's own instructions
+  system_prompt                                                    The whole system prompt                    Added to the agent's own instructions
 
-  tools                                                   Sent to the model with      Offered alongside the agent's own
-                                                          every request               tools. Ignored by an agent that can't
-                                                                                      call them
-                                                                                      (|agentsdk-tool-calls-acp-agents|)
+  tools                                                            Sent to the model with every request       Offered alongside the agent's own
+                                                                                                              tools. Ignored by an agent that can't
+                                                                                                              call them
+                                                                                                              (|agentsdk-tool-calls-acp-agents|)
 
-  Tool calls                                              needs_result = true. Your   The same for your plugin's tools. For
-                                                          plugin runs the tool and    the agent's own,
-                                                          answers                     needs_result = false, and
-                                                                                      data.respond() and data.fail() do
-                                                                                      nothing
+  Tool calls                                                       needs_result = true. Your plugin runs the  The same for your plugin's tools. For
+                                                                   tool and answers                           the agent's own,
+                                                                                                              needs_result = false, and
+                                                                                                              data.respond() and data.fail() do
+                                                                                                              nothing
 
-  data.name                                               The name from your tool's   The same for your plugin's tools.
-                                                          definition                  Otherwise the agent's own name for
-                                                                                      the tool, or nil if it sends none.
-                                                                                      Show the user data.title for the
-                                                                                      agent's own tools
+  data.name                                                        The name from your tool's definition       The same for your plugin's tools.
+                                                                                                              Otherwise the agent's own name for
+                                                                                                              the tool, or nil if it sends none.
+                                                                                                              Show the user data.title for the
+                                                                                                              agent's own tools
 
-  mcp_servers                                             The SDK runs the user's MCP The agent runs them, and decides when
-                                                          servers                     to ask
-                                                          (|agentsdk-mcp-servers|). A 
-                                                          tool the user hasn't        
-                                                          allowed always goes to your 
-                                                          permission handler          
+  mcp_servers                                                      The SDK runs the user's MCP servers        The agent runs them, and decides when
+                                                                   (|agentsdk-mcp-servers|). A tool the user  to ask
+                                                                   hasn't allowed always goes to your         
+                                                                   permission handler                         
 
-  Files and commands                                      Only through your plugin's  The agent reads files, writes files,
-                                                          tools                       and runs commands itself, behind
-                                                                                      permission requests
-                                                                                      (|agentsdk-permissions|). It reads
-                                                                                      and writes through your plugin only
-                                                                                      with file handlers
-                                                                                      (|agentsdk-file-requests|)
+  Files and commands                                               Only through your plugin's tools           The agent reads files, writes files,
+                                                                                                              and runs commands itself, behind
+                                                                                                              permission requests
+                                                                                                              (|agentsdk-permissions|). It reads
+                                                                                                              and writes through your plugin only
+                                                                                                              with file handlers
+                                                                                                              (|agentsdk-file-requests|)
 
-  Subagents                                               None, so data.parent_id is  data.parent_id names the call that
-                                                          always nil                  started the subagent
-                                                                                      (|agentsdk-tool-calls-acp-agents|),
-                                                                                      when the agent reports it
+  Slash commands                                                   None. session.available_commands is always The agent's own, once it sends them
+  (|agentsdk-sessions-title,-context-usage,-and-slash-commands|)   {}                                         
 
-  usage.output_tokens                                     Includes the model's        Can leave it out, as Gemini CLI does
-                                                          reasoning                   
+  Title                                                            The first line of the first prompt         The agent's own, and nil until it
+                                                                                                              sends one
 
-  First reply                                             Sent straight away          Slower, as the SDK starts the agent's
-                                                                                      process first, unless the session has
-                                                                                      already connected
-  -------------------------------------------------------------------------------------------------------------------------
+  context_usage.used                                               The latest request's input_tokens plus     What the agent reports, if it does
+                                                                   output_tokens                              
+
+  context_usage.context_window                                     From the model's entry in the adapter's    What the agent reports. nil when the
+                                                                   models                                     agent doesn't know
+                                                                   (|agentsdk-adapters-extend-an-adapter|).   
+                                                                   nil when the entry has none, as with the   
+                                                                   built-in anthropic models, or the model    
+                                                                   isn't listed                               
+
+  Subagents                                                        None, so data.parent_id is always nil      data.parent_id names the call that
+                                                                                                              started the subagent
+                                                                                                              (|agentsdk-tool-calls-acp-agents|),
+                                                                                                              when the agent reports it
+
+  usage.output_tokens                                              Includes the model's reasoning             Can leave it out, as Gemini CLI does
+
+  First reply                                                      Sent straight away                         Slower, as the SDK starts the agent's
+                                                                                                              process first, unless the session has
+                                                                                                              already connected
+  -------------------------------------------------------------------------------------------------------------------------------------------------
 
 UNSAVED CHANGES ~
 
@@ -379,9 +395,9 @@ handlers (|agentsdk-file-requests|).
 
 ACP FEATURES ~
 
-Some of what an agent offers doesn't reach your plugin yet, such as its slash
-commands and its plan. See ACP support
-<https://agentsdk.olimorris.dev/reference/acp> for the full list.
+Some of what an agent offers doesn't reach your plugin yet, such as its plan.
+See ACP support <https://agentsdk.olimorris.dev/reference/acp> for the full
+list.
 
 
 AGENT EXITS ~
@@ -1592,7 +1608,9 @@ CONNECT OPTIONS ~
 `opts.adapter` is the resolved adapter. `opts` also holds the session's `mode`,
 `model`, `system_prompt`, `thought_level`, and `tools`. Its `file_requests` has
 `read_file` and `write_file`, which are `true` when the plugin answers those
-file requests (|agentsdk-file-requests|).
+file requests (|agentsdk-file-requests|). Its `emit(event)` reports a change to
+the session's title, context usage, or slash commands
+(|agentsdk-write-an-adapter-write-a-complete-adapter|) at any time.
 
 An error raised in `connect` or `request` ends the prompt in an `error` with
 its message. One raised in `connect` or `open` during `session:connect()` goes
@@ -1691,6 +1709,20 @@ Every request ends in one `done` or one `error`. Before it, emit any of these:
                                       type = "acp", as the SDK sends it
                                       on HTTP
 
+  title                               title, or nil to clear it. Only
+                                      with type = "acp", as the SDK works
+                                      it out on HTTP
+
+  context_usage                       used, and context_window if it's
+                                      known. Only with type = "acp", as
+                                      the SDK works it out from usage on
+                                      HTTP
+
+  available_commands                  available_commands, the whole list.
+                                      Each has name, description, and
+                                      optionally input.hint. Only with
+                                      type = "acp"
+
   permission_request                  tool_call, options, and a
                                       respond(option_id) function that
                                       takes the plugin's answer
@@ -1705,6 +1737,12 @@ Every request ends in one `done` or one `error`. Before it, emit any of these:
 
   error                               message
   -----------------------------------------------------------------------
+`title`, `context_usage`, and `available_commands` describe the session, not
+the reply, so they can be sent with no request running. Send them with the
+`emit` from the `connect` options
+(|agentsdk-write-an-adapter-write-a-complete-adapter|), which takes only these
+three.
+
 With `type = "http"`, emit `done` after the reply's tool calls. Once the plugin
 answers them, the SDK calls `request` again with the results.
 
@@ -2258,6 +2296,17 @@ unless you call `session:connect()`.
   session.model                                    The model the session asks for, read-only. nil when
                                                    neither the plugin nor the adapter names one
 
+  session.title                                    The session's title (|agentsdk-api-handlers|),
+                                                   read-only. nil until there is one. Added in 0.2
+
+  session.context_usage                            How full the context is, read-only, with the fields of
+                                                   context_usage (|agentsdk-api-handlers|). nil until it's
+                                                   known. Added in 0.2
+
+  session.available_commands                       The agent's slash commands (|agentsdk-api-handlers|),
+                                                   read-only. {} until any arrive, and always on HTTP.
+                                                   Added in 0.2
+
   session.closed                                   true once the session is closed, read-only
 
   session.messages                                 The history, read-only. On ACP, a record of what the
@@ -2280,7 +2329,7 @@ unless you call `session:connect()`.
 `opts`:
 
 - `content`: the prompt, as a string or a list of blocks like `{ type = "text", text = "..." }`. Required
-- `stream`: `false` runs every handler in one burst once the reply is complete. A reply with a tool call arrives as one burst up to the tool call, and another once the call is answered. Defaults to `true`
+- `stream`: `false` runs the reply's handlers in one burst once the reply is complete. A reply with a tool call arrives as one burst up to the tool call, and another once the call is answered. `title`, `context_usage`, and `available_commands` (|agentsdk-sessions-title,-context-usage,-and-slash-commands|) never wait for the reply. Defaults to `true`
 - `on`: handlers (|agentsdk-api-handlers|) for this prompt only. Each replaces the session's handler of the same name
 
 
@@ -2348,6 +2397,9 @@ ideas? See Core concepts (|agentsdk-core-concepts|).
       reasoning = function(data) end,
       usage = function(data) end,
       tool_update = function(data) end,
+      title = function(data) end,
+      context_usage = function(data) end,
+      available_commands = function(data) end,
       done = function(data) end,
       error = function(data) end,
       options = function(data) end,
@@ -2443,6 +2495,53 @@ when your plugin answers the call, or an MCP server's tool finishes.
   data.output   The tool's output
 On ACP, also `name`, `title`, `kind`, `content`, `locations`, `arguments`, and
 `meta`.
+
+
+TITLE ~
+
+The session has a new title. Added in 0.2. An agent writes its own, and can
+change it at any time. On HTTP, it's the first line of the first prompt, cut to
+80 characters.
+
+  Field        
+  ------------ ----------------------------------
+  data.title   The title. nil when it's cleared
+
+CONTEXT_USAGE ~
+
+How full the context is. Added in 0.2. An agent reports it at any time. On
+HTTP, it follows each request.
+
+  -----------------------------------------------------------------------
+  Field                               
+  ----------------------------------- -----------------------------------
+  data.used                           The tokens in the context now. On
+                                      HTTP, the latest request's
+                                      input_tokens plus output_tokens
+
+  data.context_window                 The most tokens the context holds,
+                                      or nil when unknown
+  -----------------------------------------------------------------------
+It isn't the same as `usage` (|agentsdk-api-handlers|), which counts the tokens
+a prompt spent. Over several requests, `usage` adds up and `context_usage`
+doesn't.
+
+
+AVAILABLE_COMMANDS ~
+
+The agent's slash commands. Added in 0.2. Each list replaces the last. It never
+runs on HTTP.
+
+  -----------------------------------------------------------------------
+  Field                               
+  ----------------------------------- -----------------------------------
+  data.available_commands             Every command, each with name,
+                                      description, and, when it takes
+                                      input, input.hint
+
+  -----------------------------------------------------------------------
+`name` has no slash. To run a command, send it as a prompt, like `/plan add a
+login page`.
 
 
 DONE ~
@@ -2819,9 +2918,12 @@ The call is the same for every adapter:
 - **On HTTP**, it fetches the list of models, if the adapter can. If the fetch fails, the session still connects and the list stays as it was
 
 It returns a `vim.async` task that finishes with `true`, or with `nil, err`.
-Only your `options` (|agentsdk-sessions-change-the-model-or-mode|) handler
-runs, and nothing is added to the history. An error goes only to the task,
-never to your `error` handler. The next prompt tries to connect again.
+Nothing is added to the history. The only handlers that can run are `options`
+(|agentsdk-sessions-change-the-model-or-mode|) and the ones for the session's
+title, context usage, and slash commands
+(|agentsdk-sessions-title,-context-usage,-and-slash-commands|). An error goes
+only to the task, never to your `error` handler. The next prompt tries to
+connect again.
 
 The user can send a prompt while the session is still connecting. It uses the
 same connection, and so does a second `session:connect()`. Closing the task
@@ -2857,7 +2959,10 @@ arrives:
 
 The same handlers run, all in one burst once the reply is complete. A reply
 with a tool call arrives as one burst up to the tool call, and another once the
-call is answered.
+call is answered. Only the session's options
+(|agentsdk-sessions-change-the-model-or-mode|), and its title, context usage,
+and slash commands
+(|agentsdk-sessions-title,-context-usage,-and-slash-commands|), don't wait.
 
 
 HANDLERS FOR ONE PROMPT ~
@@ -3069,6 +3174,74 @@ record of what the SDK saw, without the results of tool calls, and
 `session:set_messages()` changes nothing and returns `false, err`.
 
 
+TITLE, CONTEXT USAGE, AND SLASH COMMANDS *agentsdk-sessions-title,-context-usage,-and-slash-commands*
+
+Name the chat, show how full its context is, and complete an agent's slash
+commands as the user types. Each has a handler that runs when it changes, and a
+field you can read from the session at any time:
+
+>lua
+    local session = sdk.session({
+      adapter = adapter,
+      on = {
+        title = function(data)
+          vim.api.nvim_buf_set_name(buf, data.title or "New chat")
+        end,
+        context_usage = function(data)
+          if data.context_window then
+            show_meter(data.used / data.context_window)
+          end
+        end,
+      },
+    })
+    
+    local function complete_command(typed)
+      return vim.tbl_filter(function(command)
+        return vim.startswith("/" .. command.name, typed)
+      end, session.available_commands)
+    end
+<
+
+`show_meter` is your plugin's own function. All three need AgentSDK 0.2, so set
+`version` (|agentsdk-installation-set-the-version|) to at least `"0.2"`.
+
+  -------------------------------------------------------------------------------------
+  Handler              Field                        On ACP            On HTTP
+  -------------------- ---------------------------- ----------------- -----------------
+  title                session.title                The agent's own   The first line of
+                                                    title             the first prompt
+
+  context_usage        session.context_usage        What the agent    The latest
+                                                    reports           request's tokens
+
+  available_commands   session.available_commands   The agent's list  Always {}, and
+                                                                      the handler never
+                                                                      runs
+  -------------------------------------------------------------------------------------
+These describe the session, not one reply. An agent can send them before the
+first prompt, between prompts, or after a prompt is stopped, so don't write to
+a reply from these handlers. The field is set before its handler runs.
+
+`data.context_window` is `nil` when nobody has said how much the model holds.
+On HTTP, it comes from the model's entry in the adapter's `models`
+(|agentsdk-adapters-extend-an-adapter|), and the built-in `anthropic` models
+have none. It follows the model when the user switches
+(|agentsdk-sessions-change-the-model-or-mode|). Show `data.used` by itself
+then.
+
+A slash command is sent as an ordinary prompt, like `session:prompt({ content =
+"/plan add a login page" })`. An agent sends its commands once its session
+opens, so connect before the first prompt
+(|agentsdk-sessions-connect-before-the-first-prompt|) to complete them in an
+empty chat.
+
+On HTTP, the title follows the history. If the first prompt fails and leaves
+nothing in the history, the next prompt sets the title.
+`session:set_messages({})` clears the title and `session.context_usage`.
+
+See the API reference (|agentsdk-api-handlers|) for every field.
+
+
 RESUME A PAST SESSION                *agentsdk-sessions-resume-a-past-session*
 
 To let your user go back to an old conversation, list the past sessions, let
@@ -3113,6 +3286,7 @@ a new one:
 
 - `prompt` gets each prompt the user sent, in `data.prompt`. It runs only while a session resumes, so add it to your handlers to show the user's side of the conversation
 - `text`, `reasoning`, `request.tool_call` and `tool_update` get the other side
+- `title`, `context_usage`, and `available_commands` run if the agent sends them. On HTTP, only `title` runs, just before `done`
 - `done` runs once, when the whole conversation has arrived. It receives the last reply
 
 The tool calls in it have already run, so `data.needs_result` is `false` on
@@ -3127,8 +3301,10 @@ as a provider can refuse a history whose tools are missing.
 
 `session:resume()` returns a task, like `session:prompt()`. Closing it stops
 the resume. A resume that fails or is stopped ends in an `error`, with no
-`data.prompt` or `data.retry`. Nothing is added to the history. You can resume
-again in the same session, or send a prompt to start a new conversation.
+`data.prompt` or `data.retry`. Nothing is added to the history, and the
+session's options, title, context usage, and slash commands are cleared. You
+can resume again in the same session, or send a prompt to start a new
+conversation.
 
 Some agents can't list or reopen their sessions. `sdk.past_sessions()` then
 returns `nil, err`, and `session:resume()` ends in an `error`.
@@ -3999,6 +4175,16 @@ EVENTS ~
 
   tool_update                         id, status, output. Only for an agent, as the SDK
                                       sends it on HTTP
+
+  title                               title, or nil to clear it. Only for an agent, as the
+                                      SDK works it out on HTTP
+
+  context_usage                       used, and context_window if it's known. Only for an
+                                      agent, as the SDK works it out from usage on HTTP
+
+  available_commands                  available_commands, the whole list. Each has name,
+                                      description, and optionally input.hint. Only for an
+                                      agent
 
   permission_request                  tool_call, options. See Test a permission policy
                                       (|agentsdk-test-adapter-test-a-permission-policy|)

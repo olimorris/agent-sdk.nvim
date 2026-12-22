@@ -69,7 +69,7 @@ end
 ---The first line of the first prompt
 ---@param messages table[]
 ---@return string|nil
-local function title_of(messages)
+function M.title_of(messages)
   for _, message in ipairs(messages) do
     if message.role == "user" then
       local line = vim.trim(text_of(message.content)):match("^[^\r\n]*")
@@ -164,7 +164,7 @@ function M.save(session)
     local header = {
       adapter = session.adapter,
       cwd = session.cwd,
-      title = title_of(session.messages),
+      title = M.title_of(session.messages),
       updated_at = os.date("!%Y-%m-%dT%H:%M:%SZ"),
       version = 1,
     }

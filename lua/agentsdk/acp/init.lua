@@ -15,6 +15,7 @@ local tools = require("agentsdk.acp.tools")
 ---@field active_prompt agentsdk.ACP.Prompt|nil
 ---@field adapter agentsdk.ACPAdapter
 ---@field agent_info table|nil The agent's `initialize` result
+---@field on_change fun(event: table) Called with what the agent says about its session, at any time
 ---@field on_options fun()|nil Called when the agent changes its options
 ---@field options table[] The agent's current session config options
 ---@field resolved agentsdk.ACPAdapter The adapter with its environment variables resolved
@@ -41,6 +42,7 @@ Connection.system = vim.system
 ---@class agentsdk.ACP.ConnectionArgs
 ---@field adapter agentsdk.ACPAdapter
 ---@field mcp_servers? table<string, agentsdk.MCP.Server>
+---@field on_change? fun(event: table)
 ---@field system_prompt? string
 ---@field tools? agentsdk.Tool[]
 
@@ -51,6 +53,7 @@ function Connection.new(args)
     adapter = args.adapter,
     allowed_tools = {},
     mcp_servers = args.mcp_servers or {},
+    on_change = args.on_change or function() end,
     resolved = args.adapter,
     options = {},
     serves_tools = false,
@@ -156,10 +159,57 @@ local function error_message(err)
   return err.message or "Unknown error"
 end
 
+-- An agent can send `null` for a field it doesn't have
+local function text(value)
+  return type(value) == "string" and value or nil
+end
+
+-- Updates about the session rather than a reply, so they can arrive with no prompt in progress.
+-- Each returns nil when the update changes nothing
+local SESSION_UPDATES = {
+  available_commands_update = function(update)
+    if type(update.availableCommands) ~= "table" then
+      return nil
+    end
+    local commands = {}
+    for _, command in ipairs(update.availableCommands) do
+      if type(command) == "table" and text(command.name) then
+        table.insert(commands, {
+          description = text(command.description) or "",
+          input = type(command.input) == "table" and { hint = text(command.input.hint) } or nil,
+          name = command.name,
+        })
+      end
+    end
+    return { type = "available_commands", available_commands = commands }
+  end,
+  session_info_update = function(update)
+    -- A `null` title clears it, and a missing one leaves it alone
+    if update.title == nil then
+      return nil
+    end
+    return { type = "title", title = text(update.title) }
+  end,
+  usage_update = function(update)
+    if type(update.used) ~= "number" then
+      return nil
+    end
+    -- No context holds nothing, so an agent that sends 0 doesn't know
+    local known = type(update.size) == "number" and update.size > 0
+    return { type = "context_usage", context_window = known and update.size or nil, used = update.used }
+  end,
+}
+
 local DISPATCH = {
   [METHODS.SESSION_UPDATE] = function(self, message)
     local update = message.params.update or {}
-    if update.sessionUpdate == "config_option_update" then
+    local session_update = SESSION_UPDATES[update.sessionUpdate]
+    if session_update then
+      local event = session_update(update)
+      if event then
+        self.on_change(event)
+      end
+    elseif update.sessionUpdate == "config_option_update" then
       self:_keep_options(update)
       -- While the session starts, its options are still being set
       if self.on_options and self:_started() then
@@ -547,11 +597,6 @@ function Connection:_list()
     return nil, "the agent can't list its past sessions"
   end
 
-  -- An agent can send `null` for a field it doesn't have
-  local function text(value)
-    return type(value) == "string" and value or nil
-  end
-
   local sessions, cursor = {}, nil
   repeat
     local page
@@ -909,6 +954,7 @@ function Connection.connect(opts)
   local connection = Connection.new({
     adapter = agent,
     mcp_servers = opts.mcp_servers,
+    on_change = opts.emit,
     system_prompt = opts.system_prompt,
     tools = opts.tools,
   })
