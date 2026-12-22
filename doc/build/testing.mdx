@@ -11,14 +11,14 @@ These tests cover the [chat plugin](/walkthroughs/chat-plugin) with [mini.test](
 
 ## Start your plugin on a script
 
-Add the test adapter through `agent_sdk.setup()`, as a user would, then name it in your plugin's setup:
+Add the test adapter through `agentsdk.setup()`, as a user would, then name it in your plugin's setup:
 
 ```lua
 local T = MiniTest.new_set()
 
 local function open_chat(opts)
-  local scripted = require("agent_sdk.test").adapter(opts)
-  require("agent_sdk").setup({ adapters = { scripted = scripted } })
+  local scripted = require("agentsdk.test").adapter(opts)
+  require("agentsdk").setup({ adapters = { scripted = scripted } })
   require("your_plugin").setup({ adapter = "scripted" })
   vim.cmd("AgentChat")
   return scripted

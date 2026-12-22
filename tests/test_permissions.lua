@@ -1,5 +1,5 @@
-local sdk = require("agent_sdk")
-local test = require("agent_sdk.test")
+local sdk = require("agentsdk")
+local test = require("agentsdk.test")
 
 local eq = MiniTest.expect.equality
 

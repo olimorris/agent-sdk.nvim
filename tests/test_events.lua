@@ -1,5 +1,5 @@
-local sdk = require("agent_sdk")
-local test = require("agent_sdk.test")
+local sdk = require("agentsdk")
+local test = require("agentsdk.test")
 
 local eq = MiniTest.expect.equality
 
@@ -66,7 +66,7 @@ local T = MiniTest.new_set({
   hooks = {
     pre_case = function()
       sdk.setup({ adapters = {} })
-      group = vim.api.nvim_create_augroup("agent_sdk_test_events", { clear = true })
+      group = vim.api.nvim_create_augroup("agentsdk_test_events", { clear = true })
     end,
     post_case = function()
       vim.api.nvim_del_augroup_by_id(group)
@@ -370,13 +370,13 @@ T["a throwing listener doesn't stop the reply or later events"] = function()
   })
   -- :silent! keeps the listener's expected error out of the test output
   local ok, result
-  _G.agent_sdk_test_prompt = function()
+  _G.agentsdk_test_prompt = function()
     ok, result = pcall(function()
       return session:prompt("go"):wait(1000)
     end)
   end
-  vim.cmd("silent! lua _G.agent_sdk_test_prompt()")
-  _G.agent_sdk_test_prompt = nil
+  vim.cmd("silent! lua _G.agentsdk_test_prompt()")
+  _G.agentsdk_test_prompt = nil
 
   eq(ok, true)
   eq(result.text, "aok")

@@ -13,7 +13,7 @@ ACP adapters held the `initialize` request's params in `parameters`, as in CodeC
 
 ## Consequences
 
-- Each API's mapping is a data file in `lua/agent_sdk/adapters/parameters/`, separate from its adapter, so it can be tested on its own and read alongside the vendor's docs
+- Each API's mapping is a data file in `lua/agentsdk/adapters/parameters/`, separate from its adapter, so it can be tested on its own and read alongside the vendor's docs
 - `defaults.session_config_options` still works on ACP agents, with `parameters` taking priority
 - A session takes `mode`, `model` and `thought_level` and nothing else, so a plugin can't send a key that only one transport understands
 - Values aren't unified. Each agent and provider accepts its own `thought_level` values, and an unknown one ends the prompt in an error

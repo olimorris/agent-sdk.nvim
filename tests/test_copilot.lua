@@ -1,7 +1,7 @@
-local sdk = require("agent_sdk")
+local sdk = require("agentsdk")
 local fake_http = dofile("tests/fake_http.lua")
-local models = require("agent_sdk.extensions.copilot.models")
-local token = require("agent_sdk.extensions.copilot.token")
+local models = require("agentsdk.extensions.copilot.models")
+local token = require("agentsdk.extensions.copilot.token")
 
 local eq = MiniTest.expect.equality
 local has = function(text, part)
@@ -85,7 +85,7 @@ end
 
 local function make(replies, opts)
   opts = opts or {}
-  sdk.setup({ adapters = { copilot = opts.adapter or require("agent_sdk.extensions.copilot") } })
+  sdk.setup({ adapters = { copilot = opts.adapter or require("agentsdk.extensions.copilot") } })
   fake.on_call = function(call, number)
     fake_http.deliver(call, replies[number], opts.status)
   end
@@ -214,7 +214,7 @@ T["auto leaves the model out of the body, a named model sends it"] = function()
 end
 
 T["a config extending the extension picks its model with parameters"] = function()
-  local adapter = { base = require("agent_sdk.extensions.copilot"), parameters = { model = "gpt-4.1" } }
+  local adapter = { base = require("agentsdk.extensions.copilot"), parameters = { model = "gpt-4.1" } }
   make({ stub("copilot_streaming.txt") }, { adapter = adapter }):prompt("hi"):wait(1000)
   eq(fake.calls[1].body.model, "gpt-4.1")
   has(fake.calls[1].headers_text, "Authorization: Bearer tid=copilot-token")
@@ -223,7 +223,7 @@ end
 T["an env set on a config extending the extension never runs, as Copilot needs no API key"] = function()
   local ran = vim.fn.tempname()
   local adapter = {
-    base = require("agent_sdk.extensions.copilot"),
+    base = require("agentsdk.extensions.copilot"),
     env = { api_key = ("cmd:echo x >> %s; printf key"):format(ran) },
   }
   local session = make({ stub("copilot_streaming.txt") }, { adapter = adapter })

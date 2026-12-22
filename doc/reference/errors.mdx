@@ -11,11 +11,11 @@ An error reaches your plugin in one of three ways:
 - **In the `error` handler**, as `data.message`, when a prompt fails
 - **Raised**, when your plugin breaks one of the API's rules
 
-Many start with `agent-sdk.nvim:`, left out below. A `...` stands for text that varies. To see what was sent before a failure, turn up the [log](/configure/logging).
+Many start with `AgentSDK:`, left out below. A `...` stands for text that varies. To see what was sent before a failure, turn up the [log](/configure/logging).
 
 ## Setting up an adapter
 
-Returned by `sdk.adapter()`. The user fixes these in their `agent_sdk.setup()`:
+Returned by `sdk.adapter()`. The user fixes these in their `agentsdk.setup()`:
 
 | Error | Fix |
 | --- | --- |
@@ -82,5 +82,5 @@ These are bugs in the plugin, so they're raised where the call was made:
 
 | Error | Fix |
 | --- | --- |
-| `agent_sdk.test: reply ... must end with a done or error event` | End each list in `replies` with one |
-| `agent_sdk.test: no scripted reply for request ...` | Script another reply. A tool call on HTTP makes a second request once it's answered |
+| `agentsdk.test: reply ... must end with a done or error event` | End each list in `replies` with one |
+| `agentsdk.test: no scripted reply for request ...` | Script another reply. A tool call on HTTP makes a second request once it's answered |

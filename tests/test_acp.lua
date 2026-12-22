@@ -1,4 +1,4 @@
-local sdk = require("agent_sdk")
+local sdk = require("agentsdk")
 local fake_acp = dofile("tests/fake_acp.lua")
 
 local eq = MiniTest.expect.equality
@@ -54,10 +54,10 @@ end
 
 T["an unset env variable isn't passed to the agent as its own name"] = function()
   agent.on_prompt = finish
-  make(nil, acp({ env = { AGENT_SDK_UNSET = "AGENT_SDK_UNSET", AGENT_SDK_SET = "cmd:printf token" } }))
+  make(nil, acp({ env = { AGENTSDK_UNSET = "AGENTSDK_UNSET", AGENTSDK_SET = "cmd:printf token" } }))
     :prompt("hi")
     :wait(1000)
-  eq(agent.spawns[1].opts.env, { AGENT_SDK_SET = "token" })
+  eq(agent.spawns[1].opts.env, { AGENTSDK_SET = "token" })
 end
 
 T["auth"] = MiniTest.new_set()
@@ -80,7 +80,7 @@ end
 T["auth"]["an auth method the agent doesn't offer is an error that lists the ones it does"] = function()
   agent.auth_methods = { { id = "api-key", name = "API key" } }
   local _, err = make(nil, acp({ defaults = { auth_method = "oauth" } })):prompt("hi"):wait(1000)
-  eq(err.message, "agent-sdk.nvim: the agent doesn't offer the auth method oauth, only api-key")
+  eq(err.message, "AgentSDK: the agent doesn't offer the auth method oauth, only api-key")
 end
 
 T["auth"]["a session the agent refuses names its auth methods"] = function()
@@ -89,7 +89,7 @@ T["auth"]["a session the agent refuses names its auth methods"] = function()
   local _, err = make():prompt("hi"):wait(1000)
   eq(
     err.message,
-    "agent-sdk.nvim: the agent couldn't start a session: Authentication required. If the agent needs signing in, give it a credential in env or set defaults.auth_method to one of: claude-login"
+    "AgentSDK: the agent couldn't start a session: Authentication required. If the agent needs signing in, give it a credential in env or set defaults.auth_method to one of: claude-login"
   )
 end
 
@@ -203,7 +203,7 @@ T["a model the agent doesn't have ends the prompt in an error"] = function()
   agent.on_prompt = finish
   local _, err = make({ model = "gpt" }):prompt("hi"):wait(1000)
 
-  eq(err.message, "agent-sdk.nvim: gpt isn't one of the agent's model options: opus, sonnet")
+  eq(err.message, "AgentSDK: gpt isn't one of the agent's model options: opus, sonnet")
   eq(#agent.methods("session/prompt"), 0)
 end
 
@@ -441,7 +441,7 @@ T["once the agent has exited, every later prompt in the session ends in an error
 
   agent.on_prompt = finish
   local _, err = session:prompt("two"):wait(1000)
-  eq(err.message, "agent-sdk.nvim: the agent exited with code 1: crashed")
+  eq(err.message, "AgentSDK: the agent exited with code 1: crashed")
   eq(#agent.spawns, 1)
 end
 
@@ -507,12 +507,12 @@ end
 T["an agent that never answers session/new ends the prompt in an error"] = function()
   agent.silent["session/new"] = true
   local _, err = make(nil, acp({ defaults = { timeout = 50 } })):prompt("hi"):wait(1000)
-  eq(err.message, "agent-sdk.nvim: the agent couldn't start a session: session/new timed out")
+  eq(err.message, "AgentSDK: the agent couldn't start a session: session/new timed out")
 end
 
 T["an agent that can't be started ends the prompt in an error"] = function()
   local _, err = make(nil, acp({ commands = { default = { "missing-agent" } } })):prompt("hi"):wait(1000)
-  eq(err.message, "agent-sdk.nvim: couldn't start missing-agent: ENOENT: no such file or directory")
+  eq(err.message, "AgentSDK: couldn't start missing-agent: ENOENT: no such file or directory")
 end
 
 T["closing the session stops the agent"] = function()
@@ -524,10 +524,10 @@ T["closing the session stops the agent"] = function()
 end
 
 T["the adapter's env reaches the agent's process"] = function()
-  vim.env.AGENT_SDK_TEST_TOKEN = "secret"
+  vim.env.AGENTSDK_TEST_TOKEN = "secret"
   agent.on_prompt = finish
-  make(nil, acp({ env = { TOKEN = "AGENT_SDK_TEST_TOKEN" } })):prompt("hi"):wait(1000)
-  vim.env.AGENT_SDK_TEST_TOKEN = nil
+  make(nil, acp({ env = { TOKEN = "AGENTSDK_TEST_TOKEN" } })):prompt("hi"):wait(1000)
+  vim.env.AGENTSDK_TEST_TOKEN = nil
 
   eq(agent.spawns[1].opts.env.TOKEN, "secret")
 end

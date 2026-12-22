@@ -1,9 +1,9 @@
-local sdk = require("agent_sdk")
+local sdk = require("agentsdk")
 local fake_acp = dofile("tests/fake_acp.lua")
 
 local eq = MiniTest.expect.equality
 
-local log = require("agent_sdk.log")
+local log = require("agentsdk.log")
 local entries, agent
 
 local T = MiniTest.new_set({
@@ -46,7 +46,7 @@ end
 T["an unknown log_level is returned as an error"] = function()
   local ok, err = sdk.setup({ log_level = "loud" })
   eq(ok, false)
-  eq(err, 'agent-sdk.nvim: log_level "loud" isn\'t one of trace, debug, info, warn, error or off')
+  eq(err, 'AgentSDK: log_level "loud" isn\'t one of trace, debug, info, warn, error or off')
 end
 
 T["at debug, ACP messages are logged both ways"] = function()

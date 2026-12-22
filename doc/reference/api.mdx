@@ -8,7 +8,7 @@ keywords: ["api", "reference", "setup", "adapter", "session", "handlers", "data"
 The full public API of AgentSDK. Plugins use only what's on this page.
 
 ```lua
-local sdk = require("agent_sdk")
+local sdk = require("agentsdk")
 ```
 
 ## Setup
@@ -234,7 +234,7 @@ An ACP agent writes a file through your plugin. Sent only when the session has t
 ## Test adapter
 
 ```lua
-local scripted = require("agent_sdk.test").adapter({
+local scripted = require("agentsdk.test").adapter({
   type = "acp", -- optional, defaults to "http"
   replies = {
     -- one list per request, each ending in done or error

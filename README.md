@@ -38,7 +38,7 @@ You need:
 With `vim.pack`:
 
 ```lua
-vim.pack.add({ "https://github.com/olimorris/agent-sdk.nvim" })
+vim.pack.add({ "https://github.com/olimorris/agentsdk.nvim" })
 ```
 
 With [lazy.nvim](https://github.com/folke/lazy.nvim), as a dependency of your plugin:
@@ -46,7 +46,7 @@ With [lazy.nvim](https://github.com/folke/lazy.nvim), as a dependency of your pl
 ```lua
 {
   "you/your_plugin",
-  dependencies = { "olimorris/agent-sdk.nvim" },
+  dependencies = { "olimorris/agentsdk.nvim" },
 }
 ```
 
@@ -55,7 +55,7 @@ With [lazy.nvim](https://github.com/folke/lazy.nvim), as a dependency of your pl
 The user sets up their adapters once, in their Neovim config:
 
 ```lua
-require("agent_sdk").setup({
+require("agentsdk").setup({
   adapters = {
     anthropic = {
       base = "anthropic",
@@ -74,7 +74,7 @@ require("your_plugin").setup({ adapter = "anthropic" })
 Your plugin uses whichever adapter they named. It starts a session and sends it prompts:
 
 ```lua
-local sdk = require("agent_sdk")
+local sdk = require("agentsdk")
 
 local M = {}
 

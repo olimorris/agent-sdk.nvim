@@ -1,4 +1,4 @@
-local tools = require("agent_sdk.adapters.tools")
+local tools = require("agentsdk.adapters.tools")
 
 local eq = MiniTest.expect.equality
 

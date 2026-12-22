@@ -7,10 +7,10 @@ keywords: ["testing", "test adapter", "scripted", "mini.test"]
 
 AgentSDK ships a test adapter that replays scripted replies. Your tests run with no network access and no API keys set.
 
-Add it through `agent_sdk.setup()`, standing in for the user:
+Add it through `agentsdk.setup()`, standing in for the user:
 
 ```lua
-local scripted = require("agent_sdk.test").adapter({
+local scripted = require("agentsdk.test").adapter({
   replies = {
     {
       { type = "text", text = "Hello" },
@@ -19,7 +19,7 @@ local scripted = require("agent_sdk.test").adapter({
   },
 })
 
-require("agent_sdk").setup({ adapters = { scripted = scripted } })
+require("agentsdk").setup({ adapters = { scripted = scripted } })
 require("your_plugin").setup({ adapter = "scripted" })
 ```
 
@@ -33,7 +33,7 @@ replies = {
 }
 ```
 
-Each request takes the next reply in the list, whichever session sends it. When none are left, the prompt ends in the error `agent_sdk.test: no scripted reply for request N`.
+Each request takes the next reply in the list, whichever session sends it. When none are left, the prompt ends in the error `agentsdk.test: no scripted reply for request N`.
 
 ### Events
 
@@ -67,7 +67,7 @@ Each request takes the next reply in the list, whichever session sends it. When 
 On HTTP, a reply with a tool call is followed by a second request once your plugin answers, so script both replies:
 
 ```lua
-local scripted = require("agent_sdk.test").adapter({
+local scripted = require("agentsdk.test").adapter({
   capabilities = { tools = true },
   replies = {
     {
@@ -99,7 +99,7 @@ With `type = "acp"`, the call and the rest of the answer go in one reply, as the
 With `type = "acp"`, a `permission_request` event reaches your plugin's `on.request.permission` handler. It takes `tool_call` and `options` as in [Permissions](/reference/permissions). `scripted.responses` lists the option ids your handlers responded with, in order. A cancel, `data.respond(nil)`, is recorded as `vim.NIL`.
 
 ```lua
-local scripted = require("agent_sdk.test").adapter({
+local scripted = require("agentsdk.test").adapter({
   type = "acp",
   replies = {
     {
@@ -115,7 +115,7 @@ local scripted = require("agent_sdk.test").adapter({
     },
   },
 })
-require("agent_sdk").setup({ adapters = { scripted = scripted } })
+require("agentsdk").setup({ adapters = { scripted = scripted } })
 
 -- run your plugin's conversation, then
 MiniTest.expect.equality(scripted.responses, { "reject" })
@@ -127,7 +127,7 @@ The test adapter doesn't answer file requests, so script your own `respond` and 
 
 ```lua
 local answer
-local scripted = require("agent_sdk.test").adapter({
+local scripted = require("agentsdk.test").adapter({
   type = "acp",
   replies = {
     {

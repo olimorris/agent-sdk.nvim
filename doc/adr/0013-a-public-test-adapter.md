@@ -1,6 +1,6 @@
 # The SDK ships a public test adapter
 
-A plugin built on the SDK needs tests that run with no API keys and no network. `require("agent_sdk.test").adapter({ replies = ... })` replays scripted events through the real session code, so a plugin's tests exercise the same handlers, history and requests as a real adapter. Tests add it through `agent_sdk.setup()`, standing in for the user.
+A plugin built on the SDK needs tests that run with no API keys and no network. `require("agentsdk.test").adapter({ replies = ... })` replays scripted events through the real session code, so a plugin's tests exercise the same handlers, history and requests as a real adapter. Tests add it through `agentsdk.setup()`, standing in for the user.
 
 ## Considered options
 

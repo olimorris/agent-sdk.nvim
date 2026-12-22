@@ -12,4 +12,4 @@ CodeCompanion's `require("codecompanion.adapters").extend(name, table)` put a `r
 ## Consequences
 
 - A mistake in an adapter's table, like a `base` that isn't a built-in, shows up when a plugin asks for the adapter, as the error from `sdk.adapter()`
-- An override still calls the base adapter's handler through `require("agent_sdk.adapters.http.openai")`
+- An override still calls the base adapter's handler through `require("agentsdk.adapters.http.openai")`

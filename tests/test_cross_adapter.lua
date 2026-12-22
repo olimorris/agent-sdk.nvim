@@ -1,5 +1,5 @@
 -- A chat one HTTP adapter wrote, tool round included, sent through another with set_messages()
-local sdk = require("agent_sdk")
+local sdk = require("agentsdk")
 local fake_http = dofile("tests/fake_http.lua")
 
 local eq = MiniTest.expect.equality

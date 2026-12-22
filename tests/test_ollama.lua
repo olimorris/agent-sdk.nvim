@@ -1,4 +1,4 @@
-local sdk = require("agent_sdk")
+local sdk = require("agentsdk")
 local fake_http = dofile("tests/fake_http.lua")
 
 local eq = MiniTest.expect.equality
@@ -85,7 +85,7 @@ T["lists Ollama's installed models and never openai's"] = function()
     fake_http.deliver(call, '{"object":"list","data":[{"id":"qwen3:8b"},{"id":"llama3.2:latest"}]}')
   end
   local session = make()
-  local gpt = vim.tbl_keys(require("agent_sdk.adapters.http.openai").models)
+  local gpt = vim.tbl_keys(require("agentsdk.adapters.http.openai").models)
   local function no_gpt()
     for _, id in ipairs(session.adapter.capabilities.models) do
       eq(vim.tbl_contains(gpt, id), false)

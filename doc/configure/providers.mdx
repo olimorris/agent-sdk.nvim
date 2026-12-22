@@ -5,7 +5,7 @@ description: "Copy-ready AgentSDK setups for Anthropic, Claude Code, Codex, Gemi
 keywords: ["acp", "anthropic", "api key", "claude code", "claude-agent-acp", "codex", "codex-acp", "copilot", "deepseek", "gemini", "gemini cli", "github copilot", "google", "ollama", "openai", "openrouter", "responses", "setup"]
 ---
 
-Each setup below goes in `require("agent_sdk").setup({ adapters = { ... } })`. They all take the same shape. [Credentials](/configure/credentials) go in `env`, and everything else, like the model, how hard it thinks, or any setting the provider or agent accepts, goes in `parameters`. See [parameters](/configure/parameters#parameters) for how each key reaches each provider.
+Each setup below goes in `require("agentsdk").setup({ adapters = { ... } })`. They all take the same shape. [Credentials](/configure/credentials) go in `env`, and everything else, like the model, how hard it thinks, or any setting the provider or agent accepts, goes in `parameters`. See [parameters](/configure/parameters#parameters) for how each key reaches each provider.
 
 You can hand this page to your coding agent to set it up for you.
 
@@ -210,14 +210,14 @@ Chats through your [GitHub Copilot](https://github.com/features/copilot) subscri
 Copilot needs more than config, like exchanging your GitHub token for a Copilot one, so the SDK ships it as an extension of `openai`. Add it:
 
 ```lua
-copilot = require("agent_sdk.extensions.copilot"),
+copilot = require("agentsdk.extensions.copilot"),
 ```
 
 Without a `model`, it uses `auto`, which lets GitHub pick the model for each request. To choose one yourself, extend it and set the model's ID:
 
 ```lua
 copilot = {
-  base = require("agent_sdk.extensions.copilot"),
+  base = require("agentsdk.extensions.copilot"),
   parameters = { model = "gpt-4.1" },
 },
 ```
@@ -364,7 +364,7 @@ An agent signs in one of three ways:
 If it can't sign in, the first prompt ends in an error that lists the agent's methods:
 
 ```text
-agent-sdk.nvim: the agent couldn't start a session: Authentication required. If the agent needs signing in, give it a credential in env or set defaults.auth_method to one of: api-key, chat-gpt
+AgentSDK: the agent couldn't start a session: Authentication required. If the agent needs signing in, give it a credential in env or set defaults.auth_method to one of: api-key, chat-gpt
 ```
 
 `defaults.mcpServers` takes [ACP's format](https://agentclientprotocol.com/protocol/session-setup#mcp-servers). `defaults.timeout` is how long to wait for the agent to answer, in milliseconds, and defaults to `20000`.

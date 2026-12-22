@@ -1,5 +1,5 @@
-local sdk = require("agent_sdk")
-local test = require("agent_sdk.test")
+local sdk = require("agentsdk")
+local test = require("agentsdk.test")
 
 local eq = MiniTest.expect.equality
 
@@ -47,7 +47,7 @@ T["errors when no reply is left"] = function()
 
   local reply, err = session:prompt("b"):wait(1000)
   eq(reply, nil)
-  eq(err.message, "agent_sdk.test: no scripted reply for request 2")
+  eq(err.message, "agentsdk.test: no scripted reply for request 2")
 end
 
 T["scripted.responses fills in through setup and sdk.adapter"] = function()

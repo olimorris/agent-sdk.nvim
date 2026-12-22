@@ -1,4 +1,4 @@
-local acp = require("agent_sdk.acp")
+local acp = require("agentsdk.acp")
 
 local M = {}
 
