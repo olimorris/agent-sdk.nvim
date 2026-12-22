@@ -114,7 +114,7 @@ An adapter without `base` is used as it is, so it supplies everything itself. It
 | `type` | `"http"` or `"acp"`. Decides who owns the history and the tools, as in [Transports](/transports#where-they-still-differ) |
 | `connect(opts)` | Returns a connection. Runs once per session, on the first prompt |
 
-`model`, `models`, `parameters` and `capabilities` are optional, and work as they do on any other adapter.
+`model`, `models`, `parameters` and `capabilities` are optional, and work as they do on any other adapter. So is `past_sessions(adapter)`, which returns the list for [`sdk.past_sessions()`](/reference/api#past-sessions), or `nil, err`. It runs inside a `vim.async` task. With `type = "http"`, leave it out and the SDK saves and resumes sessions for you.
 
 This one repeats the prompt back:
 
@@ -150,7 +150,7 @@ With `type = "http"` and no `connect`, the adapter uses the SDK's own HTTP clien
 
 ### What `connect` receives
 
-`opts.adapter` is the resolved adapter. `opts` also holds the session's `mode`, `model`, `system_prompt` and `thought_level`. Its `file_requests` has `read_file` and `write_file`, which are `true` when the plugin answers those [file requests](/reference/files).
+`opts.adapter` is the resolved adapter. `opts` also holds the session's `mode`, `model`, `system_prompt`, `thought_level` and `tools`. Its `file_requests` has `read_file` and `write_file`, which are `true` when the plugin answers those [file requests](/reference/files).
 
 An error raised in `connect` or `request` ends the prompt in an `error` with its message.
 
@@ -159,6 +159,7 @@ An error raised in `connect` or `request` ends the prompt in an `error` with its
 | Method | |
 | --- | --- |
 | `connection:request(opts)` | Sends one request and returns straight away. Call `opts.emit(event)` for each part of the reply. Can return a function that stops the reply |
+| `connection:resume(opts)` | Optional. Reopens the past session `opts.id`. Call `opts.emit(event)` for each part of the old conversation, then emit `done`. With `type = "http"`, that event's `messages` is the history to carry on from. Supply it together with `past_sessions` |
 | `connection:close()` | Ends the session. Stop any request still running |
 
 `opts.request` holds:
@@ -178,10 +179,11 @@ Every request ends in one `done` or one `error`. Before it, emit any of these:
 
 | `type` | Fields |
 | --- | --- |
+| `prompt` | `prompt`. Only from `connection:resume()`, for each of the user's prompts |
 | `text` | `text` |
 | `reasoning` | `text` |
 | `usage` | `input_tokens`, all the tokens sent, cached or not, and `output_tokens`. Optionally `cache_read_input_tokens` and `cache_creation_input_tokens`, which are part of `input_tokens` |
-| `tool_call` | `id`, `name`, `arguments` as a table. With `type = "acp"`, also `title`, `kind` and `status`, and `name` is optional |
+| `tool_call` | `id`, `name`, `arguments` as a table. With `type = "acp"`, also `title`, `kind` and `status`, and `name` is optional. When the agent calls one of the plugin's tools, add `respond(content)` and `fail(message)` functions |
 | `tool_update` | `id`, `status`, `output`. Only with `type = "acp"`, as the SDK sends it on HTTP |
 | `permission_request` | `tool_call`, `options`, and a `respond(option_id)` function that takes the plugin's answer |
 | `read_file` | `path`, `line`, `limit`, and `respond(text)` and `fail(err)` functions |

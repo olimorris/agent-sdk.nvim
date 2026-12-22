@@ -36,10 +36,10 @@ Some models think before they answer. That thinking arrives in your `reasoning` 
 
 ## Tool calls
 
-A tool call is the model asking to do something it can't do by itself, like read a file. Who runs the tool depends on the adapter:
+A tool call is the model asking to do something it can't do by itself, like read a file. Who runs the tool depends on who the tool belongs to:
 
-- **HTTP:** your plugin runs the tool and sends the result back, and the model carries on with its answer
-- **ACP:** the agent runs its own tools, and your plugin follows along
+- **Your plugin's tools:** your plugin runs the tool and sends the result back, and the model carries on with its answer. Some agents can call these too
+- **An agent's own tools:** the agent runs the tool, and your plugin follows along
 
 See [Tool calls](/reference/tool-calls).
 

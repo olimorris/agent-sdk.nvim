@@ -13,6 +13,7 @@ You need Neovim 0.13 or later, plus a tool for each kind of change:
 | [StyLua](https://github.com/JohnnyMorganz/StyLua) | Formatting Lua |
 | [Vale](https://vale.sh) | Linting the docs. The first run downloads its Microsoft style |
 | [Mintlify's `mint`](https://www.npmjs.com/package/mint) | Previewing the docs site |
+| [Pandoc](https://pandoc.org) | Generating the vimdoc |
 
 | Command | What it does |
 | --- | --- |
@@ -22,6 +23,7 @@ You need Neovim 0.13 or later, plus a tool for each kind of change:
 | `make lint` | Checks docblocks, param order and function signatures |
 | `make lint_docs` | Lints `README.md` and the docs site's pages |
 | `make docs` | Serves the docs site locally |
+| `make vimdoc` | Generates `doc/agentsdk.txt`, the `:help` pages, from the docs site's reference and configuration pages. `SKIP` in `scripts/panvimdoc-mdx.lua` lists what's left out. Run before a release, not in each pull request, as two that both change it conflict |
 
 The tests need no API keys or agents.
 
@@ -38,8 +40,8 @@ The tests need no API keys or agents.
 | `lua/agentsdk/test.lua` | The scripted test adapter that plugin authors use |
 | `tests/` | The tests. `fake_http.lua` and `fake_acp.lua` stand in for curl and an agent |
 | `doc/**/*.mdx` | The docs site |
+| `doc/agentsdk.txt` | The vimdoc. Generated, so edit the docs site's pages instead |
 | `doc/GLOSSARY.md` | The terms to use in code, docs, and pull requests |
-| `doc/INTEGRATING.md` | The API and the HTTP and ACP differences on one page, for coding agents |
 | `doc/DESIGN.md` | How the SDK is designed |
 | `doc/adr/` | Why it's designed that way. `python3 doc/adr/adr.py find <path>` lists the decisions behind a file |
 
@@ -54,7 +56,7 @@ The tests need no API keys or agents.
 ## Open a pull request
 
 1. Add a test for new behaviour
-2. Update the docs in the same pull request when the public API changes, in both `doc/reference/` and `doc/INTEGRATING.md`
+2. Update the docs in the same pull request when the public API changes, in `doc/reference/`, and in `doc/transports.mdx` when HTTP and ACP differ
 3. Run `make format`, `make lint` and `make test`. GitHub Actions checks all three
 4. Run `make lint_docs` if you edited the docs, until it reports 0 errors and 0 warnings
 5. Title it like the existing commits: `feat: ...`, `fix: ...`, `docs: ...` or `test: ...`

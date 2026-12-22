@@ -3,6 +3,7 @@
 --=============================================================================
 local METHODS = require("agentsdk.acp.methods")
 local acp_adapter = require("agentsdk.adapters.acp")
+local tools = require("agentsdk.acp.tools")
 
 ---@class agentsdk.ACP.PermissionRequest
 ---@field options table[]
@@ -16,6 +17,13 @@ local acp_adapter = require("agentsdk.adapters.acp")
 ---@field path string
 ---@field respond fun(text: string)
 
+---@class agentsdk.ACP.RunToolRequest
+---@field arguments table
+---@field fail fun(message: string)
+---@field id string
+---@field name string
+---@field respond fun(content: any)
+
 ---@class agentsdk.ACP.WriteFileRequest
 ---@field content string
 ---@field fail fun(err: string)
@@ -28,6 +36,7 @@ local acp_adapter = require("agentsdk.adapters.acp")
 ---@field permission? fun(request: agentsdk.ACP.PermissionRequest)
 ---@field read_file? fun(request: agentsdk.ACP.ReadFileRequest)
 ---@field reasoning? fun(text: string)
+---@field run_tool? fun(request: agentsdk.ACP.RunToolRequest)
 ---@field text? fun(text: string)
 ---@field tool_call? fun(tool_call: table)
 ---@field tool_update? fun(tool_call: table)
@@ -37,9 +46,10 @@ local acp_adapter = require("agentsdk.adapters.acp")
 ---@field connection agentsdk.ACP.Connection
 ---@field handlers agentsdk.ACP.Prompt.Handlers
 ---@field messages table
----@field _files table<number, fun(err: string)> File requests still waiting on an answer
 ---@field _finished boolean
+---@field _own_calls table<string, boolean> The ids of the agent's calls to the plugin's own tools
 ---@field _permissions table<number, fun(option_id: string|nil)> Permission requests still waiting on an answer
+---@field _requests table<number, fun(err: string)> File requests and tool calls still waiting on an answer
 local Prompt = {}
 Prompt.__index = Prompt
 
@@ -62,7 +72,8 @@ function Prompt.new(opts)
     messages = built or messages,
     _finished = false,
     _permissions = {},
-    _files = {},
+    _own_calls = {},
+    _requests = {},
   }, Prompt)
 end
 
@@ -105,23 +116,42 @@ local function call(handler, ...)
   end
 end
 
----@param update table
-function Prompt:on_update(update)
-  if self._finished then
-    return
+---Check whether the agent is calling one of the plugin's own tools
+---@param tool_call table
+---@return boolean
+function Prompt:_is_own_call(tool_call)
+  local id = tool_call.toolCallId
+  -- Later messages about a call can leave out what identified it
+  if id and not self._own_calls[id] and self.connection.serves_tools and tools.is_own(tool_call) then
+    self._own_calls[id] = true
   end
+  return self._own_calls[id] == true
+end
+
+---Pass a `session/update` to the handler for its kind
+---@param opts { handlers: agentsdk.ACP.Prompt.Handlers, update: table }
+function Prompt.route(opts)
+  local handlers, update = opts.handlers, opts.update
   local kind = update.sessionUpdate
   local content = update.content
   local text = type(content) == "table" and content.type == "text" and content.text or nil
 
   if kind == "agent_message_chunk" and text and text ~= "" then
-    call(self.handlers.text, text)
+    call(handlers.text, text)
   elseif kind == "agent_thought_chunk" and text and text ~= "" then
-    call(self.handlers.reasoning, text)
+    call(handlers.reasoning, text)
   elseif kind == "tool_call" then
-    call(self.handlers.tool_call, update)
+    call(handlers.tool_call, update)
   elseif kind == "tool_call_update" then
-    call(self.handlers.tool_update, update)
+    call(handlers.tool_update, update)
+  end
+end
+
+---@param update table
+function Prompt:on_update(update)
+  -- The plugin hears about its own tools when the agent asks it to run one, as it does over HTTP
+  if not self._finished and not self:_is_own_call(update) then
+    Prompt.route({ handlers = self.handlers, update = update })
   end
 end
 
@@ -140,7 +170,18 @@ function Prompt:on_permission(opts)
   end
   self._permissions[id] = respond
 
-  if self._finished or not self.handlers.permission then
+  if self._finished then
+    return respond(nil)
+  end
+  if self:_is_own_call(params.toolCall or {}) then
+    -- The plugin runs this tool itself, so its handler decides, as it does over HTTP
+    for _, option in ipairs(params.options or {}) do
+      if option.kind == "allow_once" then
+        return respond(option.optionId)
+      end
+    end
+  end
+  if not self.handlers.permission then
     return respond(nil)
   end
   self.handlers.permission({ tool_call = params.toolCall, options = params.options or {}, respond = respond })
@@ -157,7 +198,7 @@ function Prompt:on_file(opts)
       return
     end
     answered = true
-    self._files[id] = nil
+    self._requests[id] = nil
     if err then
       self.connection:write({ id = id, error = { code = -32603, message = tostring(err) } })
     else
@@ -167,7 +208,7 @@ function Prompt:on_file(opts)
   local function fail(err)
     answer(err == nil and "The editor couldn't complete the request" or err)
   end
-  self._files[id] = fail
+  self._requests[id] = fail
 
   if self._finished or not self.handlers[handler] then
     return fail(Prompt.UNANSWERED)
@@ -194,9 +235,41 @@ function Prompt:on_file(opts)
   end
 end
 
----Answer every file request the plugin hasn't, so the agent isn't left waiting
-function Prompt:_fail_files()
-  for _, fail in pairs(self._files) do
+---@param opts { id: number, params: table }
+function Prompt:on_tool(opts)
+  local id, params = opts.id, opts.params
+  local answered = false
+  local function answer(content, is_error)
+    if answered then
+      return
+    end
+    answered = true
+    self._requests[id] = nil
+    self.connection:respond({ id = id, result = tools.outcome({ content = content, is_error = is_error }) })
+  end
+  local function fail(message)
+    answer(message, true)
+  end
+  self._requests[id] = fail
+
+  if self._finished or not self.handlers.run_tool then
+    return fail(Prompt.UNANSWERED)
+  end
+  local call = params.params
+  self.handlers.run_tool({
+    id = params.toolCallId or params.requestId,
+    name = call.name,
+    arguments = call.arguments or {},
+    respond = function(content)
+      answer(content, false)
+    end,
+    fail = fail,
+  })
+end
+
+---Answer every request the plugin hasn't, so the agent isn't left waiting
+function Prompt:_fail_requests()
+  for _, fail in pairs(self._requests) do
     fail(Prompt.UNANSWERED)
   end
 end
@@ -204,7 +277,7 @@ end
 ---@param message string
 function Prompt:fail(message)
   if self:_finish() then
-    self:_fail_files()
+    self:_fail_requests()
     call(self.handlers.error, message)
   end
 end
@@ -213,7 +286,7 @@ end
 function Prompt:complete(opts)
   local stop_reason, usage = opts.stop_reason, opts.usage
   if self:_finish() then
-    self:_fail_files()
+    self:_fail_requests()
     call(self.handlers.done, stop_reason, usage)
   end
 end
@@ -232,7 +305,7 @@ function Prompt:cancel()
   for _, respond in pairs(self._permissions) do
     respond(nil)
   end
-  self:_fail_files()
+  self:_fail_requests()
 end
 
 return Prompt

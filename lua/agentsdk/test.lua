@@ -14,6 +14,7 @@ end
 ---@class agentsdk.TestOpts
 ---@field capabilities table?
 ---@field model string?
+---@field past_sessions agentsdk.PastSession[]? What `sdk.past_sessions()` returns
 ---@field replies table[][]?
 ---@field type "http"|"acp"?
 
@@ -36,13 +37,16 @@ function M.adapter(opts)
   local responses, requests = scripted.responses, scripted.requests
   local cursor = 0
 
+  -- Supplying its own also keeps a test from writing to the user's saved sessions
+  scripted.past_sessions = function()
+    return vim.deepcopy(opts.past_sessions or {})
+  end
+
   scripted.connect = function()
     local playbacks = {}
     local connection = {}
 
-    function connection:request(request_opts)
-      local emit = request_opts.emit
-      requests[#requests + 1] = request_opts.request
+    local function replay(emit)
       cursor = cursor + 1
       local number = cursor
       local script = replies[number]
@@ -79,6 +83,16 @@ function M.adapter(opts)
       return function()
         playback.stopped = true
       end
+    end
+
+    function connection:request(request_opts)
+      requests[#requests + 1] = request_opts.request
+      return replay(request_opts.emit)
+    end
+
+    function connection:resume(resume_opts)
+      requests[#requests + 1] = { resume = resume_opts.id }
+      return replay(resume_opts.emit)
     end
 
     function connection:close()
