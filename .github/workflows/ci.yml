@@ -12,6 +12,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # check_contracts compares with the last release, so it needs the tags
+          fetch-depth: 0
 
       - name: Install Neovim
         uses: rhysd/action-setup-vim@v1
@@ -24,6 +27,9 @@ jobs:
 
       - name: Lint the code
         run: make lint
+
+      - name: Check the contracts
+        run: make check_contracts
 
       - name: Run tests
         run: make test

@@ -30,6 +30,10 @@ _Avoid_: Target version, required version
 Code that gives a **plugin** the API of its older **declared version**, on top of the current one.
 _Avoid_: Shim, compatibility layer, polyfill
 
+**Contract**:
+The tests that hold **AgentSDK** to the API of one released version. Frozen on release, and removed when support for that version ends.
+_Avoid_: Compatibility test, snapshot
+
 ### Models and agents
 
 **Model**:

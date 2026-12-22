@@ -56,7 +56,7 @@ Every plugin shares one install, so another plugin can move your user to a newer
 - **Once it isn't**, your plugin stops with a message the user can act on, like `your_plugin needs AgentSDK 0.1, but 0.4.0 is installed. Update your_plugin`
 - **If the user's AgentSDK is too old**, the message tells them to update AgentSDK
 
-When a release replaces part of the API, the old way keeps working. Before 1.0, that lasts for at least one minor version. From 1.0, it lasts until the next major version.
+When a release replaces part of the API, the old way keeps working for a while. See [Versions](/reference/versions) for how long, and what's covered.
 
 Without a `version`, your plugin gets the latest API, and an update can break it. Leave it out only in code you don't publish.
 
