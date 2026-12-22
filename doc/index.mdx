@@ -1,13 +1,13 @@
 ---
-title: "AgentSDK.nvim"
+title: "Connect Neovim plugins to LLMs and agents"
 sidebarTitle: "Introduction"
-description: "A Lua library that connects your Neovim plugin to LLMs and agents"
+description: "A Lua library that connects your Neovim plugin to LLMs over HTTP and agents over ACP, and handles streaming, history, credentials, and MCP."
 keywords: ["neovim", "llm", "acp", "agent", "sdk", "lua"]
 ---
 
 Every Neovim plugin that talks to an LLM writes its own HTTP client, stream parser, history, and credential handling. Its users then set up their API keys again, once per plugin.
 
-AgentSDK does that work once. Your plugin decides what to send and what to show.
+AgentSDK.nvim does that work once. Your plugin decides what to send and what to show.
 
 Requires Neovim 0.13 or later.
 
