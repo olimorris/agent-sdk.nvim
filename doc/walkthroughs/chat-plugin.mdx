@@ -1,7 +1,7 @@
 ---
 title: "Build a chat plugin"
 sidebarTitle: "Build a chat plugin"
-description: "Build a working Neovim chat plugin on AgentSDK in 104 lines of Lua: let the user pick an adapter, stream replies into a buffer, stop a reply and close the session."
+description: "Build a working Neovim chat plugin on AgentSDK in 104 lines of Lua: let the user pick an adapter, stream replies into a buffer, stop a reply, and close the session."
 keywords: ["walkthrough", "plugin", "chat", "session", "prompt", "streaming"]
 ---
 
@@ -9,9 +9,9 @@ This page builds the core of [CodeCompanion's](https://github.com/olimorris/code
 
 `:AgentChat` opens a chat buffer. The user writes under `## You` and presses `<CR>`, and the reasoning and answer stream in. `<C-c>` stops a reply, and closing the window ends the chat.
 
-AgentSDK handles the adapter, credentials, history and transport. Your plugin owns the buffer, the keymaps and what it does with each reply.
+AgentSDK handles the adapter, credentials, history, and transport. Your plugin owns the buffer, the keymaps, and what it does with each reply.
 
-New to LLMs and agents? Read [Core concepts](/concepts) first. To try the plugin yourself, you need an adapter in your own config. See [Installation](/installation#set-up-an-adapter-to-develop-with).
+New to LLMs and agents? Read [Core concepts](/concepts) first. To try the plugin yourself, you need an adapter in your own config. See [Installation](/installation#set-up-an-adapter).
 
 ## Build the plugin
 
@@ -47,7 +47,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
     local config = {}
     ```
 
-    `use()` names the [version you built your plugin for](/installation#say-which-version-you-built-for), so a later AgentSDK doesn't break it for your users.
+    `use()` names the [version you built your plugin for](/installation#set-the-version), so a later AgentSDK doesn't break it for your users.
 
     The user then names their adapter when they set up your plugin:
 
@@ -358,6 +358,6 @@ To stay short, this plugin leaves out a few things yours may want:
     Let the agent edit files, or ask the user each time.
   </Card>
   <Card title="Sessions and prompts" icon="messages-square" href="/reference/sessions">
-    Wait for a reply in a task, pick a model and read the history.
+    Wait for a reply in a task, pick a model, and read the history.
   </Card>
 </Columns>

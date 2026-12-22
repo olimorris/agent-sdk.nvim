@@ -5,11 +5,11 @@ description: "Test a plugin built on AgentSDK with the scripted test adapter, wi
 keywords: ["testing", "test adapter", "scripted", "mini.test"]
 ---
 
-The [test adapter](/reference/test-adapter) stands in for a provider or an agent, and replays the replies you script. Your plugin runs as it does for a user, with no network or API keys.
+Test your plugin as a user runs it, with no network or API keys. The [test adapter](/reference/test-adapter) stands in for a provider or an agent, and replays the replies you script.
 
 These tests cover the [chat plugin](/walkthroughs/chat-plugin) with [mini.test](https://github.com/nvim-mini/mini.test). They work the same way in any test runner.
 
-## Start your plugin on a script
+## Set up the tests
 
 Add the test adapter through `agentsdk.setup()`, as a user would, then name it in your plugin's setup:
 
@@ -40,7 +40,7 @@ end
 
 Replies arrive on later ticks, so a test waits for what the user would see.
 
-## Test a reply and a failure
+## Test replies and errors
 
 ```lua
 T["shows the reply"] = function()
@@ -90,4 +90,4 @@ end
 return T
 ```
 
-For tool calls, file handlers and every event a script can hold, see the [test adapter reference](/reference/test-adapter).
+For tool calls, file handlers, and every event a script can hold, see the [test adapter reference](/reference/test-adapter).

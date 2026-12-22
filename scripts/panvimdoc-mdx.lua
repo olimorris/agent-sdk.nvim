@@ -18,7 +18,7 @@ local SKIP = {
   ["index#why-use-it"] = true,
   ["reference/acp"] = true,
   ["reference/mcp"] = true,
-  ["transports#a-short-history"] = true,
+  ["transports#background"] = true,
 }
 
 ---@param path string

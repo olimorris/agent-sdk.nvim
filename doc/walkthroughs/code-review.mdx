@@ -1,7 +1,7 @@
 ---
 title: "Build a code review plugin"
 sidebarTitle: "Build a code review plugin"
-description: "Build the first part of a Neovim code review plugin on AgentSDK in 70 lines of Lua: ask about a file or a selection, stream the answers into a split and send follow-up questions."
+description: "Build the first part of a Neovim code review plugin on AgentSDK in 70 lines of Lua: ask about a file or a selection, stream the answers into a split, and send follow-up questions."
 keywords: ["walkthrough", "plugin", "code review", "explain", "selection", "session", "history"]
 ---
 
@@ -19,9 +19,9 @@ The answers stream into a split next to the code. The user can ask follow-up que
 
 In this plugin, a **review** is the conversation about one file. It's made up of a session, which talks to the model or agent, and a buffer, which shows the answers.
 
-AgentSDK handles the adapter, credentials, history and transport. Your plugin owns the command, the split and what goes in each prompt.
+AgentSDK handles the adapter, credentials, history, and transport. Your plugin owns the command, the split, and what goes in each prompt.
 
-New to LLMs and agents? Read [Core concepts](/concepts) first. To try the plugin yourself, you need an adapter in your own config. See [Installation](/installation#set-up-an-adapter-to-develop-with).
+New to LLMs and agents? Read [Core concepts](/concepts) first. To try the plugin yourself, you need an adapter in your own config. See [Installation](/installation#set-up-an-adapter).
 
 ## Build the plugin
 
@@ -282,7 +282,7 @@ To stay short, this plugin leaves out a few things yours may want:
 
 <Columns cols={2}>
   <Card title="Build a chat plugin" icon="messages-square" href="/walkthroughs/chat-plugin">
-    Show reasoning, stop a reply and let the user write in the buffer.
+    Show reasoning, stop a reply, and let the user write in the buffer.
   </Card>
   <Card title="Test your plugin" icon="flask-conical" href="/build/testing">
     Script replies, with no network or API keys.

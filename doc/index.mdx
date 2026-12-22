@@ -5,7 +5,7 @@ description: "A Lua library that connects your Neovim plugin to LLMs and agents"
 keywords: ["neovim", "llm", "acp", "agent", "sdk", "lua"]
 ---
 
-Every Neovim plugin that talks to an LLM writes its own HTTP client, stream parser, history and credential handling. Its users then set up their API keys again, once per plugin.
+Every Neovim plugin that talks to an LLM writes its own HTTP client, stream parser, history, and credential handling. Its users then set up their API keys again, once per plugin.
 
 AgentSDK does that work once. Your plugin decides what to send and what to show.
 
@@ -47,6 +47,6 @@ The SDK is the connection layer only. Your plugin owns everything else:
     For users of a plugin built on AgentSDK. [Configure](/configure/adapters) your adapters and API keys once, then check what's [supported](/configure/supported).
   </Card>
   <Card title="Build a plugin" icon="code">
-    For plugin authors. Learn the [core concepts](/concepts), then give your coding agent one prompt in the [quickstart](/build/quickstart). The [reference](/reference/api) lists every function, handler and field.
+    For plugin authors. Learn the [core concepts](/concepts), then give your coding agent one prompt in the [quickstart](/build/quickstart). The [reference](/reference/api) lists every function, handler, and field.
   </Card>
 </Columns>
