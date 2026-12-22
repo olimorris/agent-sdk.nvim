@@ -181,7 +181,7 @@ Every request ends in one `done` or one `error`. Before it, emit any of these:
 | `text` | `text` |
 | `reasoning` | `text` |
 | `usage` | `input_tokens`, all the tokens sent, cached or not, and `output_tokens`. Optionally `cache_read_input_tokens` and `cache_creation_input_tokens`, which are part of `input_tokens` |
-| `tool_call` | `id`, `name`, `arguments` as a table. With `type = "acp"`, `title`, `kind` and `status` in place of `name` |
+| `tool_call` | `id`, `name`, `arguments` as a table. With `type = "acp"`, also `title`, `kind` and `status`, and `name` is optional |
 | `tool_update` | `id`, `status`, `output`. Only with `type = "acp"`, as the SDK sends it on HTTP |
 | `permission_request` | `tool_call`, `options`, and a `respond(option_id)` function that takes the plugin's answer |
 | `read_file` | `path`, `line`, `limit`, and `respond(text)` and `fail(err)` functions |
