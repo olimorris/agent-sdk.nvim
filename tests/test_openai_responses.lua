@@ -94,7 +94,7 @@ T["streams text, then usage and done"] = function()
 
   eq(kinds(log), { "text", "text", "text", "usage", "done" })
   eq(reply.text, "Dynamic, Flexible. \n\nAnything else about Ruby?")
-  eq(reply.usage, { input_tokens = 394, output_tokens = 18 })
+  eq(reply.usage, { input_tokens = 394, output_tokens = 18, cache_read_input_tokens = 0 })
   eq(reply.reasoning, nil)
   eq(session.messages[2], { role = "llm", content = reply.text })
 end
@@ -105,7 +105,7 @@ T["a non-streaming reply goes through the same handlers"] = function()
 
   eq(fake.calls[1].body.stream, nil)
   eq(reply.text, "Dynamic, Flexible. \n\nAnything else about Ruby?")
-  eq(reply.usage, { input_tokens = 394, output_tokens = 18 })
+  eq(reply.usage, { input_tokens = 394, output_tokens = 18, cache_read_input_tokens = 0 })
   eq(session.messages[2], { role = "llm", content = reply.text })
 end
 
@@ -127,7 +127,7 @@ T["streamed function calls fire tool calls with decoded arguments"] = function()
     { "call_a9oyUMlFhnX8HvqzlfIx5Uek", "weather", { location = "Paris", units = "celsius" } },
   })
   eq(reply.text, "Done")
-  eq(reply.usage, { input_tokens = 484, output_tokens = 54 })
+  eq(reply.usage, { input_tokens = 484, output_tokens = 54, cache_read_input_tokens = 0 })
 end
 
 T["the next request sends the function calls back with their outputs"] = function()
@@ -155,7 +155,7 @@ T["reasoning"]["streams reasoning, then text, and stores the encrypted content"]
   eq(kinds(log), { "reasoning", "reasoning", "text", "text", "usage", "done" })
   eq(reply.text, "Elegant simplicity.")
   eq(reply.reasoning, "**Picking two words**\n\nRuby is known for being elegant and simple.")
-  eq(reply.usage, { input_tokens = 12, output_tokens = 140 })
+  eq(reply.usage, { input_tokens = 12, output_tokens = 140, cache_read_input_tokens = 0 })
   eq(session.messages[2].reasoning, {
     content = "**Picking two words**\n\nRuby is known for being elegant and simple.",
     _data = { format = "openai_responses", id = "rs_reason01", encrypted_content = "gAAAAABencrypted-reasoning-blob==" },

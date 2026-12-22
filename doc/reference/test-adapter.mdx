@@ -41,7 +41,7 @@ Each request takes the next reply in the list, whichever session sends it. When 
 | --- | --- |
 | `text` | `text` |
 | `reasoning` | `text` |
-| `usage` | `input_tokens`, `output_tokens` |
+| `usage` | `input_tokens`, `output_tokens`. Optionally `cache_read_input_tokens` and `cache_creation_input_tokens` |
 | `tool_call` | `id`, `name`, `arguments`. For an agent, `title` and `kind` in place of `name` |
 | `tool_update` | `id`, `status`, `output`. Only for an agent, as the SDK sends it on HTTP |
 | `permission_request` | `tool_call`, `options`. See [Testing a permission policy](#testing-a-permission-policy) |

@@ -367,24 +367,33 @@ return {
       end,
 
       parse_tokens = function(self, args)
+        -- The base adapter keeps the cached counts in `usage`, which `copilot_usage` can leave out
+        local base_total = delegate(self, "parse_tokens", args)
         local json = decode(args.data)
         local usage = json and (json.copilot_usage or (type(json.response) == "table" and json.response.copilot_usage))
         local details = type(usage) == "table" and usage.token_details
         if type(details) == "table" and #details > 0 then
           local total, input = 0, 0
+          local cache_read, cache_write
           for _, detail in ipairs(details) do
             local count = tonumber(detail.token_count) or 0
             total = total + count
             local kind = type(detail.token_type) == "string" and detail.token_type:lower() or ""
             if kind:find("input", 1, true) or kind:find("prompt", 1, true) then
               input = input + count
+            elseif kind == "cache_read" then
+              cache_read = (cache_read or 0) + count
+            elseif kind == "cache_write" then
+              cache_write = (cache_write or 0) + count
             end
           end
           -- The session reports output tokens as the total minus this
           self.temp.input_tokens = input
+          self.temp.cache_read_input_tokens = cache_read or self.temp.cache_read_input_tokens
+          self.temp.cache_creation_input_tokens = cache_write or self.temp.cache_creation_input_tokens
           return total
         end
-        return delegate(self, "parse_tokens", args)
+        return base_total
       end,
     },
 
