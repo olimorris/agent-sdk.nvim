@@ -100,7 +100,7 @@ Events tell the plugin something, and ask nothing of it:
 Requests ask the plugin for something, and the reply waits for its answer. They sit under `on.request`:
 
 - `on.request.tool_call`
-- `on.request.permission` (ACP)
+- `on.request.permission` (ACP, and MCP servers' tools on HTTP)
 - `on.request.read_file` and `on.request.write_file` (ACP)
 
 Every adapter supports `stream = false`. The plugin gets the same events in one burst once the reply is complete, so its code doesn't change between modes. A reply with a tool call arrives as one burst up to the tool call, and another once the call is answered. Where a provider supports only one mode, the SDK covers the other: it collects a stream into one reply, or sends a complete reply as one burst of events.
@@ -112,6 +112,8 @@ A plugin gives the model its tools in the session's `tools`: a list of `{ name, 
 - `sdk.session()` raises on a tool every API wouldn't accept: a bad or duplicate name, no description, or `parameters` that isn't an object schema
 - Tools are fixed for the session, as Anthropic refuses a request whose history holds tool calls but which defines no tools
 - An ACP agent that supports MCP over ACP can call them too, through an MCP server the SDK answers for. Any other agent ignores `tools` ([0031](adr/0031-an-agent-calls-a-plugins-tools-through-mcp-over-acp.md))
+
+A user's MCP servers add their tools to a session that names them ([0033](adr/0033-users-define-mcp-servers-once-and-choose-which-plugins-get.md)). The SDK runs them over HTTP, and the agent does on ACP. `allowed_tools` run without asking, and the rest go to `on.request.permission`.
 
 Tool calls are passed straight through to the plugin's `on.request.tool_call` handler.
 

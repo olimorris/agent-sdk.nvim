@@ -142,7 +142,7 @@ Something a **handler** must answer before the **reply** carries on, such as a *
 _Avoid_: Question, callback
 
 **Tool call**:
-A model or **agent** using a tool. The **plugin** runs its own tools, and an **agent** runs the ones it came with.
+A model or **agent** using a tool. The **plugin** runs its own tools, and an **agent** runs the ones it came with. An **MCP server's** tools are run by the SDK over HTTP, and by the **agent** over ACP.
 _Avoid_: Function call, tool use
 
 **MCP server**:
@@ -150,7 +150,7 @@ A program that offers tools over the Model Context Protocol. The **user** define
 _Avoid_: MCP tool for the server itself, MCP plugin
 
 **Permission request**:
-An **agent** asking the **plugin** before it runs a tool.
+An **agent** asking the **plugin** before it runs a tool, or the SDK asking before it runs an **MCP server's**.
 _Avoid_: Approval, confirmation
 
 **Permission policy**:

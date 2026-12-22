@@ -60,6 +60,19 @@ These end the first prompt that needs the credential. See [Credentials](/configu
 | `The agent declined this request` | The agent refused to answer. Change the prompt |
 | `the agent ended its turn without a stop reason` | The agent broke ACP. Update the agent |
 
+## MCP servers
+
+These end the session's first prompt. The user fixes them in their `agentsdk.setup()`:
+
+| Error | Fix |
+| --- | --- |
+| `no MCP server named "..."` | Add a server by that name, or correct the name given to the plugin |
+| `MCP server "..." needs a command` | Set `command` to a list, like `{ "uvx", "mcp-server-fetch" }` |
+| `MCP server "..." needs allowed_tools to be a list` | Give it a list of tool names |
+| `an MCP server can't be named "agentsdk"` | Give the server another name |
+
+A server that can't start isn't an error. See [If tools are missing](/configure/mcp-servers#if-tools-are-missing).
+
 ## Past sessions
 
 Returned by `sdk.past_sessions()`, or in the `error` handler from `session:resume()`. Any error in [ACP agents](#acp-agents) can arrive here too, as both start the agent.
@@ -85,6 +98,7 @@ These are bugs in the plugin, so they're raised where the call was made:
 | `sdk.session() needs an adapter from sdk.adapter()` | Pass the adapter itself, not its name |
 | `adapter has no connect function` | The adapter has no `base`, and no `type` or `connect`. See [Write an adapter](/configure/custom-adapters#write-a-complete-adapter) |
 | `tool "..." needs a description`, or another message about `tools` | Fix the [tool's definition](/reference/tool-calls#giving-the-model-your-tools) |
+| `mcp_servers must be a list of names` | Pass a list, even for one server |
 | `a reply is already in progress` | Wait for `done` or `error` before the next `prompt()`, `ask()`, `resume()` or `set_messages()` |
 | `the session is closed` | Start a new session |
 | `sdk.past_sessions() needs an adapter from sdk.adapter()` | Pass the adapter itself, not its name |
