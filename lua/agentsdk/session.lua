@@ -21,6 +21,7 @@ local M = {}
 ---@class agentsdk.ConnectOpts
 ---@field adapter agentsdk.Adapter
 ---@field file_requests { read_file: boolean, write_file: boolean }? The file requests the plugin answers
+---@field mcp_servers table<string, agentsdk.MCP.Server>? The servers an agent should run
 ---@field mode string?
 ---@field model string?
 ---@field system_prompt string?
@@ -89,6 +90,7 @@ local M = {}
 ---@field model string?
 ---@field on agentsdk.Handlers
 ---@field saved_as agentsdk.SavePlace? Where the session is saved, when the SDK saves it
+---@field servers table<string, agentsdk.MCP.Server>? What `mcp_servers` names, once the first prompt has looked
 ---@field system_prompt string?
 ---@field thought_level string?
 ---@field tools agentsdk.Tool[]?
@@ -617,8 +619,8 @@ local function tool_call_event(raw, session, turn)
   local http = session.adapter.type == "http"
   local mcp_tool = http and not turn.resume and session.mcp and session.mcp.by_name[raw.name] or nil
   if mcp_tool then
-    -- What an agent sends for an MCP tool
-    raw.kind, raw.title = "other", ("%s (%s)"):format(mcp_tool.name, mcp_tool.client.name)
+    -- What agents send for an MCP tool
+    raw.kind, raw.title = "other", ("%s: %s"):format(mcp_tool.client.name, mcp_tool.name)
   end
   local tool_call = vim.tbl_extend("force", {}, raw)
   tool_call.type = nil
@@ -827,6 +829,7 @@ local function connect(session)
   local connection = session.adapter.connect({
     adapter = session.adapter,
     file_requests = { read_file = request.read_file ~= nil, write_file = request.write_file ~= nil },
+    mcp_servers = session.servers,
     mode = session.mode,
     model = session.model,
     system_prompt = session.system_prompt,
@@ -860,20 +863,21 @@ local function start(session, turn)
   if turn.finished or turn.stopping then
     return
   end
-  if turn.resume or session.mcp or not session.mcp_servers then
-    return connect_and_send(session, turn)
+  if session.mcp_servers and not session.servers then
+    local err
+    session.servers, err = mcp_servers.find(session.mcp_servers)
+    if not session.servers then
+      return emit({ type = "error", message = err }, session, turn)
+    end
   end
-
-  local servers, err = mcp_servers.find(session.mcp_servers)
-  if not servers then
-    return emit({ type = "error", message = err }, session, turn)
-  end
-  if session.adapter.type ~= "http" or not session.adapter.capabilities.tools then
+  -- An agent runs the servers itself
+  local loads = session.servers and session.adapter.type == "http" and session.adapter.capabilities.tools
+  if not loads or session.mcp or turn.resume then
     return connect_and_send(session, turn)
   end
 
   local task = vim.async.run(function()
-    return mcp_servers.load(servers)
+    return mcp_servers.load(session.servers)
   end)
   turn.cancel = function()
     task:close()

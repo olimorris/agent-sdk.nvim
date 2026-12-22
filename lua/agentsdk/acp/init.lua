@@ -7,6 +7,7 @@ local acp_adapter = require("agentsdk.adapters.acp")
 local adapter_utils = require("agentsdk.adapters.utils")
 local async = require("agentsdk.utils.async")
 local log = require("agentsdk.log")
+local mcp_servers = require("agentsdk.mcp.servers")
 local options = require("agentsdk.acp.config_options")
 local tools = require("agentsdk.acp.tools")
 
@@ -35,11 +36,19 @@ Connection.__index = Connection
 -- Tests replace this so no real agent is started
 Connection.system = vim.system
 
----@param args { adapter: agentsdk.ACPAdapter, system_prompt?: string, tools?: agentsdk.Tool[] }
+---@class agentsdk.ACP.ConnectionArgs
+---@field adapter agentsdk.ACPAdapter
+---@field mcp_servers? table<string, agentsdk.MCP.Server>
+---@field system_prompt? string
+---@field tools? agentsdk.Tool[]
+
+---@param args agentsdk.ACP.ConnectionArgs
 ---@return agentsdk.ACP.Connection
 function Connection.new(args)
   return setmetatable({
     adapter = args.adapter,
+    allowed_tools = {},
+    mcp_servers = args.mcp_servers or {},
     resolved = args.adapter,
     options = {},
     serves_tools = false,
@@ -438,14 +447,16 @@ function Connection:_handshake()
   end
 
   local session
+  local servers = self:_mcp_servers()
+  local waits = self.serves_tools or next(self.mcp_servers) ~= nil
   session, err = self:request({
     method = METHODS.SESSION_NEW,
     params = {
       cwd = vim.fn.getcwd(),
-      mcpServers = self:_mcp_servers(),
+      mcpServers = servers,
       systemPrompt = self:_system_prompt(),
-      -- Codex otherwise starts the first prompt before it has loaded the plugin's tools
-      _meta = self.serves_tools and { mcpStartupAwaitTimeoutMs = math.floor(self:_timeout() / 2) } or nil,
+      -- Codex otherwise starts the first prompt before it has loaded the tools
+      _meta = waits and { mcpStartupAwaitTimeoutMs = math.floor(self:_timeout() / 2) } or nil,
     },
     timeout = self:_timeout(),
   })
@@ -458,10 +469,22 @@ function Connection:_handshake()
   return self:_apply_options()
 end
 
----List the user's MCP servers, plus the plugin's tools if the agent takes them
+---List every MCP server for the session, the plugin's tools included
+---@async
 ---@return table[]
 function Connection:_mcp_servers()
-  local servers = vim.list_extend({}, self.resolved.defaults.mcpServers or {})
+  local described = mcp_servers.describe(self.mcp_servers)
+  self.allowed_tools = described.allowed
+  local servers, named = described.list, {}
+  for _, server in ipairs(servers) do
+    named[server.name] = true
+  end
+  -- The plugin's comes first, as `allowed_tools` was written for that one
+  for _, server in ipairs(self.resolved.defaults.mcpServers or {}) do
+    if not named[server.name] then
+      table.insert(servers, server)
+    end
+  end
   if self.serves_tools then
     servers[#servers + 1] = tools.server()
   end
@@ -709,6 +732,11 @@ local function to_tool_call(tool_call)
   local name, arguments = type(tool_call.name) == "string" and tool_call.name or nil, tool_call.rawInput
   if tools.is_own(tool_call) then
     name, arguments = tools.plain(tool_call)
+  else
+    local mcp_name, mcp_arguments = tools.mcp_call(tool_call)
+    if mcp_name then
+      name, arguments = mcp_name, mcp_arguments
+    end
   end
   return {
     id = tool_call.toolCallId,
@@ -847,7 +875,12 @@ function Connection.connect(opts)
     require("agentsdk.adapters.parameters").translate({ params = params, target = "acp" })
   )
 
-  local connection = Connection.new({ adapter = agent, system_prompt = opts.system_prompt, tools = opts.tools })
+  local connection = Connection.new({
+    adapter = agent,
+    mcp_servers = opts.mcp_servers,
+    system_prompt = opts.system_prompt,
+    tools = opts.tools,
+  })
   local client = {}
 
   function client:request(request_opts)

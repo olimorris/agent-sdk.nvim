@@ -79,7 +79,7 @@ T["an allowed tool runs without asking, and the plugin sees it as an agent's"] =
   eq(err, nil)
   eq(reply.text, "It says hi")
   eq(log, {
-    { "mcp__fake__echo", "echo (fake)", "other", false },
+    { "mcp__fake__echo", "fake: echo", "other", false },
     { "update", "completed", "from the server\n[image]" },
   })
   eq(scripted.requests[2].content[1].content, "from the server\n[image]")
@@ -109,7 +109,7 @@ for _, stream in ipairs({ true, false }) do
       })
       local before = ran("echo")
       session:prompt({ content = "hi", stream = stream }):wait(5000)
-      eq(order, { "tool_call", "permission:echo (fake)" })
+      eq(order, { "tool_call", "permission:fake: echo" })
       eq(ran("echo") - before, choice == "allow_once" and 1 or 0)
       eq(scripted.requests[2].content[1].is_error, choice == "reject_once" or nil)
     end

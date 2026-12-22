@@ -47,6 +47,7 @@ local tools = require("agentsdk.acp.tools")
 ---@field handlers agentsdk.ACP.Prompt.Handlers
 ---@field messages table
 ---@field _finished boolean
+---@field _mcp_calls table<string, table> What the agent has said about each call to an MCP tool, by id
 ---@field _own_calls table<string, boolean> The ids of the agent's calls to the plugin's own tools
 ---@field _permissions table<number, fun(option_id: string|nil)> Permission requests still waiting on an answer
 ---@field _requests table<number, fun(err: string)> File requests and tool calls still waiting on an answer
@@ -70,6 +71,7 @@ function Prompt.new(opts)
     connection = connection,
     handlers = handlers,
     messages = built or messages,
+    _mcp_calls = {},
     _finished = false,
     _permissions = {},
     _own_calls = {},
@@ -128,6 +130,14 @@ function Prompt:_is_own_call(tool_call)
   return self._own_calls[id] == true
 end
 
+---Fill in what a permission request leaves out about an MCP tool
+---@param tool_call table
+---@return table
+function Prompt:_complete_mcp_call(tool_call)
+  -- Codex sends only the id, so the user couldn't tell what they're allowing
+  return vim.tbl_extend("keep", tool_call, self._mcp_calls[tool_call.toolCallId] or {})
+end
+
 ---Pass a `session/update` to the handler for its kind
 ---@param opts { handlers: agentsdk.ACP.Prompt.Handlers, update: table }
 function Prompt.route(opts)
@@ -150,6 +160,9 @@ end
 ---@param update table
 function Prompt:on_update(update)
   -- The plugin hears about its own tools when the agent asks it to run one, as it does over HTTP
+  if update.toolCallId and tools.mcp_call(update) then
+    self._mcp_calls[update.toolCallId] = update
+  end
   if not self._finished and not self:_is_own_call(update) then
     Prompt.route({ handlers = self.handlers, update = update })
   end
@@ -173,8 +186,10 @@ function Prompt:on_permission(opts)
   if self._finished then
     return respond(nil)
   end
-  if self:_is_own_call(params.toolCall or {}) then
-    -- The plugin runs this tool itself, so its handler decides, as it does over HTTP
+  local tool_call = self:_complete_mcp_call(params.toolCall or {})
+  local allowed = self.connection.allowed_tools[tools.mcp_call(tool_call) or ""] == true
+  -- The plugin runs its own tools, so its handler decides, as it does over HTTP
+  if allowed or self:_is_own_call(tool_call) then
     for _, option in ipairs(params.options or {}) do
       if option.kind == "allow_once" then
         return respond(option.optionId)
@@ -184,7 +199,7 @@ function Prompt:on_permission(opts)
   if not self.handlers.permission then
     return respond(nil)
   end
-  self.handlers.permission({ tool_call = params.toolCall, options = params.options or {}, respond = respond })
+  self.handlers.permission({ tool_call = tool_call, options = params.options or {}, respond = respond })
 end
 
 Prompt.UNANSWERED = "The prompt ended before the editor answered"

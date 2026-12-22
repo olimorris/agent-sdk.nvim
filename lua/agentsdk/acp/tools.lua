@@ -41,6 +41,44 @@ function M.is_own(tool_call)
   return type(meta) == "table" and meta.is_mcp_tool_call == true and type(input) == "table" and input.server == M.SERVER
 end
 
+---Replace the characters that agents and APIs don't accept in a name
+---@param name string
+---@return string
+function M.safe_name(name)
+  return (name:gsub("[^%w_%-]", "_"))
+end
+
+---Name an MCP server's tool as Claude Code does
+---@param opts { server: string, tool: string }
+---@return string
+function M.mcp_name(opts)
+  return M.safe_name(("mcp__%s__%s"):format(opts.server, opts.tool))
+end
+
+---Read a call to an MCP server's tool, or return nil for any other tool
+---@param tool_call table
+---@return string|nil name, table|nil arguments
+function M.mcp_call(tool_call)
+  local input = tool_call.rawInput
+  if type(tool_call.name) == "string" then
+    if vim.startswith(tool_call.name, "mcp__") then
+      return M.safe_name(tool_call.name), input
+    end
+    return nil
+  end
+  -- Codex sends no name, and wraps the arguments
+  local meta = tool_call._meta
+  if
+    type(meta) == "table"
+    and meta.is_mcp_tool_call == true
+    and type(input) == "table"
+    and input.server
+    and input.tool
+  then
+    return M.mcp_name({ server = input.server, tool = input.tool }), input.arguments
+  end
+end
+
 ---Name a replayed call to one of the plugin's tools as the plugin does
 ---@param tool_call table
 ---@return string name, table|nil arguments

@@ -8,6 +8,14 @@ local function send(message)
   io.stdout:flush()
 end
 
+-- Agents reject a result that leaves out what its version requires
+local function result(id, fields)
+  if era == "modern" then
+    fields = vim.tbl_extend("keep", fields, { cacheScope = "private", resultType = "complete", ttlMs = 0 })
+  end
+  send({ id = id, result = fields })
+end
+
 local function record(line)
   local file = assert(io.open(path, "a"))
   file:write(line, "\n")
@@ -25,6 +33,9 @@ local PAGES = {
 }
 
 local TOOLS = {
+  ["db.read"] = function()
+    return { content = { { type = "text", text = "2 rows" } } }
+  end,
   echo = function(arguments)
     return {
       content = { { type = "text", text = arguments.text }, { type = "image", data = "", mimeType = "image/png" } },
@@ -48,7 +59,7 @@ local function on_request(message)
     return
   elseif method == "server/discover" then
     if era == "modern" then
-      return send({ id = id, result = { resultType = "complete", supportedVersions = { "2026-07-28" } } })
+      return result(id, { capabilities = { tools = vim.empty_dict() }, supportedVersions = { "2026-07-28" } })
     elseif era == "future" then
       local data = { supported = { "2030-01-01" }, requested = "2026-07-28" }
       return send({ id = id, error = { code = -32022, message = "Unsupported protocol version", data = data } })
@@ -56,21 +67,28 @@ local function on_request(message)
     return send({ id = id, error = { code = -32602, message = "Invalid request parameters" } })
   elseif method == "initialize" and legacy then
     send({ id = "s1", method = "ping" })
-    return send({ id = id, result = { protocolVersion = params.protocolVersion, capabilities = { tools = {} } } })
+    return send({
+      id = id,
+      result = {
+        protocolVersion = params.protocolVersion,
+        capabilities = { tools = vim.empty_dict() },
+        serverInfo = { name = "fake", version = "1" },
+      },
+    })
   elseif legacy and not initialized or era == "modern" and not modern then
     return send({ id = id, error = { code = -32600, message = "Not ready" } })
   elseif method == "tools/list" and os.getenv("MCP_LIST") then
     local listed = vim.tbl_map(function(name)
       return { name = name, inputSchema = { type = "object" } }
     end, vim.split(os.getenv("MCP_LIST"), ","))
-    return send({ id = id, result = { tools = listed } })
+    return result(id, { tools = listed })
   elseif method == "tools/list" then
-    return send({ id = id, result = PAGES[params.cursor or "first"] })
+    return result(id, PAGES[params.cursor or "first"])
   elseif method == "tools/call" and params.name == "crash" then
     io.stderr:write("out of memory\n")
     os.exit(3)
   elseif method == "tools/call" and TOOLS[params.name] then
-    return send({ id = id, result = TOOLS[params.name](params.arguments) })
+    return result(id, TOOLS[params.name](params.arguments))
   elseif method == "tools/call" and params.name ~= "hang" then
     return send({ id = id, error = { code = -32602, message = "Unknown tool: " .. params.name } })
   end
