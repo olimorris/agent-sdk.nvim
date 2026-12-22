@@ -3,26 +3,38 @@
 --=============================================================================
 
 ---@class agentsdk.HTTPAdapter
----@field name string
----@field formatted_name string
----@field type "http"
----@field roles { llm: string, user: string }
----@field opts table
----@field url string
 ---@field env? table
 ---@field env_replaced? table
----@field headers table
----@field parameters? table
----@field temp? table
----@field raw? string[]
+---@field formatted_name string
 ---@field handlers agentsdk.HTTPAdapter.Handlers
+---@field headers table
 ---@field model? string The default model, which a session's `model` replaces
 ---@field models? table<string, agentsdk.Model>
+---@field name string
+---@field opts table
+---@field parameters? table
+---@field raw? string[]
+---@field roles { llm: string, user: string }
 ---@field schema? table
+---@field temp? table
+---@field type "http"
+---@field url string
+
+---@class agentsdk.HTTPAdapter.Handlers.Lifecycle
+---@field fetch_models? async fun(self): string[]|nil, string|nil
+---@field on_exit? fun(self, args: { data: table })
+---@field setup? fun(self): boolean
+
+---@class agentsdk.HTTPAdapter.Handlers.Request
+---@field build_body? function
+---@field build_messages? function
+---@field build_parameters? function
+---@field build_reasoning? function
+---@field build_tools? function
 
 ---@class agentsdk.HTTPAdapter.Handlers
----@field lifecycle? { setup?: (fun(self): boolean), on_exit?: fun(self, args: { data: table }), fetch_models?: async fun(self): string[]|nil, string|nil }
----@field request? { build_parameters?: function, build_messages?: function, build_tools?: function, build_reasoning?: function, build_body?: function }
+---@field lifecycle? agentsdk.HTTPAdapter.Handlers.Lifecycle
+---@field request? agentsdk.HTTPAdapter.Handlers.Request
 ---@field response? { parse_chat?: function, parse_meta?: function, parse_tokens?: function }
 ---@field tools? { format_calls?: function }
 
@@ -30,10 +42,10 @@ local M = {}
 
 local CATEGORIES = { "lifecycle", "request", "response", "tools" }
 
----@param adapter agentsdk.HTTPAdapter
----@param name string
+---@param opts { adapter: agentsdk.HTTPAdapter, name: string }
 ---@return function|nil
-function M.get_handler(adapter, name)
+function M.get_handler(opts)
+  local adapter, name = opts.adapter, opts.name
   for _, category in ipairs(CATEGORIES) do
     local handlers = adapter.handlers and adapter.handlers[category]
     if handlers and handlers[name] then
@@ -42,12 +54,11 @@ function M.get_handler(adapter, name)
   end
 end
 
----@param adapter agentsdk.HTTPAdapter
----@param name string
----@param args? table
+---@param opts { adapter: agentsdk.HTTPAdapter, args?: table, name: string }
 ---@return any|nil
-function M.call_handler(adapter, name, args)
-  local handler = M.get_handler(adapter, name)
+function M.call_handler(opts)
+  local adapter, args, name = opts.adapter, opts.args, opts.name
+  local handler = M.get_handler({ adapter = adapter, name = name })
   if handler then
     return handler(adapter, args or {})
   end
@@ -72,11 +83,11 @@ function M.make_from_schema(adapter)
   return settings
 end
 
----Write each setting to where its schema entry's `mapping` points, e.g. `parameters` or `temp`
----@param adapter agentsdk.HTTPAdapter
----@param settings? table
+---Write each setting to where its schema entry's `mapping` points
+---@param opts { adapter: agentsdk.HTTPAdapter, settings?: table }
 ---@return agentsdk.HTTPAdapter
-function M.map_schema_to_params(adapter, settings)
+function M.map_schema_to_params(opts)
+  local adapter, settings = opts.adapter, opts.settings
   settings = settings or M.make_from_schema(adapter)
 
   for k, v in pairs(settings) do
@@ -101,10 +112,10 @@ function M.map_schema_to_params(adapter, settings)
 end
 
 ---Replace roles in the messages with the adapter's defined roles
----@param roles table
----@param messages table
+---@param opts { messages: table, roles: table }
 ---@return table
-function M.map_roles(roles, messages)
+function M.map_roles(opts)
+  local messages, roles = opts.messages, opts.roles
   for _, message in ipairs(messages) do
     if message.role then
       message.role = roles[message.role:lower()] or message.role

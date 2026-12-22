@@ -18,7 +18,7 @@ local MODE_OPTION = {
   options = { { value = "default", name = "Manual" }, { value = "auto", name = "Auto" } },
 }
 
----An agent that answers the setup methods itself and hands each session/prompt to `agent.on_prompt`
+---Fake an agent that hands each session/prompt to `agent.on_prompt`
 function M.install()
   local original = acp.system
   local agent = {

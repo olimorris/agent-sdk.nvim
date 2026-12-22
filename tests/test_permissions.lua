@@ -26,7 +26,7 @@ local function responses_for(kinds, options)
     adapter = sdk.adapter("scripted"),
     on = { request = { permission = sdk.permissions.allow({ "read", "search" }) } },
   })
-  session:prompt("go"):wait(1000)
+  session:prompt({ content = "go" }):wait(1000)
   return scripted.responses
 end
 

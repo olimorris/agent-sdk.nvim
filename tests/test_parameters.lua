@@ -35,7 +35,10 @@ T["acp"] = MiniTest.new_set()
 
 T["acp"]["passes every parameter through as a category, default included"] = function()
   eq(
-    parameters.translate("acp", { mode = "plan", model = "opus", model_config = "fast", thought_level = "default" }),
+    parameters.translate({
+      params = { mode = "plan", model = "opus", model_config = "fast", thought_level = "default" },
+      target = "acp",
+    }),
     { mode = "plan", model = "opus", model_config = "fast", thought_level = "default" }
   )
 end
@@ -44,27 +47,30 @@ T["anthropic"] = MiniTest.new_set()
 
 T["anthropic"]["thought_level becomes output_config.effort, beside the user's own output_config"] = function()
   eq(
-    parameters.translate(
-      "anthropic",
-      { model = "m", output_config = { format = { type = "json_schema" } }, thought_level = "max" },
-      REASONS
-    ),
+    parameters.translate({
+      model = REASONS,
+      params = { model = "m", output_config = { format = { type = "json_schema" } }, thought_level = "max" },
+      target = "anthropic",
+    }),
     { model = "m", output_config = { effort = "max", format = { type = "json_schema" } } }
   )
 end
 
 T["anthropic"]["mode is dropped and other keys pass through"] = function()
-  eq(parameters.translate("anthropic", { mode = "plan", top_p = 0.9 }, REASONS), { top_p = 0.9 })
+  eq(
+    parameters.translate({ model = REASONS, params = { mode = "plan", top_p = 0.9 }, target = "anthropic" }),
+    { top_p = 0.9 }
+  )
 end
 
 T["anthropic"]["default sends nothing"] = function()
-  eq(parameters.translate("anthropic", { thought_level = "default" }, REASONS), {})
+  eq(parameters.translate({ model = REASONS, params = { thought_level = "default" }, target = "anthropic" }), {})
 end
 
 T["anthropic"]["a model that can't reason gets no effort, even one set as output_config.effort"] = function()
-  eq(parameters.translate("anthropic", { thought_level = "high" }, nil), {})
+  eq(parameters.translate({ params = { thought_level = "high" }, target = "anthropic" }), {})
   eq(
-    parameters.translate("anthropic", { output_config = { effort = "high", format = {} } }, nil),
+    parameters.translate({ params = { output_config = { effort = "high", format = {} } }, target = "anthropic" }),
     { output_config = { format = {} } }
   )
 end
@@ -73,62 +79,89 @@ T["gemini"] = MiniTest.new_set()
 
 T["gemini"]["thought_level becomes generation_config.thinking_level, beside the user's own settings"] = function()
   eq(
-    parameters.translate(
-      "gemini",
-      { mode = "plan", model = "m", generation_config = { temperature = 1 }, thought_level = "low" },
-      REASONS
-    ),
+    parameters.translate({
+      model = REASONS,
+      params = { mode = "plan", model = "m", generation_config = { temperature = 1 }, thought_level = "low" },
+      target = "gemini",
+    }),
     { model = "m", generation_config = { temperature = 1, thinking_level = "low" } }
   )
 end
 
 T["gemini"]["a model that can't reason gets no thinking level"] = function()
-  eq(parameters.translate("gemini", { thought_level = "high", generation_config = { thinking_level = "high" } }), {
-    generation_config = {},
-  })
+  eq(
+    parameters.translate({
+      params = { thought_level = "high", generation_config = { thinking_level = "high" } },
+      target = "gemini",
+    }),
+    {
+      generation_config = {},
+    }
+  )
 end
 
 T["openai"] = MiniTest.new_set()
 
 T["openai"]["thought_level becomes reasoning_effort"] = function()
-  eq(parameters.translate("openai", { model = "gpt-5", thought_level = "low" }, REASONS), {
-    model = "gpt-5",
-    reasoning_effort = "low",
-  })
+  eq(
+    parameters.translate({ model = REASONS, params = { model = "gpt-5", thought_level = "low" }, target = "openai" }),
+    {
+      model = "gpt-5",
+      reasoning_effort = "low",
+    }
+  )
 end
 
 T["openai"]["a model that can't reason gets no reasoning_effort, even one the user set directly"] = function()
-  eq(parameters.translate("openai", { reasoning_effort = "high", temperature = 0 }, { opts = {} }), { temperature = 0 })
+  eq(
+    parameters.translate({
+      model = { opts = {} },
+      params = { reasoning_effort = "high", temperature = 0 },
+      target = "openai",
+    }),
+    { temperature = 0 }
+  )
 end
 
 T["openai_responses"] = MiniTest.new_set()
 
 T["openai_responses"]["thought_level becomes reasoning.effort, beside the user's own reasoning"] = function()
   eq(
-    parameters.translate(
-      "openai_responses",
-      { model = "gpt-5", reasoning = { summary = "detailed" }, thought_level = "low" },
-      REASONS
-    ),
+    parameters.translate({
+      model = REASONS,
+      params = { model = "gpt-5", reasoning = { summary = "detailed" }, thought_level = "low" },
+      target = "openai_responses",
+    }),
     { model = "gpt-5", reasoning = { effort = "low", summary = "detailed" } }
   )
 end
 
 T["openai_responses"]["mode is dropped and default sends nothing"] = function()
-  eq(parameters.translate("openai_responses", { mode = "plan", thought_level = "default" }, REASONS), {})
+  eq(
+    parameters.translate({
+      model = REASONS,
+      params = { mode = "plan", thought_level = "default" },
+      target = "openai_responses",
+    }),
+    {}
+  )
 end
 
 T["openai_responses"]["a model that can't reason gets no effort, even one set as reasoning.effort"] = function()
-  eq(parameters.translate("openai_responses", { thought_level = "high" }, nil), {})
+  eq(parameters.translate({ params = { thought_level = "high" }, target = "openai_responses" }), {})
   eq(
-    parameters.translate("openai_responses", { reasoning = { effort = "high", summary = "auto" } }, { opts = {} }),
+    parameters.translate({
+      model = { opts = {} },
+      params = { reasoning = { effort = "high", summary = "auto" } },
+      target = "openai_responses",
+    }),
     { reasoning = { summary = "auto" } }
   )
 end
 
 T["translate leaves the caller's table untouched"] = function()
   local params = { mode = "plan", thought_level = "high" }
-  parameters.translate("openai", params, REASONS)
+  parameters.translate({ model = REASONS, params = params, target = "openai" })
   eq(params, { mode = "plan", thought_level = "high" })
 end
 

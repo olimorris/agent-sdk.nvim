@@ -90,7 +90,7 @@ end
 local function usage_for(name, counts, stream)
   local format = FORMATS[name]
   local text = stream and sse(format.stream(counts)) or vim.json.encode(format.whole(counts))
-  local reply, err = make({ base = name }, { text }):prompt("hi", { stream = stream }):wait(1000)
+  local reply, err = make({ base = name }, { text }):prompt({ content = "hi", stream = stream }):wait(1000)
   eq(err, nil)
   return reply.usage
 end
@@ -156,7 +156,7 @@ T["anthropic: the running totals in message_delta replace message_start's"] = fu
     { type = "message_start", message = { usage = FORMATS.anthropic.cached } },
     { type = "message_delta", delta = {}, usage = { output_tokens = 2, cache_read_input_tokens = 1500 } },
   })
-  local reply = make({ base = "anthropic" }, { text }):prompt("hi"):wait(1000)
+  local reply = make({ base = "anthropic" }, { text }):prompt({ content = "hi" }):wait(1000)
   eq(reply.usage, {
     input_tokens = 1530,
     output_tokens = 2,
@@ -187,11 +187,11 @@ T["counts add up across a tool call's requests and don't leak into the next"] = 
     },
   })
 
-  local first = session:prompt("hi", { stream = false }):wait(1000)
+  local first = session:prompt({ content = "hi", stream = false }):wait(1000)
   eq(first.usage.cache_read_input_tokens, 950)
   eq(first.usage.cache_creation_input_tokens, 20)
 
-  local second = session:prompt("again", { stream = false }):wait(1000)
+  local second = session:prompt({ content = "again", stream = false }):wait(1000)
   eq(second.usage, { input_tokens = 1000, output_tokens = 2 })
   eq(seen, { { 900, 20 }, { 50, "none" }, { "none", "none" } })
 end
@@ -209,7 +209,7 @@ T["an extension's own parse_tokens still only has to return the total"] = functi
         },
       },
     }, { text })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
   eq(reply.usage, { input_tokens = 7, output_tokens = 3 })
 end

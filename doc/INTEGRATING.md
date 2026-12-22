@@ -114,18 +114,17 @@ local session = sdk.session({
 
 | Call | |
 | --- | --- |
-| `session:prompt(content, opts)` | Sends a prompt and returns a `vim.async` task. Closing the task stops the reply |
-| `session:ask(content, opts)` | The same, inside a `vim.async` task. Returns `reply, err` |
+| `session:prompt(opts)` | Sends a prompt and returns a `vim.async` task. Closing the task stops the reply |
+| `session:ask(opts)` | The same, inside a `vim.async` task. Returns `reply, err` |
 | `session:close()` | Stops any reply in progress and ends the session. For ACP, stops the agent's process |
 | `session.id`, `session.adapter`, `session.model`, `session.closed` | Read-only. The same `id` that User events carry, the adapter, the model asked for (or `nil`), and whether the session is closed |
 | `session.messages` | The history, read-only. On ACP, a record of what the SDK saw |
 | `session.tools` | The session's tools, read-only |
 | `session:set_messages(messages)` | Replaces the history and returns `true`. On ACP, changes nothing and returns `false, err` |
 
-`content` is a string, or a list of blocks like `{ type = "text", text = "..." }`.
-
 `opts`:
 
+- `content`: the prompt, as a string or a list of blocks like `{ type = "text", text = "..." }`. Required
 - `stream`: `false` delivers every event in one burst once the reply is complete. A reply with a tool call arrives as one burst up to the tool call, and another once the call is answered. Defaults to `true`
 - `on`: handlers for this prompt only. Each replaces the session's handler for the same event or request
 
@@ -199,7 +198,7 @@ on = {
 - A handler that throws is reported as a Neovim error, and the reply carries on. When an `on.request` handler throws before it answers, the SDK answers for it: it fails the tool call or file request, or rejects the permission request. The model or agent never sees the Lua error, and a later answer is ignored. A handler that never answers leaves the reply hanging
 - Every prompt ends with exactly one `done` or one `error`
 - Stopping a reply ends the prompt with an `error` whose `cancelled` is `true`
-- A prompt that ends in `error` keeps its finished tool calls in the history, along with the prompt, and drops the unfinished reply. If no tool call finished, it adds nothing. `data.retry` holds what to pass to `session:prompt()` to try again, and `data.prompt` holds the original prompt, to return to the user
+- A prompt that ends in `error` keeps its finished tool calls in the history, along with the prompt, and drops the unfinished reply. If no tool call finished, it adds nothing. `data.retry` holds the `content` to pass to `session:prompt()` to try again, and `data.prompt` holds the original prompt, to return to the user
 - Calling `session:prompt()`, `session:ask()` or `session:set_messages()` while a reply is in progress raises an error
 - An `on.request.permission` handler must call `data.respond()`. The agent waits until it does. `data.respond(nil)` cancels
 - Without an `on.request.permission` handler, the SDK picks the agent's reject option, or cancels the request when the agent offers none

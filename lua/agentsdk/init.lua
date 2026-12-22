@@ -4,12 +4,12 @@ local M = {}
 
 ---@class agentsdk.Config
 ---@field adapters? table<string, table|string>
----@field http? agentsdk.Config.HTTP Options for every HTTP adapter request. ACP agents make their own requests and ignore them
+---@field http? agentsdk.Config.HTTP Options for every HTTP adapter request, which ACP agents ignore
 ---@field log_level? vim.log.levels|"trace"|"debug"|"info"|"warn"|"error"|"off"
 
 ---@class agentsdk.Config.HTTP
----@field proxy? string Send requests through this proxy, as [protocol://]host[:port]. Becomes curl's --proxy. Default nil
 ---@field allow_insecure? boolean Skip TLS certificate checks. Becomes curl's --insecure. Default false
+---@field proxy? string Proxy for requests, as [protocol://]host[:port], passed to curl's --proxy
 
 ---@param level any
 ---@return vim.log.levels|nil
@@ -22,6 +22,7 @@ local function to_level(level)
   end
 end
 
+---Configure the user's adapters, HTTP options and log level
 ---@param opts agentsdk.Config?
 ---@return boolean ok, string|nil err
 function M.setup(opts)
@@ -41,12 +42,14 @@ function M.setup(opts)
   return true
 end
 
+---Get an adapter by the name the user gave it in setup()
 ---@param name string
 ---@return agentsdk.Adapter?, string?
 function M.adapter(name)
   return adapters.resolve(name)
 end
 
+---Start a session with an adapter
 ---@param opts agentsdk.SessionOpts
 ---@return agentsdk.Session
 function M.session(opts)

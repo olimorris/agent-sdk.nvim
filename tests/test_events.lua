@@ -77,7 +77,7 @@ local T = MiniTest.new_set({
 T["a prompt fires Prompt then Done with the reply"] = function()
   local log = listen()
   local _, session = make({ model = "m1", replies = { { text("hi"), DONE } } })
-  local reply = session:prompt("hello"):wait(1000)
+  local reply = session:prompt({ content = "hello" }):wait(1000)
 
   eq(patterns(log), { "AgentSDKPrompt", "AgentSDKDone" })
   eq(log[1][2].prompt, "hello")
@@ -92,7 +92,7 @@ T["ask fires Prompt and the error fires Error"] = function()
   local reply, err
   vim.async
     .run(function()
-      reply, err = session:ask("hello")
+      reply, err = session:ask({ content = "hello" })
     end)
     :wait(1000)
 
@@ -106,13 +106,11 @@ T["closing the task fires Error with cancelled"] = function()
   local log = listen()
   local _, session = make({ replies = { { text("1"), text("2"), text("3"), DONE } } })
   local task
-  task = session:prompt("hi", {
-    on = {
-      text = function()
-        task:close()
-      end,
-    },
-  })
+  task = session:prompt({ content = "hi", on = {
+    text = function()
+      task:close()
+    end,
+  } })
   task:pwait(1000)
   vim.wait(50)
 
@@ -124,7 +122,7 @@ end
 T["closing the task before the request starts still fires Prompt then Error"] = function()
   local log = listen()
   local _, session = make({ replies = { { text("1"), DONE } } })
-  session:prompt("hi"):close()
+  session:prompt({ content = "hi" }):close()
   vim.wait(50)
 
   eq(patterns(log), { "AgentSDKPrompt", "AgentSDKError" })
@@ -135,13 +133,11 @@ T["session:close mid-reply fires Error with cancelled"] = function()
   local log = listen()
   local _, session = make({ replies = { { text("1"), text("2"), DONE } } })
   session
-    :prompt("hi", {
-      on = {
-        text = function()
-          session:close()
-        end,
-      },
-    })
+    :prompt({ content = "hi", on = {
+      text = function()
+        session:close()
+      end,
+    } })
     :wait(1000)
   vim.wait(50)
 
@@ -174,7 +170,7 @@ T["ToolCall fires once per call in handler order, with no functions"] = function
       },
     },
   })
-  session:prompt("go"):wait(1000)
+  session:prompt({ content = "go" }):wait(1000)
 
   eq(seen, { "text:a", "event:a", "handler:a", "text:b", "event:b", "handler:b", "text:ok" })
   eq(patterns(log), { "AgentSDKPrompt", "AgentSDKToolCall", "AgentSDKToolCall", "AgentSDKDone" })
@@ -214,7 +210,7 @@ T["ToolCall fires when the held events are delivered without streaming"] = funct
       },
     },
   })
-  session:prompt("go", { stream = false }):wait(1000)
+  session:prompt({ content = "go", stream = false }):wait(1000)
 
   eq(order, { "text", "event", "handler", "text" })
   eq(patterns(log), { "AgentSDKPrompt", "AgentSDKToolCall", "AgentSDKDone" })
@@ -223,7 +219,7 @@ end
 T["events fire with no handlers, and a failed tool call still fires"] = function()
   local log = listen()
   local _, session = make({ replies = { { tool_call("a"), DONE }, { text("ok"), DONE } } })
-  session:prompt("go"):wait(1000)
+  session:prompt({ content = "go" }):wait(1000)
   eq(patterns(log), { "AgentSDKPrompt", "AgentSDKToolCall", "AgentSDKDone" })
 end
 
@@ -270,8 +266,8 @@ T["listeners don't change what handlers receive"] = function()
         request = { tool_call = record("tool_call") },
       },
     })
-    session:prompt("one"):wait(1000)
-    session:prompt("two"):wait(1000)
+    session:prompt({ content = "one" }):wait(1000)
+    session:prompt({ content = "two" }):wait(1000)
     return received
   end
 
@@ -297,8 +293,8 @@ T["http and acp fire the same patterns and fields"] = function()
         },
       },
     })
-    session:prompt("one"):wait(1000)
-    session:prompt("two"):wait(1000)
+    session:prompt({ content = "one" }):wait(1000)
+    session:prompt({ content = "two" }):wait(1000)
     local shape = {}
     for _, entry in ipairs(log) do
       local data = vim.deepcopy(entry[2])
@@ -331,8 +327,8 @@ T["two sessions fire different session ids and their own adapter"] = function()
   local first = sdk.session({ adapter = sdk.adapter("first") })
   local second = sdk.session({ adapter = sdk.adapter("second") })
 
-  local a = first:prompt("x")
-  local b = second:prompt("y")
+  local a = first:prompt({ content = "x" })
+  local b = second:prompt({ content = "y" })
   a:wait(1000)
   b:wait(1000)
 
@@ -372,7 +368,7 @@ T["a throwing listener doesn't stop the reply or later events"] = function()
   local ok, result
   _G.agentsdk_test_prompt = function()
     ok, result = pcall(function()
-      return session:prompt("go"):wait(1000)
+      return session:prompt({ content = "go" }):wait(1000)
     end)
   end
   vim.cmd("silent! lua _G.agentsdk_test_prompt()")

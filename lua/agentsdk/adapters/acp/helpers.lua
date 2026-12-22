@@ -2,7 +2,7 @@ local M = {}
 
 ---Drop image blocks when the agent can't take images
 ---@param self agentsdk.ACPAdapter
----@param args { messages: table, capabilities: table }
+---@param args { capabilities: table, messages: table }
 ---@return table
 M.build_messages = function(self, args)
   local has = (args.capabilities and args.capabilities.promptCapabilities) or {}

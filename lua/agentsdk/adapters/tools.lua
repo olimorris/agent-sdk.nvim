@@ -35,7 +35,7 @@ local function parameters(tool)
   return to_json_schema(tool.parameters or { type = "object", properties = {} })
 end
 
----Gemini's schema subset has no additionalProperties or strict, as CodeCompanion found
+---Remove additionalProperties and strict, which Gemini's schema doesn't have
 ---@param schema table
 local function strip_unsupported_gemini_fields(schema)
   if type(schema) ~= "table" then
@@ -89,7 +89,7 @@ M.formats = {
   end,
 }
 
----Check a plugin's tool definitions, so a mistake fails in the plugin and not as a provider's 400
+---Check a plugin's tool definitions before a provider can reject them
 ---@param tools any
 ---@return boolean ok, string|nil err
 function M.validate(tools)
@@ -121,10 +121,10 @@ function M.validate(tools)
 end
 
 ---Turn the SDK's tools into the value of the target API's `tools` field
----@param format "anthropic"|"gemini"|"openai"|"openai_responses"
----@param tools agentsdk.Tool[]
+---@param opts { format: "anthropic"|"gemini"|"openai"|"openai_responses", tools: agentsdk.Tool[] }
 ---@return table
-function M.translate(format, tools)
+function M.translate(opts)
+  local format, tools = opts.format, opts.tools
   local translate = M.formats[format]
   if not translate then
     error(("AgentSDK: no tool format named %s"):format(vim.inspect(format)), 2)

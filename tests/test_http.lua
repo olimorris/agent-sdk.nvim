@@ -46,7 +46,7 @@ T["the key from the user's cmd: reaches the headers, not the command line"] = fu
   fake.on_call = function(call)
     fake_http.deliver(call, stub("anthropic_text.txt"))
   end
-  make():prompt("hi"):wait(1000)
+  make():prompt({ content = "hi" }):wait(1000)
 
   local call = fake.calls[1]
   eq(call.headers_text:find("x-api-key: dummy-key", 1, true) ~= nil, true)
@@ -58,7 +58,7 @@ T["the body and headers files are deleted once the request ends"] = function()
   fake.on_call = function(call)
     fake_http.deliver(call, stub("anthropic_text.txt"))
   end
-  make():prompt("hi"):wait(1000)
+  make():prompt({ content = "hi" }):wait(1000)
   vim.wait(50)
 
   eq(vim.uv.fs_stat(fake.calls[1].body_path), nil)
@@ -74,7 +74,7 @@ T["an HTTP error body becomes one error with the provider's message"] = function
     )
   end
   local seen, on = errors()
-  local _, err = make(on):prompt("hi"):wait(1000)
+  local _, err = make(on):prompt({ content = "hi" }):wait(1000)
   vim.wait(50)
 
   eq(err.message, "authentication_error: invalid x-api-key")
@@ -86,7 +86,7 @@ T["a curl failure becomes one error with stderr"] = function()
     fake_http.fail(call, "Could not resolve host: api.anthropic.com")
   end
   local seen, on = errors()
-  local _, err = make(on):prompt("hi"):wait(1000)
+  local _, err = make(on):prompt({ content = "hi" }):wait(1000)
   vim.wait(50)
 
   eq(err.message, "Could not resolve host: api.anthropic.com")
@@ -95,7 +95,7 @@ end
 
 T["a failing cmd: ends the prompt in an error naming the command"] = function()
   local session = make(nil, anthropic({ env = { api_key = "cmd:echo locked >&2; exit 1" } }))
-  local _, err = session:prompt("hi"):wait(1000)
+  local _, err = session:prompt({ content = "hi" }):wait(1000)
 
   eq(err.message, "AgentSDK: the command `echo locked >&2; exit 1` failed: locked")
   eq(#fake.calls, 0)
@@ -113,7 +113,7 @@ T["stopping a reply shuts the request down and ignores later output"] = function
     text = function(event)
       texts[#texts + 1] = event.text
     end,
-  }):prompt("hi")
+  }):prompt({ content = "hi" })
   task:pwait(1000)
   vim.wait(50)
 
@@ -123,7 +123,7 @@ end
 
 T["closing the session stops a running request"] = function()
   local session = make()
-  local task = session:prompt("hi")
+  local task = session:prompt({ content = "hi" })
   vim.wait(1000, function()
     return #fake.calls == 1
   end)
@@ -140,7 +140,7 @@ T["stream = false sends one request and reads the whole body"] = function()
       '{"type":"message","role":"assistant","content":[{"type":"text","text":"Hi"}],"usage":{"input_tokens":3,"output_tokens":1}}'
     )
   end
-  local reply = make():prompt("hi", { stream = false }):wait(1000)
+  local reply = make():prompt({ content = "hi", stream = false }):wait(1000)
 
   eq(fake.calls[1].body.stream, nil)
   eq(fake.calls[1].opts.stream, nil)
@@ -148,7 +148,7 @@ T["stream = false sends one request and reads the whole body"] = function()
   eq(reply.usage, { input_tokens = 3, output_tokens = 1 })
 end
 
----Run the real curl module, with vim.system printing `output` as curl would, in small, uneven chunks
+---Run the real curl module, with `output` arriving in small, uneven chunks
 local function curl_prints(output)
   fake.on_call = function(call)
     local system = vim.system
@@ -183,7 +183,7 @@ T["a streamed line split across curl's output chunks is read whole"] = function(
         texts[#texts + 1] = event.text
       end,
     })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
 
   eq(texts, { "Hello", ", world" })
@@ -196,7 +196,7 @@ T["a retry that succeeds gives only its own reply"] = MiniTest.new_set({
   function(stream, body, text)
     curl_prints(RATE_LIMITED .. RATE_LIMITED .. "\n" .. OK .. body)
     local seen, on = errors()
-    local reply = make(on):prompt("hi", { stream = stream }):wait(1000)
+    local reply = make(on):prompt({ content = "hi", stream = stream }):wait(1000)
 
     eq(seen, {})
     eq(reply.text, text)
@@ -210,7 +210,7 @@ T["a request that fails every retry ends in the last attempt's error"] = MiniTes
     -- With a final newline, as OpenAI sends
     curl_prints(RATE_LIMITED .. "\n" .. RATE_LIMITED:gsub("slow down", "still too fast") .. "\n")
     local seen, on = errors()
-    local _, err = make(on):prompt("hi", { stream = stream }):wait(1000)
+    local _, err = make(on):prompt({ content = "hi", stream = stream }):wait(1000)
     vim.wait(50)
 
     eq(err.message, "rate_limit_error: still too fast")
@@ -231,7 +231,7 @@ local function curl_args(http)
     vim.system = system
     args = ok and job.args or job
   end
-  sdk.session({ adapter = sdk.adapter("anthropic") }):prompt("hi"):wait(1000)
+  sdk.session({ adapter = sdk.adapter("anthropic") }):prompt({ content = "hi" }):wait(1000)
   return args
 end
 

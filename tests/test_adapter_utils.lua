@@ -3,7 +3,7 @@ local utils = require("agentsdk.adapters.utils")
 local eq = MiniTest.expect.equality
 
 local function get_env_vars(adapter)
-  return vim.async.run(utils.get_env_vars, adapter):wait(2000)
+  return vim.async.run(utils.get_env_vars, { adapter = adapter }):wait(2000)
 end
 
 local function env_replaced(env)
@@ -57,14 +57,14 @@ end
 
 T["${var} in headers is replaced with the resolved value"] = function()
   local adapter = get_env_vars({ env = { api_key = "cmd:printf k" } })
-  eq(utils.set_env_vars(adapter, { ["x-api-key"] = "${api_key}" }), { ["x-api-key"] = "k" })
+  eq(utils.set_env_vars({ adapter = adapter, object = { ["x-api-key"] = "${api_key}" } }), { ["x-api-key"] = "k" })
 end
 
 T["cmd: started by two tasks at once runs once"] = function()
   local counter = vim.fn.tempname()
   local command = ("cmd:echo x >> %s; sleep 0.1; printf secret"):format(counter)
-  local first = vim.async.run(utils.get_env_vars, { env = { key = command } })
-  local second = vim.async.run(utils.get_env_vars, { env = { key = command } })
+  local first = vim.async.run(utils.get_env_vars, { adapter = { env = { key = command } } })
+  local second = vim.async.run(utils.get_env_vars, { adapter = { env = { key = command } } })
   eq(first:wait(2000).env_replaced.key, "secret")
   eq(second:wait(2000).env_replaced.key, "secret")
   eq(#vim.fn.readfile(counter), 1)
@@ -75,7 +75,7 @@ T["cmd: doesn't block Neovim while it runs"] = function()
   vim.defer_fn(function()
     ticked = true
   end, 20)
-  local task = vim.async.run(utils.get_env_vars, { env = { key = "cmd:sleep 0.3; printf k" } })
+  local task = vim.async.run(utils.get_env_vars, { adapter = { env = { key = "cmd:sleep 0.3; printf k" } } })
   vim.wait(150, function()
     return ticked
   end)
@@ -91,9 +91,8 @@ T["file: is read"] = function()
 end
 
 T["cmd: that runs too long is an error that says so"] = function()
-  local adapter, err = vim.async
-    .run(utils.get_env_vars, { env = { key = "cmd:sleep 2" } }, { timeout = 100 })
-    :wait(3000)
+  local adapter, err =
+    vim.async.run(utils.get_env_vars, { adapter = { env = { key = "cmd:sleep 2" } }, timeout = 100 }):wait(3000)
   eq(adapter, nil)
   eq(err, "AgentSDK: the command `sleep 2` timed out after 0.1 seconds")
 end

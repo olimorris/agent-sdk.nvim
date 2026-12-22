@@ -6,26 +6,26 @@ local fmt = string.format
 local M = {}
 
 ---The user's `http` options from setup(), read by the HTTP client for every request
----@type { proxy?: string, allow_insecure: boolean }
+---@type { allow_insecure: boolean, proxy?: string }
 M.settings = { allow_insecure = false }
 
----@param opts? { proxy?: string, allow_insecure?: boolean }
+---@param opts? { allow_insecure?: boolean, proxy?: string }
 function M.configure(opts)
   opts = opts or {}
   M.settings = { proxy = opts.proxy, allow_insecure = opts.allow_insecure == true }
 end
 
 ---@class agentsdk.Curl.Request
----@field url string
----@field method string
 ---@field args string[]
 ---@field body_file? string
+---@field callback? fun(response: { body: string, headers: string[], status: number })
 ---@field insecure? boolean Skip TLS certificate checks
+---@field method string
+---@field on_error? fun(err: { exit: number, message: string, stderr: string })
 ---@field proxy? string [protocol://]host[:port]
 ---@field raw? string[]
 ---@field stream? fun(line: string)
----@field callback? fun(response: { status: number, headers: string[], body: string })
----@field on_error? fun(err: { message: string, stderr: string, exit: number })
+---@field url string
 
 ---@param request agentsdk.Curl.Request
 ---@return string[]
@@ -45,11 +45,12 @@ local function build_args(request)
   return args
 end
 
----Read curl's output, keeping only its last response. `--include` puts each response's headers before its body,
----and curl writes every attempt when it retries, so a new status line means the output so far was a failed attempt
+---Read curl's output, keeping only its last response
 ---@param request agentsdk.Curl.Request
----@return { read: fun(_, chunk?: string), response: fun(): { status: number, headers: string[], body: string } }
+---@return { read: fun(_, chunk?: string), response: fun(): { body: string, headers: string[], status: number } }
 local function response_reader(request)
+  -- `--include` puts each response's headers before its body, and curl writes every attempt when it
+  -- retries, so a new status line means the output so far was a failed attempt
   local status, headers, body = 0, {}, {}
   local in_headers, partial = false, ""
 
@@ -105,7 +106,7 @@ local function response_reader(request)
   }
 end
 
-local function report_result(request, result, response)
+local function report_result(request, response, result)
   if result.code ~= 0 or result.signal ~= 0 then
     local stderr = vim.trim(result.stderr or "")
     local message = stderr ~= "" and stderr or fmt("curl exited with code %d", result.code)
@@ -126,7 +127,7 @@ local function start(request)
 
   local ok, process = pcall(vim.system, request.args, { stdout = reader.read }, function(result)
     vim.schedule(function()
-      report_result(request, result, reader.response())
+      report_result(request, reader.response(), result)
     end)
   end)
 

@@ -47,7 +47,7 @@ local session = sdk.session({
   },
 })
 
-session:prompt("Why was the nil check moved?")
+session:prompt({ content = "Why was the nil check moved?" })
 ```
 
 `append`, `set_status` and `read_file` are your plugin's own functions.

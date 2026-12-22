@@ -12,18 +12,36 @@ local M = {}
 ---@field thought_level string?
 ---@field tools agentsdk.Tool[]?
 
+---@class agentsdk.RequestOpts
+---@field emit fun(event: table) Called with each event of the reply
+---@field request agentsdk.Request
+
+---@class agentsdk.ConnectOpts
+---@field adapter agentsdk.Adapter
+---@field file_requests { read_file: boolean, write_file: boolean }? The file requests the plugin answers
+---@field mode string?
+---@field model string?
+---@field system_prompt string?
+---@field thought_level string?
+
 ---@class agentsdk.Connection
----@field request fun(self: agentsdk.Connection, request: agentsdk.Request, emit: fun(event: table)): fun()?
 ---@field close fun(self: agentsdk.Connection)
+---@field request fun(self: agentsdk.Connection, opts: agentsdk.RequestOpts): fun()?
+
+---@class agentsdk.RequestHandlers
+---@field permission fun(data: table)?
+---@field read_file fun(data: table)?
+---@field tool_call fun(data: table)?
+---@field write_file fun(data: table)?
 
 ---@class agentsdk.Handlers
----@field text fun(data: table)?
----@field reasoning fun(data: table)?
----@field usage fun(data: table)?
----@field tool_update fun(data: table)?
 ---@field done fun(data: agentsdk.Reply)?
 ---@field error fun(data: table)?
----@field request { tool_call: fun(data: table)?, permission: fun(data: table)?, read_file: fun(data: table)?, write_file: fun(data: table)? }?
+---@field reasoning fun(data: table)?
+---@field request agentsdk.RequestHandlers?
+---@field text fun(data: table)?
+---@field tool_update fun(data: table)?
+---@field usage fun(data: table)?
 
 ---@class agentsdk.SessionOpts
 ---@field adapter agentsdk.Adapter
@@ -35,24 +53,27 @@ local M = {}
 ---@field tools agentsdk.Tool[]? Sent to HTTP adapters with every request. ACP agents run their own tools, so ignore it
 
 ---@class agentsdk.PromptOpts
----@field stream boolean?
+---@field content string|table[] The prompt, as text or a list of content blocks
 ---@field on agentsdk.Handlers?
+---@field stream boolean?
 
 ---@class agentsdk.Reply
----@field text string
 ---@field reasoning string?
----@field usage table?
+---@field text string
 ---@field tool_calls table[]
+---@field usage table?
 
 ---@class agentsdk.Session
----@field messages table[]
 ---@field adapter agentsdk.Adapter
----@field model string?
----@field system_prompt string?
----@field on agentsdk.Handlers
----@field tools agentsdk.Tool[]?
 ---@field closed boolean
 ---@field id integer
+---@field messages table[]
+---@field mode string?
+---@field model string?
+---@field on agentsdk.Handlers
+---@field system_prompt string?
+---@field thought_level string?
+---@field tools agentsdk.Tool[]?
 local Session = {}
 Session.__index = Session
 
@@ -88,7 +109,7 @@ end
 local HANDLER_FAILED = "The plugin failed while handling this request"
 
 ---@return boolean ok
-local function call(handler, arg)
+local function call(arg, handler)
   local ok, err = pcall(handler, arg)
   if not ok then
     vim.schedule(function()
@@ -114,7 +135,7 @@ local function plain(value)
 end
 
 ---Fire `User AgentSDK<name>` so any config or plugin can watch the session
-local function fire(session, name, fields)
+local function fire(fields, name, session)
   local data = plain(fields)
   data.session = session.id
   data.adapter = { name = session.adapter.name, type = session.adapter.type, model = session.model }
@@ -138,9 +159,12 @@ local function new_round()
   return { text = {}, reasoning = {}, tool_calls = {}, results = {}, owed = 0, answered = 0 }
 end
 
-local function new_turn(session, content, opts)
+---@param opts agentsdk.PromptOpts
+---@param session agentsdk.Session
+---@return table
+local function new_turn(opts, session)
   local turn = {
-    prompt = content,
+    prompt = opts.content,
     on = opts.on or {},
     stream = opts.stream ~= false,
     finished = false,
@@ -150,10 +174,10 @@ local function new_turn(session, content, opts)
     reasoning = {},
     tool_calls = {},
     round = new_round(),
-    messages = { { role = "user", content = content } },
+    messages = { { role = "user", content = opts.content } },
   }
   turn.request = {
-    content = normalise(content),
+    content = normalise(opts.content),
     mode = session.mode,
     model = session.model,
     stream = turn.stream,
@@ -180,7 +204,7 @@ end
 local requests =
   { tool_call = "tool_call", permission_request = "permission", read_file = "read_file", write_file = "write_file" }
 
-local function handler_for(session, turn, kind)
+local function handler_for(kind, session, turn)
   local request = requests[kind]
   if request then
     return (turn.on.request or {})[request] or (session.on.request or {})[request]
@@ -188,14 +212,14 @@ local function handler_for(session, turn, kind)
   return turn.on[kind] or session.on[kind]
 end
 
-local function deliver(session, turn, event)
+local function deliver(event, session, turn)
   if event.type == "tool_call" then
     local fields = vim.tbl_extend("force", {}, event)
     fields.type = nil
-    fire(session, "ToolCall", fields)
+    fire(fields, "ToolCall", session)
   end
-  local handler = handler_for(session, turn, event.type)
-  local ok = handler and call(handler, event)
+  local handler = handler_for(event.type, session, turn)
+  local ok = handler and call(event, handler)
   if not ok and event.type == "tool_call" and event.needs_result then
     event.fail(handler and HANDLER_FAILED or "The plugin has no handler for tool calls")
   end
@@ -205,7 +229,7 @@ local function flush(session, turn)
   local held = turn.held
   turn.held = {}
   for _, event in ipairs(held) do
-    deliver(session, turn, event)
+    deliver(event, session, turn)
   end
 end
 
@@ -239,9 +263,10 @@ local function assistant_message(round, reasoning)
   return assistant
 end
 
----Cut a failed prompt's messages back to its finished tool calls, as those may have changed the user's files
+---Cut a failed prompt's messages back to its finished tool calls
 ---@return boolean kept false when no tool call finished, so nothing belongs in the history
 local function keep_finished_tools(session, turn)
+  -- Finished tool calls may have changed the user's files, so the history must still show them
   local round = turn.round
   if session.adapter.type ~= "http" then
     for _, tool_call in ipairs(turn.tool_calls) do
@@ -265,7 +290,12 @@ local function keep_finished_tools(session, turn)
   return #turn.messages > 1
 end
 
-local function finish(session, turn, reply, err)
+---End the prompt with its reply, or with an error when there is none
+---@param session agentsdk.Session
+---@param turn table
+---@param err? table
+---@param reply? agentsdk.Reply
+local function finish(session, turn, err, reply)
   turn.finished = true
   if session.turn == turn then
     session.turn = nil
@@ -274,21 +304,21 @@ local function finish(session, turn, reply, err)
   if reply then
     vim.list_extend(session.messages, turn.messages)
     flush(session, turn)
-    local handler = handler_for(session, turn, "done")
+    local handler = handler_for("done", session, turn)
     if handler then
-      call(handler, reply)
+      call(reply, handler)
     end
-    fire(session, "Done", { reply = reply })
+    fire({ reply = reply }, "Done", session)
   else
     local kept = keep_finished_tools(session, turn)
     if kept then
       vim.list_extend(session.messages, turn.messages)
     end
     err = vim.tbl_extend("force", err, { prompt = turn.prompt, retry = kept and CONTINUE or turn.prompt })
-    deliver(session, turn, err)
+    deliver(err, session, turn)
     local fields = vim.tbl_extend("force", {}, err)
     fields.type = nil
-    fire(session, "Error", fields)
+    fire(fields, "Error", session)
   end
 
   turn.result = { reply, err, n = 2 }
@@ -299,23 +329,26 @@ end
 
 local enqueue
 
-local function emit(session, turn, event)
+local function emit(event, session, turn)
   if turn.finished or turn.stopping then
     return
   end
   if event.type == "error" then
     log.error(session.adapter.name, event.message)
   end
-  enqueue(session, turn, event)
+  enqueue(event, session, turn)
 end
 
 local function send(session, turn)
   local connection = session.connection
-  local ok, cancel = pcall(connection.request, connection, turn.request, function(event)
-    emit(session, turn, event)
-  end)
+  local ok, cancel = pcall(connection.request, connection, {
+    emit = function(event)
+      emit(event, session, turn)
+    end,
+    request = turn.request,
+  })
   if not ok then
-    return emit(session, turn, { type = "error", message = tostring(cancel) })
+    return emit({ type = "error", message = tostring(cancel) }, session, turn)
   end
   if type(cancel) == "function" and not turn.finished then
     turn.cancel = cancel
@@ -355,7 +388,7 @@ local function send_tool_results(session, turn)
   send(session, turn)
 end
 
-local function end_round(session, turn, raw)
+local function end_round(raw, session, turn)
   local round = turn.round
   round.ended = true
   turn.cancel = nil
@@ -368,7 +401,7 @@ local function end_round(session, turn, raw)
   turn.messages[#turn.messages + 1] = assistant_message(round, raw.reasoning)
 
   if round.owed == 0 then
-    return finish(session, turn, build_reply(turn))
+    return finish(session, turn, nil, build_reply(turn))
   end
   flush(session, turn)
   send_tool_results(session, turn)
@@ -386,7 +419,7 @@ local function update_tool_call(turn, update)
   end
 end
 
-local function tool_call_event(session, turn, raw)
+local function tool_call_event(raw, session, turn)
   -- The adapter's opaque `_data` goes back in the history's call, and never to the plugin
   local data = raw._data
   raw = vim.tbl_extend("force", {}, raw)
@@ -415,7 +448,7 @@ local function tool_call_event(session, turn, raw)
     local update =
       { type = "tool_update", id = raw.id, status = is_error and "failed" or "completed", output = content }
     update_tool_call(turn, update)
-    deliver(session, turn, update)
+    deliver(update, session, turn)
     send_tool_results(session, turn)
   end
 
@@ -441,7 +474,7 @@ local function reject(options, respond)
   respond(nil)
 end
 
-local function request_permission(session, turn, raw)
+local function request_permission(raw, session, turn)
   local transport_respond = raw.respond
   local responded = false
   local function respond(option_id)
@@ -452,17 +485,17 @@ local function request_permission(session, turn, raw)
     transport_respond(option_id)
   end
 
-  local handler = handler_for(session, turn, "permission_request")
+  local handler = handler_for("permission_request", session, turn)
   if not handler then
     return reject(raw.options, respond)
   end
-  if not call(handler, vim.tbl_extend("force", raw, { respond = respond })) then
+  if not call(vim.tbl_extend("force", raw, { respond = respond }), handler) then
     reject(raw.options, respond)
   end
 end
 
 -- Only ACP agents send these, and only when the session has the handler, as that's what the agent was told
-local function request_file(session, turn, raw)
+local function request_file(raw, session, turn)
   local answered = false
   local function guard(answer)
     return function(...)
@@ -475,29 +508,29 @@ local function request_file(session, turn, raw)
   end
   local data = vim.tbl_extend("force", raw, { respond = guard(raw.respond), fail = guard(raw.fail) })
 
-  local handler = handler_for(session, turn, raw.type)
+  local handler = handler_for(raw.type, session, turn)
   if not handler then
     return data.fail("The plugin has no handler for " .. raw.type)
   end
-  if not call(handler, data) then
+  if not call(data, handler) then
     data.fail(HANDLER_FAILED)
   end
 end
 
-local function process(session, turn, raw)
+local function process(raw, session, turn)
   if turn.finished then
     return
   end
 
   local kind = raw.type
   if kind == "done" then
-    return end_round(session, turn, raw)
+    return end_round(raw, session, turn)
   elseif kind == "error" then
-    return finish(session, turn, nil, raw)
+    return finish(session, turn, raw)
   elseif kind == "permission_request" then
-    return request_permission(session, turn, raw)
+    return request_permission(raw, session, turn)
   elseif kind == "read_file" or kind == "write_file" then
-    return request_file(session, turn, raw)
+    return request_file(raw, session, turn)
   end
 
   local event = raw
@@ -513,13 +546,13 @@ local function process(session, turn, raw)
     fields.type = nil
     round.usage = vim.tbl_extend("force", round.usage or {}, fields)
   elseif kind == "tool_call" then
-    event = tool_call_event(session, turn, raw)
+    event = tool_call_event(raw, session, turn)
   elseif kind == "tool_update" then
     update_tool_call(turn, raw)
   end
 
   if turn.stream then
-    deliver(session, turn, event)
+    deliver(event, session, turn)
   else
     turn.held[#turn.held + 1] = event
   end
@@ -532,7 +565,7 @@ local function drain(session)
   session.draining = true
   while #session.queue > 0 do
     local item = table.remove(session.queue, 1)
-    local ok, err = pcall(process, session, item.turn, item.event)
+    local ok, err = pcall(process, item.event, session, item.turn)
     if not ok then
       vim.schedule(function()
         error(err, 0)
@@ -542,7 +575,7 @@ local function drain(session)
   session.draining = false
 end
 
-function enqueue(session, turn, event)
+function enqueue(event, session, turn)
   session.queue[#session.queue + 1] = { turn = turn, event = event }
   if vim.in_fast_event() then
     vim.schedule(function()
@@ -561,12 +594,13 @@ local function cancel_turn(session, turn)
   if turn.cancel then
     pcall(turn.cancel)
   end
-  enqueue(session, turn, stopped_event())
+  enqueue(stopped_event(), session, turn)
 end
 
 local function connect(session)
   local request = session.on.request or {}
-  local connection = session.adapter.connect(session.adapter, {
+  local connection = session.adapter.connect({
+    adapter = session.adapter,
     file_requests = { read_file = request.read_file ~= nil, write_file = request.write_file ~= nil },
     mode = session.mode,
     model = session.model,
@@ -587,12 +621,13 @@ local function start(session, turn)
   if not session.connection then
     local ok, err = pcall(connect, session)
     if not ok then
-      return emit(session, turn, { type = "error", message = tostring(err) })
+      return emit({ type = "error", message = tostring(err) }, session, turn)
     end
   end
   send(session, turn)
 end
 
+---Start a session, which connects on its first prompt
 ---@param opts agentsdk.SessionOpts
 ---@return agentsdk.Session
 function M.new(opts)
@@ -627,9 +662,13 @@ function M.new(opts)
   }, Session)
 end
 
----@param content string|table[]
----@param opts agentsdk.PromptOpts?
-function Session:prompt(content, opts)
+---Send a prompt and return its task, which stops the reply when closed
+---@param opts agentsdk.PromptOpts
+---@return table task
+function Session:prompt(opts)
+  if type(opts) ~= "table" or opts.content == nil then
+    error('AgentSDK: a prompt needs content, as in session:prompt({ content = "Hello" })', 2)
+  end
   if self.closed then
     error("AgentSDK: the session is closed", 2)
   end
@@ -637,7 +676,7 @@ function Session:prompt(content, opts)
     error("AgentSDK: a reply is already in progress", 2)
   end
 
-  local turn = new_turn(self, content, opts or {})
+  local turn = new_turn(opts, self)
   self.turn = turn
 
   local task = vim.async.run(function()
@@ -654,7 +693,7 @@ function Session:prompt(content, opts)
     cancel_turn(self, turn)
   end)
 
-  fire(self, "Prompt", { prompt = content })
+  fire({ prompt = opts.content }, "Prompt", self)
 
   -- A handler could run before the plugin has the task if the request started here
   vim.schedule(function()
@@ -664,11 +703,12 @@ function Session:prompt(content, opts)
   return task
 end
 
----@param content string|table[]
----@param opts agentsdk.PromptOpts?
+---Send a prompt and wait for its reply, inside a vim.async task
+---@async
+---@param opts agentsdk.PromptOpts
 ---@return agentsdk.Reply?, table?
-function Session:ask(content, opts)
-  local task = self:prompt(content, opts)
+function Session:ask(opts)
+  local task = self:prompt(opts)
   local turn = self.turn
   local ok, reply, err = vim.async.pawait(task)
   if ok then
@@ -678,11 +718,12 @@ function Session:ask(content, opts)
     return nil, turn.result[2]
   end
   local stopped = reply == "closed" and stopped_event() or { type = "error", message = tostring(reply) }
-  stopped.prompt = content
-  stopped.retry = content
+  stopped.prompt = opts.content
+  stopped.retry = opts.content
   return nil, stopped
 end
 
+---Replace the history, which only works over HTTP
 ---@param messages table[]
 ---@return boolean ok
 ---@return string? err
@@ -697,6 +738,7 @@ function Session:set_messages(messages)
   return true
 end
 
+---Stop any reply in progress and end the session
 function Session:close()
   if self.closed then
     return

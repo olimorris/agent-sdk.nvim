@@ -43,7 +43,7 @@ local T = MiniTest.new_set({
 })
 
 ---Prompt over HTTP with a model that calls one tool, then says "Done"
----@param opts { stream: boolean, on: table?, prompt_on: table? }
+---@param opts { on: table?, prompt_on: table?, stream: boolean }
 local function call_tool(opts)
   sdk.setup({ adapters = { openai = { base = "openai", env = { api_key = "cmd:printf dummy-key" } } } })
   local replies = opts.stream and { TOOL_CALL_STREAM, DONE_STREAM } or { TOOL_CALL, DONE }
@@ -51,7 +51,7 @@ local function call_tool(opts)
     fake_http.deliver(call, replies[number])
   end
   local session = sdk.session({ adapter = sdk.adapter("openai"), on = opts.on })
-  local task = session:prompt("weather?", { stream = opts.stream, on = opts.prompt_on })
+  local task = session:prompt({ content = "weather?", stream = opts.stream, on = opts.prompt_on })
   vim.wait(500, function()
     return #http.calls == 2
   end)
@@ -62,9 +62,9 @@ local function call_tool(opts)
   return messages[#messages].content, reply
 end
 
----Prompt over ACP with an agent that makes one request and ends its turn once it's answered
+---Prompt an ACP agent that makes one request, then ends its turn
 ---@param request { method: string, params: table }
----@param opts { stream: boolean?, on: table?, prompt_on: table? }
+---@param opts { on: table?, prompt_on: table?, stream: boolean? }
 local function agent_request(request, opts)
   sdk.setup({ adapters = { agent = { base = "acp", commands = { default = { "some-agent" } } } } })
   local prompt
@@ -79,7 +79,7 @@ local function agent_request(request, opts)
   end
 
   local session = sdk.session({ adapter = sdk.adapter("agent"), on = opts.on })
-  local task = session:prompt("hi", { stream = opts.stream, on = opts.prompt_on })
+  local task = session:prompt({ content = "hi", stream = opts.stream, on = opts.prompt_on })
   vim.wait(500, function()
     return #answers() > 0
   end)
@@ -244,7 +244,7 @@ T["acp answers"]["the test adapter's file request isn't failed once it's answere
     adapter = sdk.adapter("scripted"),
     on = { request = { read_file = answer_then_crash("text") } },
   })
-  session:prompt("hi"):wait(1000)
+  session:prompt({ content = "hi" }):wait(1000)
   eq(answers, { { "respond", "text" } })
 end
 

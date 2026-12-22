@@ -75,7 +75,7 @@ local T = MiniTest.new_set({
 T["streams text, then usage and done"] = function()
   local log, on = recorder()
   local session = make({ stub("anthropic_text.txt") }, { on = on })
-  local reply = session:prompt("hi"):wait(1000)
+  local reply = session:prompt({ content = "hi" }):wait(1000)
 
   eq(kinds(log), { "text", "text", "usage", "done" })
   eq(reply.text, "Hello, world")
@@ -90,7 +90,7 @@ end
 T["thinking, text and a tool call"] = function()
   local log, on = recorder()
   local session = make({ stub("anthropic_thinking_tool.txt"), stub("anthropic_text.txt") }, { on = on })
-  local reply = session:prompt("hi"):wait(1000)
+  local reply = session:prompt({ content = "hi" }):wait(1000)
 
   eq(kinds(log), { "reasoning", "reasoning", "text", "usage", "tool_call", "text", "text", "usage", "done" })
   eq(log[5][2].name, "read_file")
@@ -118,7 +118,7 @@ end
 T["the next request sends the thinking, text and tool call back with the result"] = function()
   local _, on = recorder()
   local session = make({ stub("anthropic_thinking_tool.txt"), stub("anthropic_text.txt") }, { on = on })
-  session:prompt("hi"):wait(1000)
+  session:prompt({ content = "hi" }):wait(1000)
 
   local messages = fake.calls[2].body.messages
   eq(messages[1], { role = "user", content = { { type = "text", text = "hi" } } })
@@ -139,7 +139,7 @@ end
 T["a mid-stream error ends the prompt in one error and adds nothing"] = function()
   local log, on = recorder()
   local session = make({ stub("anthropic_error.txt") }, { on = on })
-  local reply, err = session:prompt("hi"):wait(1000)
+  local reply, err = session:prompt({ content = "hi" }):wait(1000)
   vim.wait(50)
 
   eq(reply, nil)
@@ -154,7 +154,7 @@ T["a non-streaming reply goes through the same handlers"] = function()
     stub("anthropic_complete.json"),
     '{"type":"message","role":"assistant","content":[{"type":"text","text":"Done"}],"usage":{"input_tokens":30,"output_tokens":3}}',
   }, { on = on })
-  local reply = session:prompt("hi", { stream = false }):wait(1000)
+  local reply = session:prompt({ content = "hi", stream = false }):wait(1000)
 
   eq(kinds(log), { "usage", "reasoning", "text", "tool_call", "usage", "text", "done" })
   eq(reply.text, "HelloDone")
@@ -168,7 +168,7 @@ T["a tool call with no arguments sends an object back"] = function()
     '{"type":"message","role":"assistant","content":[{"type":"tool_use","id":"t","name":"ls","input":{}}],"usage":{"input_tokens":1,"output_tokens":1}}',
     '{"type":"message","role":"assistant","content":[{"type":"text","text":"ok"}],"usage":{"input_tokens":1,"output_tokens":1}}',
   }, { on = select(2, recorder()) })
-  session:prompt("hi", { stream = false }):wait(1000)
+  session:prompt({ content = "hi", stream = false }):wait(1000)
 
   local tool_use = fake.calls[2].body.messages[2].content[1]
   eq(tool_use.name, "ls")
@@ -192,14 +192,14 @@ T["unreadable tool arguments end the prompt in an error naming the tool, before 
       end,
     },
   }
-  local _, err = make({ text }, { on = on }):prompt("hi"):wait(1000)
+  local _, err = make({ text }, { on = on }):prompt({ content = "hi" }):wait(1000)
   eq(err.message, "Could not read the arguments of the tool call ls")
   eq(ran, 0)
 end
 
 T["body: the system prompt, the session's model and its max_tokens"] = function()
   make({ stub("anthropic_text.txt") }, { model = "claude-haiku-5-5", system_prompt = "Be brief" })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
 
   local body = fake.calls[1].body
@@ -212,7 +212,7 @@ T["body: the system prompt, the session's model and its max_tokens"] = function(
 end
 
 T["body: the adapter's default model and no system prompt"] = function()
-  make({ stub("anthropic_text.txt") }):prompt("hi"):wait(1000)
+  make({ stub("anthropic_text.txt") }):prompt({ content = "hi" }):wait(1000)
 
   local body = fake.calls[1].body
   eq(body.model, "claude-sonnet-5")
@@ -220,7 +220,9 @@ T["body: the adapter's default model and no system prompt"] = function()
 end
 
 T["body: the user can change the default model in their config"] = function()
-  make({ stub("anthropic_text.txt") }, { adapter = { model = "claude-opus-5-5" } }):prompt("hi"):wait(1000)
+  make({ stub("anthropic_text.txt") }, { adapter = { model = "claude-opus-5-5" } })
+    :prompt({ content = "hi" })
+    :wait(1000)
   eq(fake.calls[1].body.model, "claude-opus-5-5")
 end
 
@@ -242,7 +244,7 @@ T["body: results for one reply's tool calls go back as one user message"] = func
         },
       },
     })
-    :prompt("go", { stream = false })
+    :prompt({ content = "go", stream = false })
     :wait(1000)
 
   local messages = fake.calls[2].body.messages
@@ -258,13 +260,13 @@ end
 
 T["body: the user can turn thinking off"] = function()
   make({ stub("anthropic_text.txt") }, { adapter = { parameters = { thinking = { type = "disabled" } } } })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
   eq(fake.calls[1].body.thinking, { type = "disabled" })
 end
 
 T["body: a model outside the list gets no thinking and the fallback max_tokens"] = function()
-  make({ stub("anthropic_text.txt") }, { model = "claude-3-haiku" }):prompt("hi"):wait(1000)
+  make({ stub("anthropic_text.txt") }, { model = "claude-3-haiku" }):prompt({ content = "hi" }):wait(1000)
 
   local body = fake.calls[1].body
   eq(body.thinking, nil)
@@ -275,14 +277,14 @@ T["body: a user's schema still maps to the parameters"] = function()
   make({ stub("anthropic_text.txt") }, {
       adapter = { schema = { stop_sequences = { mapping = "parameters", default = { "END" } } } },
     })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
   eq(fake.calls[1].body.stop_sequences, { "END" })
 end
 
 T["parameters: thought_level becomes the effort"] = function()
   make({ stub("anthropic_text.txt") }, { adapter = { parameters = { mode = "plan", thought_level = "xhigh" } } })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
 
   local body = fake.calls[1].body
@@ -293,7 +295,7 @@ end
 
 T["parameters: a thought_level of default leaves the model's own effort"] = function()
   make({ stub("anthropic_text.txt") }, { adapter = { parameters = { thought_level = "default" } } })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
   eq(fake.calls[1].body.output_config, nil)
 end
@@ -303,7 +305,7 @@ T["parameters: no effort for a model that can't reason"] = function()
       { stub("anthropic_text.txt") },
       { model = "claude-3-haiku", adapter = { parameters = { thought_level = "high" } } }
     )
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
   eq(fake.calls[1].body.output_config, nil)
 end
@@ -313,13 +315,13 @@ T["parameters: the session's thought_level wins over the user's"] = function()
   fake.on_call = function(call)
     fake_http.deliver(call, stub("anthropic_text.txt"))
   end
-  sdk.session({ adapter = sdk.adapter("anthropic"), thought_level = "max" }):prompt("hi"):wait(1000)
+  sdk.session({ adapter = sdk.adapter("anthropic"), thought_level = "max" }):prompt({ content = "hi" }):wait(1000)
   eq(fake.calls[1].body.output_config, { effort = "max" })
 end
 
 T["parameters: the user's model replaces the adapter's default"] = function()
   make({ stub("anthropic_text.txt") }, { adapter = { parameters = { model = "claude-opus-5-5" } } })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
   eq(fake.calls[1].body.model, "claude-opus-5-5")
 end
@@ -332,7 +334,7 @@ local READ_FILE = {
 
 T["the session's tools are sent in Anthropic's format"] = function()
   local session = make({ stub("anthropic_text.txt") }, { on = select(2, recorder()), tools = { READ_FILE } })
-  session:prompt("hi"):wait(1000)
+  session:prompt({ content = "hi" }):wait(1000)
 
   eq(fake.calls[1].body.tools, {
     {
@@ -345,7 +347,7 @@ end
 
 T["a session without tools sends no tools field"] = function()
   local session = make({ stub("anthropic_text.txt") }, { on = select(2, recorder()) })
-  session:prompt("hi"):wait(1000)
+  session:prompt({ content = "hi" }):wait(1000)
   eq(fake.calls[1].body.tools, nil)
 end
 

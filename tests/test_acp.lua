@@ -41,13 +41,13 @@ T["the agent is started on the first prompt, not before"] = function()
   eq(#agent.spawns, 0)
 
   agent.on_prompt = finish
-  session:prompt("hi"):wait(1000)
+  session:prompt({ content = "hi" }):wait(1000)
   eq(#agent.spawns, 1)
   eq(agent.spawns[1].cmd, { "some-agent" })
 end
 
 T["an adapter with no command says how to set one"] = function()
-  local _, err = make(nil, "acp"):prompt("hi"):wait(1000)
+  local _, err = make(nil, "acp"):prompt({ content = "hi" }):wait(1000)
   eq(err.message:find("has no command to start its agent. Set commands.default", 1, true) ~= nil, true)
   eq(#agent.spawns, 0)
 end
@@ -55,7 +55,7 @@ end
 T["an unset env variable isn't passed to the agent as its own name"] = function()
   agent.on_prompt = finish
   make(nil, acp({ env = { AGENTSDK_UNSET = "AGENTSDK_UNSET", AGENTSDK_SET = "cmd:printf token" } }))
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
   eq(agent.spawns[1].opts.env, { AGENTSDK_SET = "token" })
 end
@@ -65,7 +65,7 @@ T["auth"] = MiniTest.new_set()
 T["auth"]["without an auth method the agent signs in with what it has"] = function()
   agent.auth_methods = { { id = "claude-login", name = "Log in" } }
   agent.on_prompt = finish
-  local _, err = make():prompt("hi"):wait(1000)
+  local _, err = make():prompt({ content = "hi" }):wait(1000)
   eq(err, nil)
   eq(#agent.methods("authenticate"), 0)
 end
@@ -73,20 +73,20 @@ end
 T["auth"]["the user's auth method is used to sign in"] = function()
   agent.auth_methods = { { id = "api-key", name = "API key" }, { id = "chat-gpt", name = "ChatGPT" } }
   agent.on_prompt = finish
-  make(nil, acp({ defaults = { auth_method = "chat-gpt" } })):prompt("hi"):wait(1000)
+  make(nil, acp({ defaults = { auth_method = "chat-gpt" } })):prompt({ content = "hi" }):wait(1000)
   eq(agent.methods("authenticate")[1].params, { methodId = "chat-gpt" })
 end
 
 T["auth"]["an auth method the agent doesn't offer is an error that lists the ones it does"] = function()
   agent.auth_methods = { { id = "api-key", name = "API key" } }
-  local _, err = make(nil, acp({ defaults = { auth_method = "oauth" } })):prompt("hi"):wait(1000)
+  local _, err = make(nil, acp({ defaults = { auth_method = "oauth" } })):prompt({ content = "hi" }):wait(1000)
   eq(err.message, "AgentSDK: the agent doesn't offer the auth method oauth, only api-key")
 end
 
 T["auth"]["a session the agent refuses names its auth methods"] = function()
   agent.auth_methods = { { id = "claude-login", name = "Log in" } }
   agent.session_new_error = "Authentication required"
-  local _, err = make():prompt("hi"):wait(1000)
+  local _, err = make():prompt({ content = "hi" }):wait(1000)
   eq(
     err.message,
     "AgentSDK: the agent couldn't start a session: Authentication required. If the agent needs signing in, give it a credential in env or set defaults.auth_method to one of: claude-login"
@@ -95,7 +95,7 @@ end
 
 T["the editor offers no file access or terminals"] = function()
   agent.on_prompt = finish
-  make():prompt("hi"):wait(1000)
+  make():prompt({ content = "hi" }):wait(1000)
 
   local capabilities = agent.methods("initialize")[1].params.clientCapabilities
   eq(capabilities.fs, { readTextFile = false, writeTextFile = false })
@@ -116,7 +116,7 @@ T["streams text and reasoning, then done with usage"] = function()
         texts[#texts + 1] = event.text
       end,
     } })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
 
   eq(texts, { "Hel", "lo" })
@@ -137,7 +137,7 @@ T["the reasoning capability is on, as an agent's thoughts reach the handler"] = 
       heard[#heard + 1] = event.text
     end,
   } })
-  session:prompt("hi"):wait(1000)
+  session:prompt({ content = "hi" }):wait(1000)
 
   eq(heard, { "hmm" })
   eq(session.adapter.capabilities.reasoning, true)
@@ -150,7 +150,7 @@ T["usage uses the same field names as HTTP adapters"] = function()
       usage = { inputTokens = 930, outputTokens = 4, cachedReadTokens = 900, cachedWriteTokens = 20, totalTokens = 934 },
     })
   end
-  local reply = make():prompt("hi"):wait(1000)
+  local reply = make():prompt({ content = "hi" }):wait(1000)
   eq(reply.usage, {
     input_tokens = 930,
     output_tokens = 4,
@@ -175,7 +175,7 @@ T["cached tokens an agent leaves out of its input count are added back"]["to inp
   agent.on_prompt = function(message)
     finish(message, { stopReason = "end_turn", usage = usage })
   end
-  local reply = make():prompt("hi"):wait(1000)
+  local reply = make():prompt({ content = "hi" }):wait(1000)
   eq(reply.usage.input_tokens, input)
   eq(reply.usage.output_tokens, 4)
 end
@@ -193,14 +193,14 @@ T["null cached counts in usage are left out"] = function()
       },
     })
   end
-  local reply, err = make():prompt("hi"):wait(1000)
+  local reply, err = make():prompt({ content = "hi" }):wait(1000)
   eq(err, nil)
   eq(reply.usage, { input_tokens = 10, output_tokens = 4 })
 end
 
 T["the prompt is sent as content blocks to the agent's session"] = function()
   agent.on_prompt = finish
-  make():prompt("hi"):wait(1000)
+  make():prompt({ content = "hi" }):wait(1000)
 
   local prompt = agent.methods("session/prompt")[1].params
   eq(prompt.sessionId, "s1")
@@ -210,8 +210,8 @@ end
 T["one agent process serves every prompt in the session"] = function()
   agent.on_prompt = finish
   local session = make()
-  session:prompt("one"):wait(1000)
-  session:prompt("two"):wait(1000)
+  session:prompt({ content = "one" }):wait(1000)
+  session:prompt({ content = "two" }):wait(1000)
 
   eq(#agent.spawns, 1)
   eq(#agent.methods("session/new"), 1)
@@ -220,7 +220,7 @@ end
 
 T["the system prompt is appended to the agent's own"] = function()
   agent.on_prompt = finish
-  make({ system_prompt = "Be brief." }):prompt("hi"):wait(1000)
+  make({ system_prompt = "Be brief." }):prompt({ content = "hi" }):wait(1000)
 
   eq(agent.methods("session/new")[1].params.systemPrompt, {
     mode = "append",
@@ -231,7 +231,7 @@ end
 T["the system prompt isn't sent to an agent that can't take one"] = function()
   agent.system_prompt = false
   agent.on_prompt = finish
-  make({ system_prompt = "Be brief." }):prompt("one"):wait(1000)
+  make({ system_prompt = "Be brief." }):prompt({ content = "one" }):wait(1000)
 
   eq(agent.methods("session/new")[1].params.systemPrompt, nil)
   eq(agent.methods("session/prompt")[1].params.prompt, { { type = "text", text = "one" } })
@@ -239,7 +239,7 @@ end
 
 T["the session's model is chosen through the agent's model option"] = function()
   agent.on_prompt = finish
-  make({ model = "sonnet" }):prompt("hi"):wait(1000)
+  make({ model = "sonnet" }):prompt({ content = "hi" }):wait(1000)
 
   local set = agent.methods("session/set_config_option")[1].params
   eq(set, { sessionId = "s1", configId = "model", value = "sonnet" })
@@ -251,14 +251,14 @@ T["the agent's models are known once a session has started"] = function()
   eq(session.adapter.capabilities.models, {})
   eq(session.adapter:has_model("anything"), true)
 
-  session:prompt("hi"):wait(1000)
+  session:prompt({ content = "hi" }):wait(1000)
   eq(session.adapter.capabilities.models, { "opus", "sonnet" })
   eq(session.adapter:has_model("haiku"), false)
 end
 
 T["a model the agent doesn't have ends the prompt in an error"] = function()
   agent.on_prompt = finish
-  local _, err = make({ model = "gpt" }):prompt("hi"):wait(1000)
+  local _, err = make({ model = "gpt" }):prompt({ content = "hi" }):wait(1000)
 
   eq(err.message, "AgentSDK: gpt isn't one of the agent's model options: opus, sonnet")
   eq(#agent.methods("session/prompt"), 0)
@@ -278,7 +278,7 @@ T["a model inside a group of the agent's options can be chosen"] = function()
     },
   }
   agent.on_prompt = finish
-  local _, err = make({ model = "gpt" }):prompt("hi"):wait(1000)
+  local _, err = make({ model = "gpt" }):prompt({ content = "hi" }):wait(1000)
 
   eq(err, nil)
   eq(agent.methods("session/set_config_option")[1].params.value, "gpt")
@@ -286,7 +286,7 @@ end
 
 T["the model is set before the other options, which can depend on it"] = function()
   agent.on_prompt = finish
-  make({ mode = "Manual", model = "sonnet" }):prompt("hi"):wait(1000)
+  make({ mode = "Manual", model = "sonnet" }):prompt({ content = "hi" }):wait(1000)
 
   local sets = vim.tbl_map(function(message)
     return message.params.configId
@@ -296,14 +296,14 @@ end
 
 T["the user's parameters set the agent's session options"] = function()
   agent.on_prompt = finish
-  make(nil, acp({ parameters = { mode = "Manual" } })):prompt("hi"):wait(1000)
+  make(nil, acp({ parameters = { mode = "Manual" } })):prompt({ content = "hi" }):wait(1000)
 
   eq(agent.methods("session/set_config_option")[1].params, { sessionId = "s1", configId = "mode", value = "default" })
 end
 
 T["the session's mode wins over the user's parameters"] = function()
   agent.on_prompt = finish
-  make({ mode = "Manual" }, acp({ parameters = { mode = "plan" } })):prompt("hi"):wait(1000)
+  make({ mode = "Manual" }, acp({ parameters = { mode = "plan" } })):prompt({ content = "hi" }):wait(1000)
 
   eq(agent.methods("session/set_config_option")[1].params.value, "default")
 end
@@ -311,7 +311,7 @@ end
 T["parameters win over defaults.session_config_options"] = function()
   agent.on_prompt = finish
   make(nil, acp({ parameters = { mode = "Manual" }, defaults = { session_config_options = { mode = "plan" } } }))
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
 
   eq(agent.methods("session/set_config_option")[1].params.value, "default")
@@ -339,7 +339,7 @@ T["tool calls carry the spec's fields and needs_result false"] = function()
         end,
       },
     } })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
 
   eq({ seen.id, seen.title, seen.kind, seen.needs_result }, { "t1", "Read lua/init.lua", "read", false })
@@ -390,7 +390,7 @@ T["a subagent's tool calls name the call that started it, and keep it through la
         end,
       },
     })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
 
   eq({ calls.toolu_1.parent_id, calls.toolu_2.parent_id }, { nil, "toolu_1" })
@@ -430,7 +430,7 @@ T["a permission request reaches the plugin and its choice goes back to the agent
         },
       },
     })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
 
   eq(seen.tool_call.kind, "execute")
@@ -466,7 +466,7 @@ T["stopping a reply cancels the agent's turn and its open permission requests"] 
         end,
       },
     },
-  }):prompt("hi")
+  }):prompt({ content = "hi" })
   task:pwait(1000)
   vim.wait(50)
 
@@ -482,7 +482,7 @@ T["a refusal ends the prompt in an error"] = function()
   agent.on_prompt = function(message)
     finish(message, { stopReason = "refusal" })
   end
-  local _, err = make():prompt("hi"):wait(1000)
+  local _, err = make():prompt({ content = "hi" }):wait(1000)
   eq(err.message, "The agent declined this request")
 end
 
@@ -490,7 +490,7 @@ T["an error from the agent ends the prompt in an error"] = function()
   agent.on_prompt = function(message)
     agent.send({ id = message.id, error = { code = -32603, message = "Overloaded" } })
   end
-  local _, err = make():prompt("hi"):wait(1000)
+  local _, err = make():prompt({ content = "hi" }):wait(1000)
   eq(err.message, "Overloaded")
 end
 
@@ -498,7 +498,7 @@ T["the agent exiting ends the prompt with its last words"] = function()
   agent.on_prompt = function()
     agent.exit(1, "starting\nnot logged in\n")
   end
-  local _, err = make():prompt("hi"):wait(1000)
+  local _, err = make():prompt({ content = "hi" }):wait(1000)
   eq(err.message, "the agent exited with code 1: not logged in")
 end
 
@@ -507,10 +507,10 @@ T["once the agent has exited, every later prompt in the session ends in an error
     agent.exit(1, "crashed\n")
   end
   local session = make()
-  session:prompt("one"):wait(1000)
+  session:prompt({ content = "one" }):wait(1000)
 
   agent.on_prompt = finish
-  local _, err = session:prompt("two"):wait(1000)
+  local _, err = session:prompt({ content = "two" }):wait(1000)
   eq(err.message, "AgentSDK: the agent exited with code 1: crashed")
   eq(#agent.spawns, 1)
 end
@@ -518,7 +518,7 @@ end
 T["an agent that exits before its session starts is started again on the next prompt"] = function()
   agent.silent.initialize = true
   local session = make()
-  local task = session:prompt("one")
+  local task = session:prompt({ content = "one" })
   vim.wait(50, function()
     return #agent.methods("initialize") == 1
   end)
@@ -527,7 +527,7 @@ T["an agent that exits before its session starts is started again on the next pr
 
   agent.silent.initialize = nil
   agent.on_prompt = finish
-  local _, err = session:prompt("two"):wait(1000)
+  local _, err = session:prompt({ content = "two" }):wait(1000)
   eq(#agent.spawns, 2)
   eq(err, nil)
 end
@@ -548,7 +548,7 @@ T["a stopped turn's late updates don't reach the next prompt, which waits for th
       end,
     },
   })
-  task = session:prompt("one")
+  task = session:prompt({ content = "one" })
   task:pwait(1000)
 
   session.on.text = nil
@@ -556,7 +556,7 @@ T["a stopped turn's late updates don't reach the next prompt, which waits for th
     agent.update(chunk("new"))
     finish(message)
   end
-  local second = session:prompt("two")
+  local second = session:prompt({ content = "two" })
   vim.wait(50)
   eq(#agent.methods("session/prompt"), 1)
 
@@ -570,25 +570,25 @@ T["a prompt the agent answers without a stop reason ends in an error"] = functio
   agent.on_prompt = function(message)
     agent.send({ id = message.id, result = vim.NIL })
   end
-  local _, err = make():prompt("hi"):wait(1000)
+  local _, err = make():prompt({ content = "hi" }):wait(1000)
   eq(err.message, "the agent ended its turn without a stop reason")
 end
 
 T["an agent that never answers session/new ends the prompt in an error"] = function()
   agent.silent["session/new"] = true
-  local _, err = make(nil, acp({ defaults = { timeout = 50 } })):prompt("hi"):wait(1000)
+  local _, err = make(nil, acp({ defaults = { timeout = 50 } })):prompt({ content = "hi" }):wait(1000)
   eq(err.message, "AgentSDK: the agent couldn't start a session: session/new timed out")
 end
 
 T["an agent that can't be started ends the prompt in an error"] = function()
-  local _, err = make(nil, acp({ commands = { default = { "missing-agent" } } })):prompt("hi"):wait(1000)
+  local _, err = make(nil, acp({ commands = { default = { "missing-agent" } } })):prompt({ content = "hi" }):wait(1000)
   eq(err.message, "AgentSDK: couldn't start missing-agent: ENOENT: no such file or directory")
 end
 
 T["closing the session stops the agent"] = function()
   agent.on_prompt = finish
   local session = make()
-  session:prompt("hi"):wait(1000)
+  session:prompt({ content = "hi" }):wait(1000)
   session:close()
   eq(agent.job.killed, "sigterm")
 end
@@ -596,7 +596,7 @@ end
 T["the adapter's env reaches the agent's process"] = function()
   vim.env.AGENTSDK_TEST_TOKEN = "secret"
   agent.on_prompt = finish
-  make(nil, acp({ env = { TOKEN = "AGENTSDK_TEST_TOKEN" } })):prompt("hi"):wait(1000)
+  make(nil, acp({ env = { TOKEN = "AGENTSDK_TEST_TOKEN" } })):prompt({ content = "hi" }):wait(1000)
   vim.env.AGENTSDK_TEST_TOKEN = nil
 
   eq(agent.spawns[1].opts.env.TOKEN, "secret")
@@ -627,7 +627,7 @@ T["tool updates reach the plugin and fill in the reply's tool call"] = function(
         updates[#updates + 1] = update
       end,
     } })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
 
   eq(#updates, 1)
@@ -651,8 +651,8 @@ T["file requests"] = MiniTest.new_set()
 
 T["file requests"]["each handler turns on only its own capability"] = function()
   agent.on_prompt = finish
-  make({ on = { request = { read_file = function() end } } }):prompt("hi"):wait(1000)
-  make({ on = { request = { write_file = function() end } } }):prompt("hi"):wait(1000)
+  make({ on = { request = { read_file = function() end } } }):prompt({ content = "hi" }):wait(1000)
+  make({ on = { request = { write_file = function() end } } }):prompt({ content = "hi" }):wait(1000)
 
   local inits = agent.methods("initialize")
   eq(inits[1].params.clientCapabilities.fs, { readTextFile = true, writeTextFile = false })
@@ -686,7 +686,7 @@ T["file requests"]["a read reaches the plugin and its text goes back to the agen
         },
       },
     })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
 
   eq({ seen[1].path, seen[1].line, seen[1].limit }, { "/p/a.lua", 3, 10 })
@@ -724,7 +724,7 @@ T["file requests"]["a write reaches the plugin and is answered with an empty res
         },
       },
     })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
 
   eq({ seen[1].path, seen[1].content }, { "/p/a.lua", "new" })
@@ -746,7 +746,8 @@ T["file requests"]["a prompt's own handler wins over the session's"] = function(
   end
   local session = make({ on = { request = { read_file = session_read } } })
   session
-    :prompt("hi", {
+    :prompt({
+      content = "hi",
       on = {
         request = {
           read_file = function(data)
@@ -780,7 +781,7 @@ T["file requests"]["a request left unanswered when the prompt finishes gets an e
         },
       },
     })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
   vim.wait(50)
 
@@ -807,7 +808,7 @@ T["file requests"]["stopping a reply answers its open file requests with an erro
         end,
       },
     },
-  }):prompt("hi")
+  }):prompt({ content = "hi" })
   task:pwait(1000)
   vim.wait(50)
 
@@ -821,7 +822,7 @@ end
 
 T["file requests"]["a file request outside a prompt gets an error"] = function()
   agent.on_prompt = finish
-  make({ on = { request = { read_file = function() end } } }):prompt("hi"):wait(1000)
+  make({ on = { request = { read_file = function() end } } }):prompt({ content = "hi" }):wait(1000)
   vim.wait(20)
 
   file_request(7, "fs/read_text_file", { path = "/p/a.lua" })
@@ -836,7 +837,7 @@ T["file requests"]["a request for the capability that wasn't advertised is metho
     file_request(7, "fs/write_text_file", { path = "/p/a.lua", content = "x" })
     finish(message)
   end
-  make({ on = { request = { read_file = function() end } } }):prompt("hi"):wait(1000)
+  make({ on = { request = { read_file = function() end } } }):prompt({ content = "hi" }):wait(1000)
   vim.wait(20)
 
   eq(answer_to(7).error.code, -32601)
