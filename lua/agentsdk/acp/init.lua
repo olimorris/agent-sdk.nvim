@@ -21,6 +21,7 @@ local tools = require("agentsdk.acp.tools")
 ---@field session_id string|nil
 ---@field system_prompt string|nil
 ---@field tools agentsdk.Tool[]
+---@field _closed boolean|nil Whether the session has ended, so no agent may start
 ---@field _exited string|nil Why the agent's process exited after its session started
 ---@field _idle fun()[] Prompts waiting for a cancelled turn to end
 ---@field _next_id number
@@ -294,6 +295,10 @@ function Connection:spawn()
   then
     return false, "the adapter's setup handler failed"
   end
+  -- The session can close while a credential is being read, when there's no process to stop yet
+  if self._closed then
+    return false, "the agent was stopped"
+  end
 
   self._stdout, self._stderr = "", {}
   local process
@@ -357,8 +362,9 @@ function Connection:on_exit(opts)
   local last = vim.trim(table.concat(self._stderr)):match("([^\n]*)$")
   local message = ("the agent exited with code %s%s"):format(tostring(code), last ~= "" and (": " .. last) or "")
   log.info(message)
-  -- A new process would start with none of the agent's history, so the plugin must start a new session
-  if self.session_id then
+  -- A new process would start with none of the agent's history, so the plugin must start a new session.
+  -- An agent that's still connecting has none to lose
+  if self.session_id and not self._waiting then
     self._exited = message
   end
   self:reset(message)
@@ -379,16 +385,17 @@ end
 ---Start the agent and its session, once, however many prompts are waiting on it
 ---@return boolean success, string|nil err
 function Connection:open()
+  -- First, as the session has an id before the user's options are applied to it
+  if self._waiting then
+    return vim.async.await(function(callback)
+      table.insert(self._waiting, callback)
+    end)
+  end
   if self.session_id then
     return true
   end
   if self._exited then
     return false, self._exited
-  end
-  if self._waiting then
-    return vim.async.await(function(callback)
-      table.insert(self._waiting, callback)
-    end)
   end
 
   self._waiting = {}
@@ -883,20 +890,31 @@ function Connection.connect(opts)
   })
   local client = {}
 
+  ---Start the agent, and report the models and tool support it has
+  ---@async
+  ---@return boolean ok, string|nil err
+  function client:open()
+    local ok, err = connection:open()
+    if not ok then
+      return false, "AgentSDK: " .. err
+    end
+    adapter.capabilities.models = connection:models()
+    adapter.capabilities.tools = tools.supported(connection.agent_info)
+    return true
+  end
+
   function client:request(request_opts)
     local emit, request = request_opts.emit, request_opts.request
     local state = { cancelled = false }
 
     vim.async.run(function()
-      local ok, err = connection:open()
+      local ok, err = client:open()
       if state.cancelled then
         return
       end
       if not ok then
-        return emit({ type = "error", message = "AgentSDK: " .. err })
+        return emit({ type = "error", message = err })
       end
-      adapter.capabilities.models = connection:models()
-      adapter.capabilities.tools = tools.supported(connection.agent_info)
 
       connection:wait_idle()
       if state.cancelled then
@@ -958,19 +976,18 @@ function Connection.connect(opts)
     connection._past = { id = resume_opts.id, on_update = conversation.on_update }
 
     vim.async.run(function()
-      local ok, err = connection:open()
+      local ok, err = client:open()
       connection._past = nil
       if not ok then
-        return emit({ type = "error", message = "AgentSDK: " .. err })
+        return emit({ type = "error", message = err })
       end
       conversation.finish()
-      adapter.capabilities.models = connection:models()
-      adapter.capabilities.tools = tools.supported(connection.agent_info)
       emit({ type = "done" })
     end)
   end
 
   function client:close()
+    connection._closed = true
     connection:close()
   end
 

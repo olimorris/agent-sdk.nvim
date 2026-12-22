@@ -389,18 +389,44 @@ function M.connect(opts)
   local session_id = new_session_id()
   local running = {}
   local connection = {}
+  local closed = false
   local models_task
+
+  ---Fetch the models once, however many requests the connection sends
+  local function start_models_fetch()
+    if models_task or not adapters.get_handler({ adapter = adapter, name = "fetch_models" }) then
+      return
+    end
+    -- Detached, as the connection owns it and not whichever task asked first
+    models_task = fetch_models(adapter):detach()
+    models_task:on_complete(function(err)
+      if err then
+        log.debug("models fetch failed", adapter.name, tostring(err))
+      end
+    end)
+  end
+
+  ---Fetch the models and wait for them, as HTTP has nothing else to connect
+  ---@async
+  ---@return boolean ok, string|nil err
+  function connection:open()
+    start_models_fetch()
+    if models_task then
+      vim.async.await(function(callback)
+        models_task:on_complete(function()
+          callback()
+        end)
+      end)
+    end
+    if closed then
+      return false, "AgentSDK: the connection was closed"
+    end
+    return true
+  end
 
   function connection:request(request_opts)
     local emit, request = request_opts.emit, request_opts.request
-    if not models_task and adapters.get_handler({ adapter = adapter, name = "fetch_models" }) then
-      models_task = fetch_models(adapter)
-      models_task:on_complete(function(err)
-        if err then
-          log.debug("models fetch failed", adapter.name, tostring(err))
-        end
-      end)
-    end
+    start_models_fetch()
 
     local resolved = resolve(adapter, request)
     local messages = vim.deepcopy(request.messages or {})
@@ -540,6 +566,7 @@ function M.connect(opts)
   end
 
   function connection:close()
+    closed = true
     for _, cancel in pairs(running) do
       cancel()
     end

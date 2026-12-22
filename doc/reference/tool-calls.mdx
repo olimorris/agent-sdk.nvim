@@ -41,7 +41,7 @@ The SDK sends the tools with every request in the session, in each provider's ow
 
 Pass `tools` whatever the adapter. An ACP agent can call them [alongside its own](#acp-agents), if it supports that. An adapter without tool support doesn't send them.
 
-Check `adapter.capabilities.tools` if your plugin needs the model to call them. For an agent, it's `false` until the first prompt has started the agent, so check it in `done`.
+Check `adapter.capabilities.tools` if your plugin needs the model to call them. For an agent, it's `false` until the session has connected, so check it after [`session:connect()`](/reference/sessions#connect-before-the-first-prompt) or in `done`.
 
 ### API formats
 

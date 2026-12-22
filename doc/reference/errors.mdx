@@ -5,9 +5,10 @@ description: "Every error AgentSDK gives a plugin or its user, where it arrives,
 keywords: ["errors", "troubleshooting", "timed out", "curl", "agent exited", "error handler"]
 ---
 
-Look up any error AgentSDK gives your plugin or its user, and how to fix it. An error arrives in one of three ways:
+Look up any error AgentSDK gives your plugin or its user, and how to fix it. An error arrives in one of four ways:
 
 - **Returned**, as `nil, err` from `sdk.adapter()` and `sdk.past_sessions()`, or `false, err` from `setup()` and `session:set_messages()`
+- **From the task**, as `nil, err`, when `session:connect()` fails
 - **In the `error` handler**, as `data.message`, when a prompt or a resume fails
 - **Raised**, when your plugin breaks one of the API's rules
 
@@ -27,7 +28,7 @@ Returned by `sdk.adapter()`. The user fixes these in their `agentsdk.setup()`:
 
 ## Credentials
 
-These end the first prompt that needs the credential. See [Credentials](/configure/credentials#troubleshooting).
+These end the first prompt that needs the credential, or come from `session:connect()` on an ACP agent. See [Credentials](/configure/credentials#troubleshooting).
 
 ## HTTP adapters
 
@@ -43,6 +44,8 @@ These end the first prompt that needs the credential. See [Credentials](/configu
 | `the adapter's setup handler failed` | The adapter's own `lifecycle.setup` returned `false` |
 
 ## ACP agents
+
+The errors from connecting come from `session:connect()` if your plugin calls it, and otherwise end the first prompt.
 
 | Error | Cause and fix |
 | --- | --- |
@@ -62,7 +65,7 @@ These end the first prompt that needs the credential. See [Credentials](/configu
 
 ## MCP servers
 
-These end the session's first prompt. The user fixes them in their `agentsdk.setup()`:
+These come from `session:connect()`, or end the session's first prompt. The user fixes them in their `agentsdk.setup()`:
 
 | Error | Fix |
 | --- | --- |
@@ -72,6 +75,10 @@ These end the session's first prompt. The user fixes them in their `agentsdk.set
 | `an MCP server can't be named "agentsdk"` | Give the server another name |
 
 A server that can't start isn't an error. See [Troubleshooting](/configure/mcp-servers#troubleshooting).
+
+## Connecting
+
+`the session was closed before it connected` comes from `session:connect()` when your plugin closes the session first. `the adapter ... couldn't connect` means a [complete adapter](/configure/custom-adapters#connection-methods) failed without saying why.
 
 ## Past sessions
 
@@ -111,7 +118,7 @@ The rest are bugs in the plugin, so they're raised where the call was made:
 | `the session is closed` | Start a new session |
 | `sdk.past_sessions() needs an adapter from sdk.adapter()` | Pass the adapter itself, not its name |
 | `session:resume() needs the id of a session from sdk.past_sessions()` | Pass `{ id = ... }` |
-| `this session has already started, so resume in a new one` | Call `resume()` on a session that has sent no prompt |
+| `this session has already started, so resume in a new one` | Call `resume()` on a session that has sent no prompt and hasn't connected |
 
 `session:set_messages()` doesn't raise on an ACP agent. It returns `false` and `an ACP agent owns its history, so the messages were not changed`.
 

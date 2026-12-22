@@ -3,6 +3,7 @@ date: 2026-12-22
 topics: ["acp", "tools"]
 paths: ["lua/agentsdk/acp/**", "lua/agentsdk/session.lua", "doc/reference/tool-calls.mdx"]
 amends: [3, 19]
+amended_by: [36]
 ---
 
 # An agent calls a plugin's tools through MCP over ACP

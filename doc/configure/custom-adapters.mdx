@@ -78,7 +78,7 @@ An adapter that extends `acp` has its own, smaller set:
 
 | Handler | Runs | Returns |
 | --- | --- | --- |
-| `lifecycle.setup` | Before the agent starts, with `env` resolved in `self.env_replaced` | `true`. Anything else ends the prompt in an error |
+| `lifecycle.setup` | Before the agent starts, with `env` resolved in `self.env_replaced` | `true`. Anything else ends the prompt, or `session:connect()`, in an error |
 | `lifecycle.auth` | After the agent starts, when it offers sign-in methods | `true` when your handler signed in, which skips `defaults.auth_method` |
 | `request.build_messages` | Before each prompt. `args` holds `messages`, the prompt's content blocks, and `capabilities`, what the agent supports | The content blocks to send |
 | `lifecycle.on_exit` | When the agent's process exits by itself. `args.code` is its exit code | Nothing |
@@ -112,7 +112,7 @@ An adapter without `base` is used as it is, so it supplies everything itself. It
 | Field | |
 | --- | --- |
 | `type` | `"http"` or `"acp"`. Decides who owns the history and the tools, as in [Transports](/transports#differences) |
-| `connect(opts)` | Returns a connection. Runs once per session, on the first prompt |
+| `connect(opts)` | Returns a connection. Runs when the session connects: on the first prompt, or earlier if the plugin calls [`session:connect()`](/reference/sessions#connect-before-the-first-prompt). Runs again only if that call failed |
 
 `model`, `models`, `parameters`, and `capabilities` are optional, and work as they do on any other adapter. So is `past_sessions(adapter)`, which returns the list for [`sdk.past_sessions()`](/reference/api#past-sessions), or `nil, err`. It runs inside a `vim.async` task. With `type = "http"`, leave it out and the SDK saves and resumes sessions for you.
 
@@ -152,7 +152,7 @@ With `type = "http"` and no `connect`, the adapter uses the SDK's own HTTP clien
 
 `opts.adapter` is the resolved adapter. `opts` also holds the session's `mode`, `model`, `system_prompt`, `thought_level`, and `tools`. Its `file_requests` has `read_file` and `write_file`, which are `true` when the plugin answers those [file requests](/reference/files).
 
-An error raised in `connect` or `request` ends the prompt in an `error` with its message.
+An error raised in `connect` or `request` ends the prompt in an `error` with its message. One raised in `connect` or `open` during `session:connect()` goes to that call's task instead.
 
 ### Connection methods
 
@@ -160,7 +160,8 @@ An error raised in `connect` or `request` ends the prompt in an `error` with its
 | --- | --- |
 | `connection:request(opts)` | Sends one request and returns straight away. Call `opts.emit(event)` for each part of the reply. Can return a function that stops the reply |
 | `connection:resume(opts)` | Optional. Reopens the past session `opts.id`. Call `opts.emit(event)` for each part of the old conversation, then emit `done`. With `type = "http"`, that event's `messages` is the history to carry on from. Supply it together with `past_sessions` |
-| `connection:close()` | Ends the session. Stop any request still running |
+| `connection:open()` | Optional. Connects before there's a request to send, for `session:connect()`. It runs inside a `vim.async` task, so it can wait. Return `true` once connected, or `nil, err`. Update `opts.adapter.capabilities` here if you learn the models. It can run more than once, or while a request is running, so connect only once. Without it, `session:connect()` finishes as soon as `connect` returns |
+| `connection:close()` | Ends the session. Stop any request still running, and any `open` |
 
 `opts.request` holds:
 

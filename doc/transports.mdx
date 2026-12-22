@@ -22,7 +22,7 @@ Each adapter uses one of the two transports:
 - **HTTP adapters**, like `anthropic`, send requests to a model's API
 - **ACP adapters**, extended from `acp` for an agent like Claude Code, start the agent and talk to it over ACP
 
-Your plugin uses both the same way: `sdk.session()`, `session:prompt()`, and the same [handlers](/reference/api#handlers), with the same field names. The SDK covers the differences. On HTTP, it keeps the history and sends it on every request. On ACP, it starts the agent's process on the first prompt and passes its permission requests to your plugin.
+Your plugin uses both the same way: `sdk.session()`, `session:prompt()`, and the same [handlers](/reference/api#handlers), with the same field names. The SDK covers the differences. On HTTP, it keeps the history and sends it on every request. On ACP, it starts the agent's process when the session connects and passes its permission requests to your plugin.
 
 The user picks the adapter, so write for both. A plugin written against one works on the other.
 
@@ -33,6 +33,7 @@ Some differences can't be hidden, because one side can't do what the other does.
 | | HTTP | ACP |
 | --- | --- | --- |
 | History | The SDK owns it and sends it on every request | The agent owns it. `session.messages` is a record of what the SDK saw, never sent back |
+| [`session:connect()`](/reference/sessions#connect-before-the-first-prompt) | Fetches the list of models. Does nothing on an adapter that can't fetch them | Starts the agent and opens its session, which fills in its models and whether it can call your tools |
 | `session:set_messages()` | Replaces the history and returns `true` | Changes nothing and returns `false, err` |
 | [Past sessions](/reference/sessions#resume-a-past-session) | The SDK keeps the ones your plugin starts with `save = true` | The agent keeps its own |
 | `system_prompt` | The whole system prompt | Added to the agent's own instructions |
@@ -43,7 +44,7 @@ Some differences can't be hidden, because one side can't do what the other does.
 | Files and commands | Only through your plugin's tools | The agent reads files, writes files, and runs commands itself, behind [permission requests](/reference/permissions). It reads and writes through your plugin only with [file handlers](/reference/files) |
 | Subagents | None, so `data.parent_id` is always `nil` | `data.parent_id` names the call that [started the subagent](/reference/tool-calls#subagent-calls), when the agent reports it |
 | `usage.output_tokens` | Includes the model's reasoning | Can leave it out, as Gemini CLI does |
-| First reply | Sent straight away | Slower, as the SDK starts the agent's process on the first prompt |
+| First reply | Sent straight away | Slower, as the SDK starts the agent's process first, unless the session has already connected |
 
 ### Unsaved changes
 

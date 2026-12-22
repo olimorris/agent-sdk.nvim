@@ -420,4 +420,77 @@ T["models"]["setting models with an explicit fetcher keeps the fetcher"] = funct
   eq(session.adapter.capabilities.models, { "y", "z" })
 end
 
+T["connect"] = MiniTest.new_set()
+
+T["connect"]["finishes once the models are fetched, and the first prompt fetches nothing"] = function()
+  fake.on_get = function(call)
+    fake_http.deliver(call, listed)
+  end
+  local session = make({ stub("openai_streaming.txt") })
+  local first, second = session:connect(), session:connect()
+  eq({ first:wait(1000), second:wait(1000) }, { true, true })
+  eq(session.adapter.capabilities.models, { "a", "b" })
+  eq(#fake.calls, 0)
+
+  session:prompt({ content = "hi" }):wait(1000)
+  eq(session:connect():wait(1000), true)
+  eq({ #fake.gets, #fake.calls }, { 1, 1 })
+end
+
+T["connect"]["a failed fetch still connects, and keeps the static list"] = function()
+  local session = make({})
+  local static = vim.deepcopy(session.adapter.capabilities.models)
+  local ok, err = session:connect():wait(1000)
+  eq({ ok, err, #fake.gets }, { true, nil, 1 })
+  eq(session.adapter.capabilities.models, static)
+end
+
+T["connect"]["an adapter that can't fetch sends no request"] = function()
+  local session = make({}, { adapter = extend("openai", { models = { x = {} } }) })
+  eq(session:connect():wait(1000), true)
+  eq({ #fake.gets, #fake.calls }, { 0, 0 })
+  eq(session.adapter.capabilities.models, { "x" })
+end
+
+T["connect"]["a prompt doesn't wait for the fetch"] = function()
+  local pending
+  fake.on_get = function(call)
+    pending = call
+  end
+  local session = make({ stub("openai_streaming.txt") })
+  local task = session:connect()
+  local _, err = session:prompt({ content = "hi" }):wait(1000)
+  eq({ err, task:completed(), #fake.gets }, { nil, false, 1 })
+
+  fake_http.deliver(pending, listed)
+  eq(task:wait(1000), true)
+  eq(session.adapter.capabilities.models, { "a", "b" })
+end
+
+T["connect"]["closing the session stops the fetch and finishes the task"] = function()
+  fake.on_get = function() end
+  local session = make({})
+  local task = session:connect()
+  settle()
+  session:close()
+  local ok, err = task:wait(1000)
+  eq({ ok, err }, { nil, "AgentSDK: the session was closed before it connected" })
+  eq(fake.gets[1].job.killed, true)
+end
+
+T["connect"]["closing the task leaves the fetch running"] = function()
+  local pending
+  fake.on_get = function(call)
+    pending = call
+  end
+  local session = make({})
+  local task = session:connect()
+  settle()
+  task:close()
+  eq(fake.gets[1].job.killed, nil)
+  fake_http.deliver(pending, listed)
+  eq(session:connect():wait(1000), true)
+  eq({ #fake.gets, session.adapter.capabilities.models }, { 1, { "a", "b" } })
+end
+
 return T

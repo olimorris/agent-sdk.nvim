@@ -105,7 +105,7 @@ codex = {
   env = { CODEX_API_KEY = "cmd:op read op://Private/OpenAI_API/credential --no-newline" },
 },
 
--- 3. Your ChatGPT plan, signed in through your browser on the first prompt
+-- 3. Your ChatGPT plan, signed in through your browser when a session connects
 codex = {
   base = "acp",
   commands = { default = { "codex-acp" } },
@@ -225,7 +225,7 @@ copilot = {
 },
 ```
 
-On a session's first prompt it asks Copilot which models your plan offers, and lists those with `auto`. A model's entry says whether it takes Chat Completions or Responses, and whether it can stream, call tools, and take images. Each request goes in the model's format, and leaves out what the model can't do.
+When a session connects, it asks Copilot which models your plan offers, and lists those with `auto`. A model's entry says whether it takes Chat Completions or Responses, and whether it can stream, call tools, and take images. Each request goes in the model's format, and leaves out what the model can't do.
 
 If you aren't signed in, the first prompt ends in an error that says no Copilot token was found. If you've used up your plan's quota, the prompt ends in the error `Your Copilot quota has been exceeded for this conversation`.
 
@@ -245,7 +245,7 @@ ollama = {
 
 - **`url`** points at Ollama on this machine. For Ollama on another machine, put its host in place of `localhost`, like `http://gpu-box:11434/v1/chat/completions`. The adapter doesn't read `OLLAMA_HOST`
 - **`env.api_key`** is a placeholder. Ollama ignores it, and it stops the adapter sending your `OPENAI_API_KEY` to Ollama
-- **`models = {}`** starts with no models. On a session's first prompt the adapter asks Ollama for the models you've pulled, and lists those
+- **`models = {}`** starts with no models. When a session connects, the adapter asks Ollama for the models you've pulled, and lists those
 - **`parameters.model`** is the model to chat with. Use one you've pulled, as `ollama list` shows it
 
 ## OpenAI
@@ -263,7 +263,7 @@ openai = {
 },
 ```
 
-Without a `model`, it uses `gpt-4.1`. On a session's first prompt it asks OpenAI which models your key can use, and lists those. Until then, or if that fails, it lists the models it ships with.
+Without a `model`, it uses `gpt-4.1`. When a session connects, it asks OpenAI which models your key can use, and lists those. Until then, or if that fails, it lists the models it ships with.
 
 ## OpenAI Responses
 
@@ -415,7 +415,7 @@ An agent signs in one of three ways:
 - **It reads a credential from its environment.** Put it in `env`. A variable that isn't set isn't passed on
 - **It asks the editor to pick a sign-in method.** Set `defaults.auth_method` to one the agent offers
 
-If it can't sign in, the first prompt ends in an error that lists the agent's methods:
+If it can't sign in, you see an error that lists the agent's methods:
 
 ```text
 AgentSDK: the agent couldn't start a session: Authentication required. If the agent needs signing in, give it a credential in env or set defaults.auth_method to one of: api-key, chat-gpt
@@ -425,7 +425,7 @@ AgentSDK: the agent couldn't start a session: Authentication required. If the ag
 
 ## Troubleshooting
 
-If an agent doesn't start, the first prompt ends in one of these errors:
+If an agent doesn't start, you see one of these errors, on the first prompt or when a plugin connects earlier:
 
 | Error | Fix |
 | --- | --- |

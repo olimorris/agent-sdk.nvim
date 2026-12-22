@@ -4,6 +4,7 @@ topics: ["adapters", "history", "acp"]
 paths: ["lua/agentsdk/adapters/**", "lua/agentsdk/http/**", "lua/agentsdk/acp/**", "lua/agentsdk/extensions/**", "lua/agentsdk/utils/curl.lua"]
 supersedes: [12, 14, 23]
 amends: [5]
+amended_by: [36]
 ---
 # Transports and adapters are ports of CodeCompanion's, in a new repo
 

@@ -21,7 +21,7 @@ local session = sdk.session({
 })
 ```
 
-A name the user hasn't set up ends the first prompt in an `error`. For how a call reaches your handlers, see [Tool calls](/reference/tool-calls#mcp-server-tools).
+A name the user hasn't set up is an error from `session:connect()`, or ends the first prompt in an `error`. For how a call reaches your handlers, see [Tool calls](/reference/tool-calls#mcp-server-tools).
 
 ## Who runs the server
 
@@ -30,7 +30,7 @@ MCP connects a client to a server. The client depends on the user's adapter:
 | | HTTP adapter | ACP agent |
 | --- | --- | --- |
 | MCP client | AgentSDK. Sessions share one process for each server | The agent. Each agent starts its own |
-| Server starts | On a session's first prompt | When the agent starts its session |
+| Server starts | On a session's first prompt, even if it connected earlier | When the agent starts its session, as the SDK session connects |
 | Tools that aren't in `allowed_tools` | Always go to your plugin's [permission handler](/reference/permissions) | Go to it when the agent asks, which depends on its mode |
 | If the server crashes | That call fails, and the next one restarts it | Up to the agent |
 

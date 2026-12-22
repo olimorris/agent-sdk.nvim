@@ -111,6 +111,10 @@ _Avoid_: Secret, auth
 One conversation with a model or **agent**, through one **adapter**.
 _Avoid_: Chat, thread
 
+**Connect**:
+To get a **session** ready for its first **prompt**: start the **agent** over ACP, or fetch the list of models over HTTP. It happens on the first **prompt**, or earlier if the **plugin** asks.
+_Avoid_: Warm up, preload, initialize
+
 **Prompt**:
 What a **plugin** sends in a **session**. It ends in exactly one `done` or one `error`.
 _Avoid_: Message, query, turn
