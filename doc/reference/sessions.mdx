@@ -167,7 +167,31 @@ If an ACP agent's process exits, its history goes with it. The prompt in progres
 
 ## History
 
-`session.messages` holds the conversation, read-only. Replace it with `session:set_messages()`:
+`session.messages` holds the conversation, read-only. Each tool call is paired with its result:
+
+```lua
+session.messages = {
+  { role = "user", content = "Why was the nil check moved?" },
+  {
+    role = "llm",
+    content = "I'll read the file to check.",
+    reasoning = { content = "The nil check moved above the loop, so..." },
+    tools = {
+      calls = {
+        {
+          id = "toolu_01A",
+          type = "function",
+          ["function"] = { name = "read_file", arguments = '{"path":"lua/foo.lua"}' },
+        },
+      },
+    },
+  },
+  { role = "tool", content = "local M = {}\n...", tools = { call_id = "toolu_01A" } },
+  { role = "llm", content = "It moved because..." },
+}
+```
+
+Replace it with `session:set_messages()`:
 
 ```lua
 local messages = vim.deepcopy(session.messages)
@@ -177,7 +201,7 @@ session:set_messages(messages)
 
 The history uses [CodeCompanion's](https://github.com/olimorris/codecompanion.nvim) provider-neutral message format, and the SDK converts it for each adapter on every request. A prompt that ends in `error` adds only its finished tool calls. See [Failed prompts](#failed-prompts).
 
-On an ACP agent, the agent keeps its own history. `session.messages` is only a record of what the SDK saw, and `session:set_messages()` changes nothing and returns `false, err`.
+On an ACP agent, the agent keeps its own history. `session.messages` is only a record of what the SDK saw, without the results of tool calls, and `session:set_messages()` changes nothing and returns `false, err`.
 
 ## Closing
 
