@@ -42,7 +42,8 @@
         "group": "Walkthroughs",
         "pages": [
           "walkthroughs/chat-plugin",
-          "walkthroughs/code-review"
+          "walkthroughs/code-review",
+          "walkthroughs/fix-spelling"
         ]
       },
       {
