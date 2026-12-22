@@ -5,7 +5,7 @@ description: "Add AgentSDK as a dependency of your Neovim plugin, and set up an 
 keywords: ["install", "lazy.nvim", "vim.pack", "requirements"]
 ---
 
-AgentSDK is a Lua library with no plugin dependencies. Your plugin lists it as a dependency, and your users install it alongside your plugin. Every plugin built on it shares the one install.
+Add AgentSDK to your plugin as a dependency, and your users install the two together. It's a Lua library with no plugin dependencies of its own. Every plugin built on it shares the one install.
 
 ## Requirements
 
@@ -15,7 +15,7 @@ AgentSDK is a Lua library with no plugin dependencies. Your plugin lists it as a
 
 Put these in your plugin's README, as your users need them too.
 
-## Add it as a dependency
+## Add the dependency
 
 Tell your users to install AgentSDK with your plugin:
 
@@ -42,9 +42,9 @@ Tell your users to install AgentSDK with your plugin:
 
 Both stay on version `0.1`, so an update brings fixes and never the breaking changes in `0.2`. AgentSDK is in beta, and its API can change between those versions. Move to a new one once you've tested your plugin on it.
 
-## Say which version you built for
+## Set the version
 
-Best practice is to get the SDK from `use()`, with its own name and the AgentSDK version you built it for:
+Get the SDK from `use()`, with your plugin's name and the AgentSDK version you built it for:
 
 ```lua
 local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
@@ -62,7 +62,7 @@ When a release replaces part of the API, the old way keeps working for a while. 
 Always name a version in a plugin you publish. Calling `require("agentsdk")` without `use()` also works, but it always gives you the latest API. An update can then break your plugin for its users, and AgentSDK can't warn them why. Keep it for your own config or a quick try.
 </Warning>
 
-## Set up an adapter to develop with
+## Set up an adapter
 
 Your plugin uses whichever adapter the user names, so you need one of your own to try it. Add one to your Neovim config:
 

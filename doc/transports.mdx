@@ -5,9 +5,9 @@ description: "How AgentSDK talks to LLMs over HTTP and to agents over ACP, why t
 keywords: ["transport", "http", "acp", "agent", "agent client protocol", "differences"]
 ---
 
-There are two ways to reach an LLM from Neovim today: send requests to a model's API, or talk to an agent like Claude Code. AgentSDK handles both behind one API, so your plugin doesn't need to know which one the user picked.
+Write your plugin once, and it works whether the user picks a model's API or an agent like Claude Code. Those are the two ways to reach an LLM from Neovim today, and AgentSDK handles both behind one API.
 
-## A short history
+## Background
 
 **HTTP APIs came first.** Your plugin sends the whole conversation to a provider like Anthropic, and the model streams back its reply. The model only answers. If it needs to read a file, it asks your plugin to run a tool and send back the result. Every request carries the full history, so the plugin keeps it.
 
@@ -15,18 +15,18 @@ There are two ways to reach an LLM from Neovim today: send requests to a model's
 
 The two work differently. An HTTP request is stateless and the plugin does the work. An agent is long-running and does the work itself.
 
-## How AgentSDK handles both
+## How it works
 
 Each adapter uses one of the two transports:
 
 - **HTTP adapters**, like `anthropic`, send requests to a model's API
 - **ACP adapters**, extended from `acp` for an agent like Claude Code, start the agent and talk to it over ACP
 
-Your plugin uses both the same way: `sdk.session()`, `session:prompt()` and the same [handlers](/reference/api#handlers), with the same field names. The SDK covers the differences. On HTTP, it keeps the history and sends it on every request. On ACP, it starts the agent's process on the first prompt and passes its permission requests to your plugin.
+Your plugin uses both the same way: `sdk.session()`, `session:prompt()`, and the same [handlers](/reference/api#handlers), with the same field names. The SDK covers the differences. On HTTP, it keeps the history and sends it on every request. On ACP, it starts the agent's process on the first prompt and passes its permission requests to your plugin.
 
 The user picks the adapter, so write for both. A plugin written against one works on the other.
 
-## Where they still differ
+## Differences
 
 Some differences can't be hidden, because one side can't do what the other does. Where that happens, the call still works and does nothing, rather than raising an error.
 
@@ -40,24 +40,24 @@ Some differences can't be hidden, because one side can't do what the other does.
 | Tool calls | `needs_result = true`. Your plugin runs the tool and answers | The same for your plugin's tools. For the agent's own, `needs_result = false`, and `data.respond()` and `data.fail()` do nothing |
 | `data.name` | The name from your tool's definition | The same for your plugin's tools. Otherwise the agent's own name for the tool, or `nil` if it sends none. Show the user `data.title` for the agent's own tools |
 | `mcp_servers` | The SDK runs the user's [MCP servers](/configure/mcp-servers). A tool the user hasn't allowed always goes to your permission handler | The agent runs them, and decides when to ask |
-| Files and commands | Only through your plugin's tools | The agent reads, writes and runs commands itself, behind [permission requests](/reference/permissions). It reads and writes through your plugin only with [file handlers](/reference/files) |
+| Files and commands | Only through your plugin's tools | The agent reads files, writes files, and runs commands itself, behind [permission requests](/reference/permissions). It reads and writes through your plugin only with [file handlers](/reference/files) |
 | Subagents | None, so `data.parent_id` is always `nil` | `data.parent_id` names the call that [started the subagent](/reference/tool-calls#subagent-calls), when the agent reports it |
 | `usage.output_tokens` | Includes the model's reasoning | Can leave it out, as Gemini CLI does |
 | First reply | Sent straight away | Slower, as the SDK starts the agent's process on the first prompt |
 
-### Agents work from disk
+### Unsaved changes
 
-An ACP agent reads files, writes files and runs commands itself, so it doesn't see unsaved changes. To show it the user's buffers, give the session [file handlers](/reference/files).
+An ACP agent reads files, writes files, and runs commands itself, so it doesn't see unsaved changes. To show it the user's buffers, give the session [file handlers](/reference/files).
 
-### AgentSDK covers part of ACP
+### ACP features
 
 Some of what an agent offers doesn't reach your plugin yet, such as its slash commands and its plan. See [ACP support](/reference/acp) for the full list.
 
-### An agent's process can exit
+### Agent exits
 
 If an ACP agent's process exits, the agent's history goes with it. The prompt in progress ends in an `error`, and so does every later prompt in that session. Start a new session to carry on.
 
-## Supporting only ACP agents
+## Require an ACP agent
 
 A plugin that needs an agent, such as one that edits files, can refuse HTTP adapters. Check `adapter.type` once the adapter is resolved:
 

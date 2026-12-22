@@ -1,7 +1,7 @@
 ---
 title: "Build a spelling fixer with a tool"
 sidebarTitle: "Build a spelling fixer"
-description: "Build a Neovim spelling fixer on AgentSDK in 72 lines of Lua: define a tool that edits the user's buffer, answer each tool call and wait for the reply."
+description: "Build a Neovim spelling fixer on AgentSDK in 72 lines of Lua: define a tool that edits the user's buffer, answer each tool call, and wait for the reply."
 keywords: ["walkthrough", "plugin", "tool", "tool call", "spelling", "edit", "buffer", "ask"]
 ---
 
@@ -18,7 +18,7 @@ The user runs `:FixSpell`, and the mistakes in the current buffer are corrected 
 + I receive letters over there.
 ```
 
-New to LLMs and agents? Read [Core concepts](/concepts) first. To try the plugin yourself, you need an adapter in your own config. See [Installation](/installation#set-up-an-adapter-to-develop-with).
+New to LLMs and agents? Read [Core concepts](/concepts) first. To try the plugin yourself, you need an adapter in your own config. See [Installation](/installation#set-up-an-adapter).
 
 ## Build the plugin
 
@@ -48,7 +48,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
     }
     ```
 
-    `parameters` is a [JSON Schema](https://json-schema.org/understanding-json-schema). This one asks for a line number, the wrong word and the right one. Small arguments like these are quicker to write than the whole corrected text, and the tool can't change anything but that word.
+    `parameters` is a [JSON Schema](https://json-schema.org/understanding-json-schema). This one asks for a line number, the wrong word, and the right one. Small arguments like these are quicker to write than the whole corrected text, and the tool can't change anything but that word.
   </Step>
   <Step title="Fix a word in the buffer">
     This is the work behind the tool. It finds the word on the line and replaces it:
@@ -93,7 +93,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
       })
     ```
 
-    - `data.arguments` holds the `line`, `wrong` and `right` the model chose
+    - `data.arguments` holds the `line`, `wrong`, and `right` the model chose
     - `data.respond()` tells the model that the tool worked
     - `data.fail()` tells it what went wrong, so it can try again
     - `data.needs_result` is `false` when an agent runs one of its own tools. There's nothing to answer, so the handler ignores it
