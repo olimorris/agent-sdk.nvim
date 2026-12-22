@@ -1021,6 +1021,49 @@ T["the plugin's tools"]["are allowed without asking the plugin, and other tools 
   eq(chosen, { claude = "yes", codex = "yes", other_server = "no", disguised = "no" })
 end
 
+T["the plugin's tools"]["report progress until the plugin answers, so the agent waits for a slow answer"] = function()
+  local tools = require("agentsdk.acp.tools")
+  local original = tools.PROGRESS_MS
+  tools.PROGRESS_MS = 10
+  MiniTest.finally(function()
+    tools.PROGRESS_MS = original
+  end)
+
+  local call
+  agent.on_prompt = function(message)
+    mcp(95, "tools/call", { name = "fix", _meta = { progressToken = 7 } })
+    answered(95)
+    finish(message)
+  end
+  local task = make({
+    tools = { FIX },
+    on = {
+      request = {
+        tool_call = function(data)
+          call = data
+        end,
+      },
+    },
+  }):prompt({ content = "hi" })
+  vim.wait(1000, function()
+    return #agent.methods("mcp/message") >= 3
+  end, 1)
+  call.respond("Fixed")
+  task:wait(1000)
+
+  local sent = agent.methods("mcp/message")
+  eq(sent[1].id, nil)
+  eq(sent[1].params, {
+    serverId = "agentsdk",
+    requestId = "r95",
+    method = "notifications/progress",
+    params = { progressToken = 7, progress = 1 },
+  })
+  eq(sent[3].params.params.progress, 3)
+  vim.wait(50)
+  eq(#agent.methods("mcp/message"), #sent)
+end
+
 T["the plugin's tools"]["get an error when the reply is stopped before the plugin answers"] = function()
   agent.on_prompt = function()
     mcp(90, "tools/call", { name = "fix" })
