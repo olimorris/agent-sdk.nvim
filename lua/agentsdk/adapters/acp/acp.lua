@@ -39,7 +39,9 @@ return {
       setup = function(self)
         -- An unset variable resolves to its own name, which the agent would read as a credential
         for key, value in pairs(self.env_replaced or {}) do
-          if value == key or value == "" then
+          -- An empty string the user set themselves is passed on
+          local set_to_empty = (self.env or {})[key] == ""
+          if value == key or (value == "" and not set_to_empty) then
             self.env_replaced[key] = nil
           end
         end

@@ -101,4 +101,8 @@ T["a pasted key is used as it is"] = function()
   eq(env_replaced({ api_key = "sk-ant-api03-pasted" }), { api_key = "sk-ant-api03-pasted" })
 end
 
+T["an empty string is used as it is"] = function()
+  eq(env_replaced({ key = "" }), { key = "" })
+end
+
 return T
