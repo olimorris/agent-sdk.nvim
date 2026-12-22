@@ -254,4 +254,47 @@ T["http.allow_insecure skips certificate checks, and is off by default"] = funct
   eq(vim.tbl_contains(curl_args(), "--insecure"), false)
 end
 
+T["options"] = MiniTest.new_set()
+
+T["options"]["thought_level comes and goes with the model, and sends no request"] = function()
+  local lists = {}
+  local session = make(
+    {
+      options = function(data)
+        lists[#lists + 1] = #data.options
+      end,
+    },
+    anthropic({
+      models = { plain = {}, thinks = { opts = { can_reason = true } } },
+      parameters = { model = "thinks", thought_level = "low" },
+    })
+  )
+  session:connect():wait(1000)
+  eq(session.options[2].value, "low")
+  eq(session.options[2].choices[1], { value = "default", name = "default" })
+
+  eq(session:set_option({ id = "thought_level", value = "max" }):wait(1000), true)
+  eq(session:set_option({ id = "model", value = "plain" }):wait(1000), true)
+  eq(#session.options, 1)
+  eq((session:set_option({ id = "thought_level", value = "low" }):wait(1000)), false)
+  eq(session:set_option({ id = "model", value = "thinks" }):wait(1000), true)
+  eq(session.options[2].value, "max")
+  eq({ lists, #fake.calls }, { { 2, 2, 1, 2 }, 0 })
+end
+
+T["options"]["an extension can replace the levels, or drop them"] = function()
+  local function levels(value)
+    local session = make(nil, anthropic({ thought_levels = value }))
+    session:connect():wait(1000)
+    return session.options[2] and #session.options[2].choices
+  end
+  eq({ levels(nil), levels({ "default", "low" }), levels(false) }, { 6, 2, nil })
+end
+
+T["options"]["every built-in adapter's levels start with default"] = function()
+  for _, name in ipairs({ "anthropic", "gemini", "openai", "openai_responses" }) do
+    eq(require("agentsdk.adapters.http." .. name).thought_levels[1], "default")
+  end
+end
+
 return T

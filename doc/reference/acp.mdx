@@ -30,7 +30,7 @@ AgentSDK uses version 1 of ACP. This page was last checked against version 1.39.
 | [Permission requests](https://agentclientprotocol.com/protocol/v1/tool-calls#requesting-permission) | ✅ | See [Permissions](/reference/permissions) |
 | [File system](https://agentclientprotocol.com/protocol/v1/file-system) | ✅ | See [File requests](/reference/files) |
 | [Terminals](https://agentclientprotocol.com/protocol/v1/terminals) | ❌ | On purpose. See [Terminals](#terminals) |
-| [Session config options](https://agentclientprotocol.com/protocol/v1/session-config-options) | 🟡 | Sets the mode, model, and thinking level when the session starts, not during it. See [Parameters](/configure/parameters) |
+| [Session config options](https://agentclientprotocol.com/protocol/v1/session-config-options) | 🟡 | Only options with a list of values. Set when the session starts by [parameters](/configure/parameters), and during it by [`session:set_option()`](/reference/sessions#change-the-model-or-mode) |
 | [Session modes](https://agentclientprotocol.com/protocol/v1/session-modes) | ❌ | The mode is set as a session config option instead |
 | [Slash commands](https://agentclientprotocol.com/protocol/v1/slash-commands) | ❌ | AgentSDK doesn't list them, but the user can still type one in a prompt |
 | [Agent plan](https://agentclientprotocol.com/protocol/v1/agent-plan) | ❌ | |
@@ -67,7 +67,7 @@ AgentSDK calls these:
 | `session/prompt` | ✅ | |
 | `session/cancel` | ✅ | |
 | `session/options` | ❌ | |
-| `session/set_config_option` | 🟡 | When the session starts, and only for options with a list of values |
+| `session/set_config_option` | 🟡 | When the session starts and between prompts. Only for options with a list of values |
 | `session/set_mode` | ❌ | The mode is set as a [session config option](https://agentclientprotocol.com/protocol/v1/session-config-options) |
 
 ### Agent to client
@@ -101,6 +101,6 @@ An agent reports its progress in `session/update`, and each kind of update has a
 | `agent_thought_chunk` | ✅ | `reasoning`. Text only |
 | `tool_call` | ✅ | `request.tool_call` |
 | `tool_call_update` | ✅ | `tool_update` |
-| `config_option_update` | 🟡 | Nothing. The SDK keeps the agent's current options for itself |
+| `config_option_update` | 🟡 | `options`. Leaves out any option without a list of values |
 
 Every other update is ignored.

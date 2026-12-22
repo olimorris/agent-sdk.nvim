@@ -80,6 +80,9 @@ return {
       opts = { can_reason = true, has_vision = true },
     },
   },
+  -- Not every model takes every level
+  -- Ref: https://platform.claude.com/docs/en/build-with-claude/effort
+  thought_levels = { "default", "low", "medium", "high", "xhigh", "max" },
   handlers = {
     lifecycle = {
       setup = function(self)

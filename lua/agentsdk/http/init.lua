@@ -352,8 +352,9 @@ end
 
 ---Replace the adapter's model list with the models its endpoint serves
 ---@param adapter agentsdk.HTTPAdapter|agentsdk.Adapter
+---@param on_fetched fun() Called once the list is replaced
 ---@return table task
-local function fetch_models(adapter)
+local function fetch_models(adapter, on_fetched)
   -- Any failure leaves the static list in place and only reaches the debug log
   return vim.async.run(function()
     local prepared, err = adapter_utils.get_env_vars({ adapter = vim.deepcopy(adapter) })
@@ -368,8 +369,49 @@ local function fetch_models(adapter)
     table.sort(ids)
     if type(adapter.capabilities) == "table" then
       adapter.capabilities.models = ids
+      -- Outside this task, or one the plugin's handler starts would belong to it
+      vim.async.await(function(callback)
+        vim.schedule(function()
+          on_fetched()
+          callback()
+        end)
+      end)
     end
   end)
+end
+
+---List the settings a plugin can change, with what the next prompt will use
+---@param adapter agentsdk.HTTPAdapter|agentsdk.Adapter
+---@param settings { model: string?, thought_level: string? } The session's own
+---@return agentsdk.Option[]
+local function list_options(adapter, settings)
+  local resolved = resolve(adapter, settings)
+  local models = type(resolved.models) == "table" and resolved.models or {}
+  local known = resolved.capabilities and resolved.capabilities.models or vim.tbl_keys(models)
+  local list = {
+    {
+      id = "model",
+      name = "Model",
+      value = adapter_utils.model(resolved),
+      choices = vim.tbl_map(function(id)
+        return { value = id, name = vim.tbl_get(models, id, "formatted_name") or id }
+      end, known),
+    },
+  }
+
+  local levels = resolved.thought_levels
+  local reasons = vim.tbl_get(adapter_utils.model_choice(resolved) or {}, "opts", "can_reason") == true
+  if reasons and type(levels) == "table" and #levels > 0 then
+    table.insert(list, {
+      id = "thought_level",
+      name = "Thought level",
+      value = resolved.parameters.thought_level or "default",
+      choices = vim.tbl_map(function(level)
+        return { value = level, name = level }
+      end, levels),
+    })
+  end
+  return list
 end
 
 local connections = 0
@@ -398,7 +440,11 @@ function M.connect(opts)
       return
     end
     -- Detached, as the connection owns it and not whichever task asked first
-    models_task = fetch_models(adapter):detach()
+    models_task = fetch_models(adapter, function()
+      if opts.on_options then
+        opts.on_options()
+      end
+    end):detach()
     models_task:on_complete(function(err)
       if err then
         log.debug("models fetch failed", adapter.name, tostring(err))
@@ -422,6 +468,12 @@ function M.connect(opts)
       return false, "AgentSDK: the connection was closed"
     end
     return true
+  end
+
+  ---@param settings { model: string?, thought_level: string? } The session's own
+  ---@return agentsdk.Option[]
+  function connection:options(settings)
+    return list_options(adapter, settings)
   end
 
   function connection:request(request_opts)

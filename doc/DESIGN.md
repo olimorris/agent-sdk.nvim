@@ -54,7 +54,8 @@ Every adapter is used through a session and `session:prompt()`.
 
 - `sdk.session({ adapter, model, system_prompt, on })` takes the adapter object, not its name, so a plugin can pass a modified deep copy
 - `sdk.session()` returns straight away. Nothing is sent until the first prompt, or `session:connect()`
-- `session:connect()` connects before the first prompt, for a plugin that shows the models when a chat opens. It returns a task that ends with `true` or `nil, err`, and runs no handlers. The first prompt uses the same connection ([0036](adr/0036-a-session-connects-on-its-first-prompt-or-earlier-if-the.md))
+- `session:connect()` connects before the first prompt, for a plugin that shows the models when a chat opens. It returns a task that ends with `true` or `nil, err`, and runs only `on.options`. The first prompt uses the same connection ([0036](adr/0036-a-session-connects-on-its-first-prompt-or-earlier-if-the.md))
+- `session.options` lists the session's options once it has connected, and `session:set_option({ id, value })` changes one between prompts. A prompt sent straight after waits for the change. The options are the agent's own on ACP. Over HTTP the SDK lists the model and thought level ([0037](adr/0037-a-sessions-options-can-be-read-and-changed-between-prompts.md))
 - Handlers in `on` apply to every prompt in the session. Handlers passed to `session:prompt()` replace the session's handler for that event, for that prompt only
 - A prompt is a string, or a list of content blocks (`{ type = "text", text = ... }`)
 - `session:prompt()` returns a `vim.async` task. Closing it stops the reply
@@ -98,6 +99,7 @@ Events tell the plugin something, and ask nothing of it:
 - `on.tool_update`
 - `on.done`
 - `on.error`
+- `on.options` (when the session's options are first known, or change)
 
 Requests ask the plugin for something, and the reply waits for its answer. They sit under `on.request`:
 

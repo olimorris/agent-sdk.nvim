@@ -89,6 +89,7 @@ Table of Contents                                 *agentsdk-table-of-contents*
   - Handlers                                      |agentsdk-sessions-handlers|
   - Connect before the first prompt |agentsdk-sessions-connect-before-the-first-prompt|
   - Send a prompt                            |agentsdk-sessions-send-a-prompt|
+  - Change the model or mode      |agentsdk-sessions-change-the-model-or-mode|
   - Stop a reply                              |agentsdk-sessions-stop-a-reply|
   - Wait for the reply                  |agentsdk-sessions-wait-for-the-reply|
   - Failed prompts                          |agentsdk-sessions-failed-prompts|
@@ -123,6 +124,7 @@ Table of Contents                                 *agentsdk-table-of-contents*
   - ACP agents                                    |agentsdk-errors-acp-agents|
   - MCP servers                                  |agentsdk-errors-mcp-servers|
   - Connecting                                    |agentsdk-errors-connecting|
+  - Options                                          |agentsdk-errors-options|
   - Past sessions                              |agentsdk-errors-past-sessions|
   - Stopped replies                          |agentsdk-errors-stopped-replies|
   - Raised errors                              |agentsdk-errors-raised-errors|
@@ -304,6 +306,15 @@ raising an error.
   session:connect()                                       Fetches the list of models. Starts the agent and opens its
   (|agentsdk-sessions-connect-before-the-first-prompt|)   Does nothing on an adapter  session, which fills in its models
                                                           that can't fetch them       and whether it can call your tools
+
+  session.options                                         The model, and the thought  Whatever the agent offers, such as
+  (|agentsdk-sessions-change-the-model-or-mode|)          level when the model can    its mode. The agent can change them
+                                                          reason. The SDK makes the   itself
+                                                          list from the adapter       
+
+  session:set_option()                                    Sends nothing until the     Asks the agent. Returns false, err
+                                                          next prompt. Accepts a      for a value it doesn't offer
+                                                          value that isn't listed     
 
   session:set_messages()                                  Replaces the history and    Changes nothing and returns
                                                           returns true                false, err
@@ -663,6 +674,39 @@ depend on the machine, like Ollama (|agentsdk-providers-and-agents-ollama|). To
 fetch with your own models listed, set your own fetcher in
 `handlers.lifecycle.fetch_models`. It's an async function that takes the
 adapter and returns a list of model IDs, or `nil` on failure.
+
+
+THOUGHT LEVELS ~
+
+`thought_levels` lists the values a plugin can offer for `thought_level`
+(|agentsdk-parameters-shared-parameters|), on a model with `opts.can_reason`.
+Each built-in HTTP adapter has the levels its provider documents:
+
+  -----------------------------------------------------------------------
+  Adapter                             thought_levels
+  ----------------------------------- -----------------------------------
+  anthropic                           default, low, medium, high, xhigh,
+                                      max
+
+  gemini                              default, minimal, low, medium,
+                                      high, xhigh
+
+  openai, openai_responses            default, none, minimal, low,
+                                      medium, high, xhigh, max
+  -----------------------------------------------------------------------
+`default` leaves the level to the model. The list covers every model on the
+adapter, so a model can refuse some of its levels. The prompt then ends in the
+provider's error.
+
+An adapter that extends one of these inherits its list. Set your own when the
+provider's levels differ, or `false` to offer none:
+
+>lua
+    deepseek = {
+      base = "openai",
+      thought_levels = { "default", "high", "max" },
+    },
+<
 
 
 OVERRIDE A HANDLER ~
@@ -1740,6 +1784,9 @@ replaces the user's value in `parameters` for that session only:
     })
 <
 
+To change one part-way through a conversation, call `session:set_option()`
+(|agentsdk-sessions-change-the-model-or-mode|).
+
 A session takes only these three, as they're the ones every adapter
 understands. A plugin that sent `temperature` would break the moment its user
 picked an ACP agent.
@@ -2182,51 +2229,83 @@ SESSIONS                                               *agentsdk-api-sessions*
 `sdk.session()` returns straight away. Nothing is sent until the first prompt,
 unless you call `session:connect()`.
 
-  -------------------------------------------------------------------------------------------
-  Call                                
-  ----------------------------------- -------------------------------------------------------
-  session:connect()                   Optional. Connects before the first prompt
-                                      (|agentsdk-sessions-connect-before-the-first-prompt|)
-                                      and returns a vim.async task, which finishes with true
-                                      or nil, err. Closing the task only stops the wait.
-                                      Added in 0.2
+  --------------------------------------------------------------------------------------------------------
+  Call                                             
+  ------------------------------------------------ -------------------------------------------------------
+  session:connect()                                Optional. Connects before the first prompt
+                                                   (|agentsdk-sessions-connect-before-the-first-prompt|)
+                                                   and returns a vim.async task, which finishes with true
+                                                   or nil, err. Closing the task only stops the wait.
+                                                   Added in 0.2
 
-  session:prompt(opts)                Sends a prompt and returns a vim.async task. Closing
-                                      the task stops the reply
+  session:prompt(opts)                             Sends a prompt and returns a vim.async task. Closing
+                                                   the task stops the reply
 
-  session:ask(opts)                   The same, inside a vim.async task. Returns reply, err
+  session:ask(opts)                                The same, inside a vim.async task. Returns reply, err
 
-  session:resume(opts)                Reopens a past session (|agentsdk-api-sessions|) and
-                                      returns a vim.async task. Only in a session that hasn't
-                                      started
+  session:resume(opts)                             Reopens a past session (|agentsdk-api-sessions|) and
+                                                   returns a vim.async task. Only in a session that hasn't
+                                                   started
 
-  session:close()                     Stops any reply in progress, or connecting, and ends
-                                      the session. For ACP, stops the agent's process
+  session:close()                                  Stops any reply in progress, or connecting, and ends
+                                                   the session. For ACP, stops the agent's process
 
-  session.id                          A number that identifies the session, as in User events
-                                      (|agentsdk-events|)
+  session.id                                       A number that identifies the session, as in User events
+                                                   (|agentsdk-events|)
 
-  session.adapter                     The adapter the session uses, read-only
+  session.adapter                                  The adapter the session uses, read-only
 
-  session.model                       The model the session asks for, read-only. nil when
-                                      neither the plugin nor the adapter names one
+  session.model                                    The model the session asks for, read-only. nil when
+                                                   neither the plugin nor the adapter names one
 
-  session.closed                      true once the session is closed, read-only
+  session.closed                                   true once the session is closed, read-only
 
-  session.messages                    The history, read-only. On ACP, a record of what the
-                                      SDK saw
+  session.messages                                 The history, read-only. On ACP, a record of what the
+                                                   SDK saw
 
-  session.tools                       Your plugin's tools, read-only. Leaves out an MCP
-                                      server's
+  session.tools                                    Your plugin's tools, read-only. Leaves out an MCP
+                                                   server's
 
-  session:set_messages(messages)      Replaces the history and returns true. On ACP, changes
-                                      nothing and returns false, err
-  -------------------------------------------------------------------------------------------
+  session.options                                  The options (|agentsdk-api-handlers|) the user can
+                                                   change, read-only. {} until the session connects. Added
+                                                   in 0.2
+
+  session:set_option({ id = id, value = value })   Changes an option between prompts and returns a
+                                                   vim.async task, which finishes with true or false, err.
+                                                   Closing the task only stops the wait. Added in 0.2
+
+  session:set_messages(messages)                   Replaces the history and returns true. On ACP, changes
+                                                   nothing and returns false, err
+  --------------------------------------------------------------------------------------------------------
 `opts`:
 
 - `content`: the prompt, as a string or a list of blocks like `{ type = "text", text = "..." }`. Required
 - `stream`: `false` runs every handler in one burst once the reply is complete. A reply with a tool call arrives as one burst up to the tool call, and another once the call is answered. Defaults to `true`
 - `on`: handlers (|agentsdk-api-handlers|) for this prompt only. Each replaces the session's handler of the same name
+
+
+OPTIONS ~
+
+`session.options` lists the settings the user can change in a session, such as
+its model. See Change the model or mode
+(|agentsdk-sessions-change-the-model-or-mode|).
+
+  -----------------------------------------------------------------------
+  Field                               
+  ----------------------------------- -----------------------------------
+  id                                  mode, model, thought_level, or an
+                                      agent's own id for any other option
+
+  name                                The name to show
+
+  value                               The current value, which the next
+                                      prompt uses
+
+  choices                             The values on offer, each with
+                                      value and name
+  -----------------------------------------------------------------------
+After a change, `session.mode`, `session.model`, or `session.thought_level`
+holds the new value too.
 
 
 PAST SESSIONS ~
@@ -2271,6 +2350,7 @@ ideas? See Core concepts (|agentsdk-core-concepts|).
       tool_update = function(data) end,
       done = function(data) end,
       error = function(data) end,
+      options = function(data) end,
       request = {
         tool_call = function(data) end,
         permission = function(data) end,
@@ -2395,6 +2475,18 @@ each message means.
   data.prompt      The content passed to session:prompt()
   data.retry       The content to pass to session:prompt() to try again
 
+OPTIONS ~
+
+The session's options (|agentsdk-api-handlers|) are known for the first time,
+or have changed. It runs when the session connects, after
+`session:set_option()`, and when an agent changes an option itself. Over HTTP,
+it also runs when the adapter's list of models arrives. `session.options` is
+already up to date. Added in 0.2.
+
+  Field          
+  -------------- ---------------------------------------
+  data.options   The whole list, as in session.options
+
 REQUEST.TOOL_CALL ~
 
 The model asks your plugin to run a tool. See Tool calls
@@ -2485,7 +2577,7 @@ RULES                                                     *agentsdk-api-rules*
 - Every prompt ends with exactly one `done` or one `error`
 - Stopping a reply ends the prompt with an `error` whose `cancelled` is `true`
 - A prompt that ends in `error` keeps its finished tool calls in the history, along with the prompt, and drops the unfinished reply. If no tool call finished, it adds nothing. `data.retry` holds the `content` to pass to `session:prompt()` to try again, and `data.prompt` holds the original prompt, to return to the user
-- Calling `session:prompt()`, `session:ask()`, `session:resume()`, or `session:set_messages()` while a reply is in progress raises an error. So does prompting a closed session
+- Calling `session:prompt()`, `session:ask()`, `session:resume()`, `session:set_option()`, or `session:set_messages()` while a reply is in progress raises an error. So does prompting a closed session, or changing its options
 - An `on.request.permission` handler must call `data.respond()`. The agent waits until it does. `data.respond(nil)` cancels
 - Without an `on.request.permission` handler, the SDK picks the agent's reject option, or cancels the request when the agent offers none
 - An `on.request.tool_call` handler must call `data.respond()` or `data.fail()` when `data.needs_result` is `true`. The prompt carries on once every call is answered, and ends in one `done`. Without one, the SDK fails every call
@@ -2726,9 +2818,10 @@ The call is the same for every adapter:
 - **On ACP**, it starts the agent and opens its session. `capabilities.models` and `capabilities.tools` then hold what the agent reported
 - **On HTTP**, it fetches the list of models, if the adapter can. If the fetch fails, the session still connects and the list stays as it was
 
-It returns a `vim.async` task that finishes with `true`, or with `nil, err`. No
-handlers run, and nothing is added to the history. An error goes only to the
-task, never to your `error` handler. The next prompt tries to connect again.
+It returns a `vim.async` task that finishes with `true`, or with `nil, err`.
+Only your `options` (|agentsdk-sessions-change-the-model-or-mode|) handler
+runs, and nothing is added to the history. An error goes only to the task,
+never to your `error` handler. The next prompt tries to connect again.
 
 The user can send a prompt while the session is still connecting. It uses the
 same connection, and so does a second `session:connect()`. Closing the task
@@ -2782,6 +2875,66 @@ prompt only:
       },
     })
 <
+
+
+CHANGE THE MODEL OR MODE          *agentsdk-sessions-change-the-model-or-mode*
+
+`session.options` lists what the user can change part-way through a
+conversation, such as the model. It works the same on HTTP and ACP, and needs
+AgentSDK 0.2:
+
+>lua
+    session.options = {
+      {
+        id = "model",
+        name = "Model",
+        value = "opus",
+        choices = { { value = "opus", name = "Opus" }, { value = "sonnet", name = "Sonnet" } },
+      },
+    }
+<
+
+The list is `{}` until the session connects, on its first prompt or with
+`session:connect()` (|agentsdk-sessions-connect-before-the-first-prompt|). To
+keep a status line up to date, use the `options` handler. It runs when the
+options are first known, and each time they change:
+
+>lua
+    local session = sdk.session({
+      adapter = adapter,
+      on = {
+        options = function(data)
+          update_statusline(data.options)
+        end,
+      },
+    })
+<
+
+`update_statusline` is your plugin's own function. To change an option, pass
+its `id` and one of its values to `session:set_option()`:
+
+>lua
+    vim.async.run(function()
+      local ok, err = vim.async.await(session:set_option({ id = "model", value = "sonnet" }))
+      if not ok then
+        vim.notify(err, vim.log.levels.ERROR)
+      end
+    end)
+<
+
+The next prompt uses the new value, even if you send it without waiting for the
+task. If the change fails, nothing changes and the prompt uses the old value.
+Calling `session:set_option()` while a reply is in progress raises an error, as
+`session:prompt()` does.
+
+One change can affect other options, so always show the whole list:
+
+- **On ACP**, the options are the agent's own. `mode`, `model`, and `thought_level` have those ids on every agent, and any other option has the agent's id. The agent can change an option itself, such as leaving plan mode. A value it doesn't offer returns `false, err`
+- **On HTTP**, there's a `model`, and a `thought_level` when the model can reason. There's no `mode`. A `thought_level` of `"default"` keeps the model's own default. You can set a value that isn't listed, as a provider can have models the adapter doesn't know. If the provider refuses a value, the next prompt ends in its error
+
+An adapter that supplies its own connection
+(|agentsdk-write-an-adapter-write-a-complete-adapter|) has no options, and
+neither does the test adapter (|agentsdk-test-adapter|).
 
 
 STOP A REPLY                                  *agentsdk-sessions-stop-a-reply*
@@ -3514,7 +3667,7 @@ Look up any error AgentSDK gives your plugin or its user, and how to fix it. An
 error arrives in one of four ways:
 
 - **Returned**, as `nil, err` from `sdk.adapter()` and `sdk.past_sessions()`, or `false, err` from `setup()` and `session:set_messages()`
-- **From the task**, as `nil, err`, when `session:connect()` fails
+- **From the task**, as `nil, err`, when `session:connect()` fails, or as `false, err`, when `session:set_option()` does
 - **In the error handler**, as `data.message`, when a prompt or a resume fails
 - **Raised**, when your plugin breaks one of the API's rules
 
@@ -3670,6 +3823,24 @@ means a complete adapter (|agentsdk-write-an-adapter-write-a-complete-adapter|)
 failed without saying why.
 
 
+OPTIONS                                              *agentsdk-errors-options*
+
+Returned as `false, err` by `session:set_option()`
+(|agentsdk-sessions-change-the-model-or-mode|):
+
+  ------------------------------------------------------------------------------------------------------
+  Error                                                              Fix
+  ------------------------------------------------------------------ -----------------------------------
+  the session hasn't connected, so it has no options to change yet   Wait for the first prompt or
+                                                                     session:connect()
+
+  the session has no ... option                                      Use an id from session.options
+
+  ... isn't one of the agent's ... options: ...                      Use a value from the error's list
+
+  the agent couldn't set ... to ...: ...                             The agent's own message follows
+  ------------------------------------------------------------------------------------------------------
+
 PAST SESSIONS                                  *agentsdk-errors-past-sessions*
 
 Returned by `sdk.past_sessions()`, or in the `error` handler from
@@ -3737,13 +3908,16 @@ The rest are bugs in the plugin, so they're raised where the call was made:
   mcp_servers must be a list of names                                   Pass a list, even for one server
 
   a reply is already in progress                                        Wait for done or error before the next prompt(), ask(),
-                                                                        resume(), or set_messages()
+                                                                        resume(), set_option(), or set_messages()
 
   the session is closed                                                 Start a new session
 
   sdk.past_sessions() needs an adapter from sdk.adapter()               Pass the adapter itself, not its name
 
   session:resume() needs the id of a session from sdk.past_sessions()   Pass { id = ... }
+
+  set_option() needs an id and a value                                  Pass both as strings, like
+                                                                        { id = "model", value = "opus" }
 
   this session has already started, so resume in a new one              Call resume() on a session that has sent no prompt and
                                                                         hasn't connected

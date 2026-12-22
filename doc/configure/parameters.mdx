@@ -47,4 +47,6 @@ local session = sdk.session({
 })
 ```
 
+To change one part-way through a conversation, call [`session:set_option()`](/reference/sessions#change-the-model-or-mode).
+
 A session takes only these three, as they're the ones every adapter understands. A plugin that sent `temperature` would break the moment its user picked an ACP agent.

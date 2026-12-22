@@ -127,6 +127,27 @@ The `openai` adapter, and any adapter that extends it with no `models` or an emp
 
 Setting `models` turns the fetching off, unless it's empty. `models = {}` lists no models until the fetch fills the list. That suits a provider whose models depend on the machine, like [Ollama](/configure/providers#ollama). To fetch with your own models listed, set your own fetcher in `handlers.lifecycle.fetch_models`. It's an async function that takes the adapter and returns a list of model IDs, or `nil` on failure.
 
+### Thought levels
+
+`thought_levels` lists the values a plugin can offer for [`thought_level`](/configure/parameters#shared-parameters), on a model with `opts.can_reason`. Each built-in HTTP adapter has the levels its provider documents:
+
+| Adapter | `thought_levels` |
+| --- | --- |
+| `anthropic` | `default`, `low`, `medium`, `high`, `xhigh`, `max` |
+| `gemini` | `default`, `minimal`, `low`, `medium`, `high`, `xhigh` |
+| `openai`, `openai_responses` | `default`, `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` |
+
+`default` leaves the level to the model. The list covers every model on the adapter, so a model can refuse some of its levels. The prompt then ends in the provider's error.
+
+An adapter that extends one of these inherits its list. Set your own when the provider's levels differ, or `false` to offer none:
+
+```lua
+deepseek = {
+  base = "openai",
+  thought_levels = { "default", "high", "max" },
+},
+```
+
 ### Override a handler
 
 When a provider's format differs from the base, override the handlers that differ. When nothing the SDK ships is close, write the whole adapter. See [Write an adapter](/configure/custom-adapters).

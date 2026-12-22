@@ -15,6 +15,7 @@ local tools = require("agentsdk.acp.tools")
 ---@field active_prompt agentsdk.ACP.Prompt|nil
 ---@field adapter agentsdk.ACPAdapter
 ---@field agent_info table|nil The agent's `initialize` result
+---@field on_options fun()|nil Called when the agent changes its options
 ---@field options table[] The agent's current session config options
 ---@field resolved agentsdk.ACPAdapter The adapter with its environment variables resolved
 ---@field serves_tools boolean Whether the agent took the plugin's tools
@@ -159,7 +160,11 @@ local DISPATCH = {
   [METHODS.SESSION_UPDATE] = function(self, message)
     local update = message.params.update or {}
     if update.sessionUpdate == "config_option_update" then
-      self.options = update.configOptions or self.options
+      self:_keep_options(update)
+      -- While the session starts, its options are still being set
+      if self.on_options and self:_started() then
+        self.on_options()
+      end
     elseif self.active_prompt then
       self.active_prompt:on_update(update)
     elseif self._past then
@@ -471,7 +476,7 @@ function Connection:_handshake()
     return false, "the agent couldn't start a session: " .. (err or "no session id") .. self:_auth_hint()
   end
   self.session_id = session.sessionId
-  self.options = session.configOptions or {}
+  self:_keep_options(session)
 
   return self:_apply_options()
 end
@@ -521,9 +526,7 @@ function Connection:_load()
     return false, ("the agent couldn't reopen the session: %s%s"):format(err, self:_auth_hint())
   end
   self.session_id = id
-  if type(result) == "table" and type(result.configOptions) == "table" then
-    self.options = result.configOptions
-  end
+  self:_keep_options(result)
 
   return self:_apply_options()
 end
@@ -633,6 +636,23 @@ function Connection:_system_prompt()
   return { mode = "append", content = { { type = "text", text = self.system_prompt } } }
 end
 
+---Keep the list of options in an agent's message, if it has one
+---@param message any
+---@return boolean kept
+function Connection:_keep_options(message)
+  local listed = type(message) == "table" and type(message.configOptions) == "table"
+  if listed then
+    self.options = message.configOptions
+  end
+  return listed
+end
+
+---Whether the agent's session has started, with the user's options applied
+---@return boolean
+function Connection:_started()
+  return self.session_id ~= nil and self._waiting == nil
+end
+
 ---Apply the user's `defaults.session_config_options`
 ---@return boolean success, string|nil err
 function Connection:_apply_options()
@@ -671,8 +691,12 @@ function Connection:set_option(opts)
   if err then
     return false, ("the agent couldn't set %s to %s: %s"):format(config_id, value, err)
   end
-  if type(result) == "table" and result.configOptions then
-    self.options = result.configOptions
+  if not self:_keep_options(result) then
+    for _, option in ipairs(self.options) do
+      if option.id == config_id then
+        option.currentValue = value
+      end
+    end
   end
   return true
 end
@@ -890,6 +914,13 @@ function Connection.connect(opts)
   })
   local client = {}
 
+  connection.on_options = function()
+    adapter.capabilities.models = connection:models()
+    if opts.on_options then
+      opts.on_options()
+    end
+  end
+
   ---Start the agent, and report the models and tool support it has
   ---@async
   ---@return boolean ok, string|nil err
@@ -898,9 +929,44 @@ function Connection.connect(opts)
     if not ok then
       return false, "AgentSDK: " .. err
     end
-    adapter.capabilities.models = connection:models()
     adapter.capabilities.tools = tools.supported(connection.agent_info)
+    -- Outside this task, or one the plugin's handler starts would belong to it
+    vim.async.await(function(callback)
+      vim.schedule(function()
+        connection.on_options()
+        callback()
+      end)
+    end)
     return true
+  end
+
+  ---@return agentsdk.Option[]
+  function client:options()
+    return connection:_started() and options.list(connection.options) or {}
+  end
+
+  ---@async
+  ---@param change { id: string, value: string }
+  ---@return boolean ok, string|nil value_or_err The value the agent now has, or why it has no new one
+  function client:set_option(change)
+    if connection._exited then
+      return false, "AgentSDK: " .. connection._exited
+    end
+    local id = change.id
+    local needed, err = options.change_by_id({ config_options = connection.options, id = id, value = change.value })
+    if err then
+      return false, "AgentSDK: " .. err
+    end
+    if needed then
+      local ok
+      ok, err = connection:set_option({ config_id = needed.id, value = needed.value })
+      if not ok then
+        return false, "AgentSDK: " .. err
+      end
+      adapter.capabilities.models = connection:models()
+    end
+    local option = options.find_by_id({ config_options = connection.options, id = id })
+    return true, option and option.currentValue or change.value
   end
 
   function client:request(request_opts)

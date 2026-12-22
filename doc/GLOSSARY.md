@@ -95,7 +95,7 @@ _Avoid_: Mock adapter, fake adapter
 
 **Parameters**:
 The settings an **adapter** sends with a **prompt**, such as the model. The same keys work on both **transports**.
-_Avoid_: Options, model settings
+_Avoid_: Model settings, using "options" for what the **user** configures
 
 **Capabilities**:
 What an **adapter** says it supports: tools, vision, reasoning, and a list of models.
@@ -118,6 +118,10 @@ _Avoid_: Warm up, preload, initialize
 **Prompt**:
 What a **plugin** sends in a **session**. It ends in exactly one `done` or one `error`.
 _Avoid_: Message, query, turn
+
+**Option**:
+A setting of a **session** with a list of values to choose from, such as its model, mode, or thought level. A **plugin** can change one between **prompts**. An **agent** supplies its own, and the SDK supplies them over HTTP. Write "session option" where it could be confused with a function's options, and "choice" for one of its values.
+_Avoid_: Config option except in ACP's own names, setting, preference
 
 **Reply**:
 Everything that comes back for one **prompt**: the text, **reasoning**, **tool calls**, and token counts.
