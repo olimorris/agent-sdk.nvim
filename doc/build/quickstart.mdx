@@ -15,15 +15,7 @@ The quickest way to build on AgentSDK is to hand the docs to your coding agent a
     Paste it into Claude Code, or any coding agent:
 
     <Prompt description="Build a Neovim plugin on AgentSDK" actions={["copy"]}>
-    I want to build a Neovim plugin that talks to LLMs and agents using AgentSDK (https://github.com/olimorris/agentsdk.nvim).
-
-    Before writing any code, read https://agentsdk.olimorris.dev/build/integrating.md and follow its steps. https://agentsdk.olimorris.dev/llms.txt lists every other page, so read the ones each step needs. Then:
-
-    - Get the SDK with `require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })`, never with `require("agentsdk")` alone, so an AgentSDK update can't break the plugin without warning
-    - Take an `adapter` option from the user, with no default. Resolve it with `sdk.adapter()` when a conversation starts
-    - Never configure adapters or credentials in the plugin
-    - Write the plugin so it works on HTTP adapters and ACP agents alike, with a permission handler for agents
-    - Test it with the scripted test adapter, so the tests need no network or API keys
+    Build a Neovim plugin with AgentSDK. Follow the guide at https://agentsdk.olimorris.dev/build/integrating.md
 
     The plugin should:
     </Prompt>
