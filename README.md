@@ -100,3 +100,7 @@ The same code works when the user picks an agent, like Claude Code. To build a f
 ## Adapters
 
 Agent SDK ships one adapter per API format. Any other provider extends one of them, in your config or in its own plugin. Pull requests that add a vendor adapter are declined. See [supported providers and agents](https://agent-sdk.olimorris.dev/configure/supported) for what works today.
+
+## License
+
+[MIT](LICENSE)
