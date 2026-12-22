@@ -507,12 +507,96 @@ T["stream = false with a tool call delivers each request's events in order"] = f
   eq(log, { "text:Reading. ", "tool_call:a", "text:It moved.", "done:Reading. It moved." })
 end
 
-T["an error after a tool call leaves the history unchanged"] = function()
-  local _, session = make({ replies = { { read_file_call("a"), DONE }, { { type = "error", message = "bad" } } } })
+local function roles(messages)
+  return vim.tbl_map(function(m)
+    return m.role
+  end, messages)
+end
+
+T["an error after a finished tool call keeps the call, and retry carries on from it"] = function()
+  local scripted, session = make({
+    replies = {
+      { read_file_call("a"), DONE },
+      { text("half an ans"), { type = "error", message = "overloaded" } },
+      { text("ok"), DONE },
+    },
+  })
   local _, err = session:prompt("go", { on = answering({}) }):wait(1000)
-  eq(err.message, "bad")
   eq(err.prompt, "go")
-  eq(session.messages, {})
+  eq(roles(session.messages), { "user", "llm", "tool" })
+  eq(session.messages[3].content, "contents of a.lua")
+
+  local reply = session:prompt(err.retry):wait(1000)
+  eq(reply.text, "ok")
+  eq(roles(scripted.requests[3].messages), { "user", "llm", "tool", "user" })
+  eq(scripted.requests[3].messages[4].content ~= "go", true)
+end
+
+T["retry is the prompt itself when no tool call finished"] = function()
+  local _, session = make({ replies = { { text("a"), { type = "error", message = "bad" } } } })
+  local _, err = session:prompt("go"):wait(1000)
+  eq(err.retry, "go")
+end
+
+T["stopping with some tool calls answered pairs the rest with an error"] = function()
+  local _, session = make({ replies = { { read_file_call("a"), read_file_call("b"), DONE } } })
+  local task = session:prompt("go", {
+    on = {
+      request = {
+        tool_call = function(call)
+          if call.id == "a" then
+            call.respond("A")
+          end
+        end,
+      },
+    },
+  })
+  vim.wait(50)
+  task:close()
+  task:pwait(1000)
+  vim.wait(50)
+
+  eq(roles(session.messages), { "user", "llm", "tool", "tool" })
+  eq(session.messages[3], { role = "tool", content = "A", tools = { call_id = "a" } })
+  eq(session.messages[4].tools, { call_id = "b", is_error = true })
+end
+
+T["a later round nobody answered is dropped, and the finished one stays"] = function()
+  local _, session = make({ replies = { { read_file_call("a"), DONE }, { read_file_call("b"), DONE } } })
+  local task = session:prompt("go", {
+    on = {
+      request = {
+        tool_call = function(call)
+          if call.id == "a" then
+            call.respond("A")
+          end
+        end,
+      },
+    },
+  })
+  vim.wait(50)
+  task:close()
+  task:pwait(1000)
+  vim.wait(50)
+  eq(roles(session.messages), { "user", "llm", "tool" })
+end
+
+T["on acp, a failed prompt records a finished tool call and retry doesn't repeat the prompt"] = function()
+  for status, kept in pairs({ completed = true, in_progress = false }) do
+    local _, session = make({
+      type = "acp",
+      replies = {
+        {
+          { type = "tool_call", id = "t", kind = "edit", status = "pending" },
+          { type = "tool_update", id = "t", status = status },
+          { type = "error", message = "bad" },
+        },
+      },
+    })
+    local _, err = session:prompt("go"):wait(1000)
+    eq(roles(session.messages), kept and { "user", "llm" } or {})
+    eq(err.retry == "go", not kept)
+  end
 end
 
 T["stopping while a tool call is unanswered sends nothing more"] = function()

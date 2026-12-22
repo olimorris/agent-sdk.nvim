@@ -112,7 +112,7 @@ A **reply** that ended early because the **plugin** or the **agent** stopped it.
 _Avoid_: Aborted, killed, interrupted
 
 **Failed prompt**:
-A **prompt** that ended in an `error`. It adds nothing to the **history**.
+A **prompt** that ended in an `error`. It adds only its finished **tool calls** to the **history**, with the **prompt** they belong to.
 _Avoid_: Failed request, failed message
 
 **History**:

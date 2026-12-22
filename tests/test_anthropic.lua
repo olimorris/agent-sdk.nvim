@@ -175,14 +175,26 @@ T["a tool call with no arguments sends an object back"] = function()
   eq(vim.json.encode(tool_use.input), "{}")
 end
 
-T["unreadable tool arguments end the prompt in an error naming the tool"] = function()
+T["unreadable tool arguments end the prompt in an error naming the tool, before any tool runs"] = function()
   local text = table.concat({
     'data: {"type":"message_start","message":{"role":"assistant","usage":{"input_tokens":1,"output_tokens":1}}}',
-    'data: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"t","name":"ls","input":{}}}',
-    'data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{oops"}}',
+    'data: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"w","name":"write","input":{}}}',
+    'data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{}"}}',
+    'data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"t","name":"ls","input":{}}}',
+    'data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{oops"}}',
   }, "\n")
-  local _, err = make({ text }):prompt("hi"):wait(1000)
+  local ran = 0
+  local on = {
+    request = {
+      tool_call = function(call)
+        ran = ran + 1
+        call.respond("ok")
+      end,
+    },
+  }
+  local _, err = make({ text }, { on = on }):prompt("hi"):wait(1000)
   eq(err.message, "Could not read the arguments of the tool call ls")
+  eq(ran, 0)
 end
 
 T["body: the system prompt, the session's model and its max_tokens"] = function()

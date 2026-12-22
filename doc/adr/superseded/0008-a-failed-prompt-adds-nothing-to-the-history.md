@@ -2,6 +2,7 @@
 date: 2026-11-15
 topics: ["history", "sessions"]
 paths: ["lua/agentsdk/session.lua"]
+superseded_by: [25]
 ---
 # A failed prompt adds nothing to the history
 
