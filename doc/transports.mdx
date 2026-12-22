@@ -37,7 +37,7 @@ Some differences can't be hidden, because one side can't do what the other does.
 | `system_prompt` | The whole system prompt | Added to the agent's own instructions |
 | `tools` | Sent to the model with every request | Ignored. The agent has its own tools |
 | Tool calls | `needs_result = true`. Your plugin runs the tool and answers | `needs_result = false`. The agent runs the tool, and `data.respond()` and `data.fail()` do nothing |
-| `data.name` | The tool's name | `nil`. Use `data.title` and `data.kind` |
+| `data.name` | The name from your tool's definition | The agent's own name for the tool, or `nil` if it sends none. `data.title` is always there to show the user |
 | Files and commands | Only through your plugin's tools | The agent reads, writes and runs commands itself, behind [permission requests](/reference/permissions). It reads and writes through your plugin only with [file handlers](/reference/files) |
 | First reply | Sent straight away | Slower, as the SDK starts the agent's process on the first prompt |
 

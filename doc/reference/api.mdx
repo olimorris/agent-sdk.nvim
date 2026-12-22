@@ -149,7 +149,7 @@ The progress of a [tool call](/reference/tool-calls). On HTTP, sent when your pl
 | `data.status` | `pending`, `in_progress`, `completed` or `failed` |
 | `data.output` | The tool's output |
 
-On ACP, also `title`, `kind`, `content`, `locations`, `arguments` and `meta`.
+On ACP, also `name`, `title`, `kind`, `content`, `locations`, `arguments` and `meta`.
 
 ### `done`
 
@@ -179,13 +179,13 @@ The model asks your plugin to run a tool. See [Tool calls](/reference/tool-calls
 | Field | |
 | --- | --- |
 | `data.id` | The call's id |
-| `data.name` | The tool's name. `nil` on ACP, which has no tool names |
+| `data.name` | The tool's name. On ACP, the agent's own name for it, or `nil` if it sends none |
 | `data.arguments` | The tool's arguments |
 | `data.needs_result` | `true` when your plugin must answer |
 | `data.respond(content)` | Answers with the tool's result |
 | `data.fail(message)` | Answers with an error |
 
-On ACP, use `data.title` and `data.kind` in place of the name, `data.status`, and `data.meta` for the agent's own extras.
+On ACP, also `data.title`, `data.kind`, `data.status`, and `data.meta` for the agent's own extras.
 
 ### `request.permission`
 

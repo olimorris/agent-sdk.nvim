@@ -161,7 +161,7 @@ Events tell the plugin something and ask nothing of it.
 | `on.text` | `data.text`, a piece of the answer |
 | `on.reasoning` | `data.text`, a piece of the reasoning |
 | `on.usage` | `data.input_tokens` (all the tokens sent, cached or not), `data.output_tokens`. Also `data.cache_read_input_tokens` and `data.cache_creation_input_tokens`, which are part of `data.input_tokens`, each `nil` when the provider or agent doesn't report it. Gemini never reports cache writes |
-| `on.tool_update` | `data.id`, `data.status` (`pending`, `in_progress`, `completed`, `failed`), `data.output`. On ACP, also `title`, `kind`, `content`, `locations`, `arguments`, `meta` and `parent_id`. On HTTP, sent when the plugin answers the call |
+| `on.tool_update` | `data.id`, `data.status` (`pending`, `in_progress`, `completed`, `failed`), `data.output`. On ACP, also `name`, `title`, `kind`, `content`, `locations`, `arguments`, `meta` and `parent_id`. On HTTP, sent when the plugin answers the call |
 | `on.done` | The reply: `reply.text`, `reply.reasoning`, `reply.tool_calls`, `reply.usage` |
 | `on.error` | `data.message`, `data.cancelled`, `data.prompt`, `data.retry` |
 
@@ -171,7 +171,7 @@ Requests ask the plugin for something. The reply waits until the handler answers
 
 | Handler | Payload |
 | --- | --- |
-| `on.request.tool_call` | `data.id`, `data.name`, `data.arguments`, `data.needs_result`, `data.respond(content)`, `data.fail(message)`. On ACP, `data.name` is `nil` as ACP has no tool names: use `data.title`, `data.kind`, `data.status`, and `data.meta` for the agent's own extras. `data.parent_id` names the call that started a subagent's call |
+| `on.request.tool_call` | `data.id`, `data.name`, `data.arguments`, `data.needs_result`, `data.respond(content)`, `data.fail(message)`. On ACP, `data.name` is the agent's own name for the tool, or `nil` if it sends none. Also `data.title`, `data.kind`, `data.status`, and `data.meta` for the agent's own extras. `data.parent_id` names the call that started a subagent's call |
 | `on.request.permission` | `request.tool_call`, `data.options` (each with `id`, `name`, `kind`), `data.respond(option_id)` |
 
 ```lua
