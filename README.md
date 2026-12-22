@@ -68,32 +68,53 @@ require("agent_sdk").setup({
 })
 ```
 
-Your plugin asks for an adapter by name, starts a session, and sends it prompts:
+Then they tell your plugin which one to use:
+
+```lua
+require("your_plugin").setup({ adapter = "anthropic" })
+```
+
+Your plugin uses whichever adapter they named. It starts a session and sends it prompts:
 
 ```lua
 local sdk = require("agent_sdk")
 
-local adapter, err = sdk.adapter("anthropic")
-if not adapter then
-  return vim.notify(err, vim.log.levels.ERROR)
+local M = {}
+
+local config = {}
+
+function M.setup(opts)
+  config = opts or {}
 end
 
-local session
-session = sdk.session({
-  adapter = adapter,
-  on = {
-    done = function(data)
-      vim.notify(data.text)
-      session:close()
-    end,
-    error = function(data)
-      vim.notify(data.message, vim.log.levels.ERROR)
-    end,
-  },
-})
+function M.haiku()
+  local adapter, err = sdk.adapter(config.adapter)
+  if not adapter then
+    return vim.notify(err, vim.log.levels.ERROR)
+  end
 
-session:prompt("Write a haiku about Neovim")
+  local session
+  session = sdk.session({
+    adapter = adapter,
+    on = {
+      done = function(data)
+        vim.notify(data.text)
+        session:close()
+      end,
+      error = function(data)
+        vim.notify(data.message, vim.log.levels.ERROR)
+        session:close()
+      end,
+    },
+  })
+
+  session:prompt("Write a haiku about Neovim")
+end
+
+return M
 ```
+
+Your plugin can also let the user [pick a model](https://agent-sdk.olimorris.dev/configure/adapters#choosing-a-model-in-a-plugin) for it alone.
 
 The same code works when the user picks an agent, like Claude Code. To build a full plugin, follow the [chat plugin walkthrough](https://agent-sdk.olimorris.dev/walkthroughs/chat-plugin).
 
