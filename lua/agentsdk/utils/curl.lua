@@ -1,8 +1,6 @@
 --=============================================================================
 -- Curl - Ported from CodeCompanion's codecompanion/utils/curl.lua
 --=============================================================================
-local async = require("agentsdk.utils.async")
-
 local fmt = string.format
 
 local M = {}
@@ -20,7 +18,6 @@ end
 ---@class agentsdk.Curl.Request
 ---@field url string
 ---@field method string
----@field headers_file string
 ---@field args string[]
 ---@field body_file? string
 ---@field insecure? boolean Skip TLS certificate checks
@@ -33,7 +30,7 @@ end
 ---@param request agentsdk.Curl.Request
 ---@return string[]
 local function build_args(request)
-  local args = { "curl", "-sSL", "--dump-header", request.headers_file, "--request", request.method }
+  local args = { "curl", "-sSL", "--include", "--request", request.method }
   if request.insecure then
     table.insert(args, "--insecure")
   end
@@ -48,91 +45,89 @@ local function build_args(request)
   return args
 end
 
----@async
----@param headers_file string
----@return number status, string[] headers
-local function read_headers(headers_file)
-  local status, headers = 0, {}
-  local content = async.read_file(headers_file)
-  if not content then
-    return status, headers
-  end
+---Read curl's output, keeping only its last response. `--include` puts each response's headers before its body,
+---and curl writes every attempt when it retries, so a new status line means the output so far was a failed attempt
+---@param request agentsdk.Curl.Request
+---@return { read: fun(_, chunk?: string), response: fun(): { status: number, headers: string[], body: string } }
+local function response_reader(request)
+  local status, headers, body = 0, {}, {}
+  local in_headers, partial = false, ""
 
-  for _, line in ipairs(vim.split(content, "\r?\n")) do
-    local code = line:match("^HTTP/%S+%s+(%d+)")
+  ---@param line string
+  ---@return boolean is_body
+  local function read_line(line)
+    -- A body without a final newline runs straight into the next status line
+    local code = not in_headers and line:match("HTTP/[%d.]+ (%d%d%d)[^\r]*\r$")
     if code then
       status = tonumber(code) --[[@as number]]
-    elseif line ~= "" then
-      table.insert(headers, line)
+      headers, body = {}, {}
+      in_headers = true
+      return false
     end
+    if in_headers then
+      line = line:gsub("\r$", "")
+      if line == "" then
+        in_headers = false
+      else
+        table.insert(headers, line)
+      end
+      return false
+    end
+    table.insert(body, line)
+    return true
   end
 
-  return status, headers
+  return {
+    read = function(_, chunk)
+      local lines = vim.split(partial .. (chunk or ""), "\n", { plain = true })
+      partial = chunk and table.remove(lines) or ""
+
+      local streamed = {}
+      for i, line in ipairs(lines) do
+        local at_end = not chunk and i == #lines and line == ""
+        -- An error's body goes to `callback` only, as curl may be about to retry
+        if read_line(line) and status < 400 and not at_end then
+          table.insert(streamed, line)
+        end
+      end
+
+      if request.stream and #streamed > 0 then
+        vim.schedule(function()
+          for _, line in ipairs(streamed) do
+            request.stream(line)
+          end
+        end)
+      end
+    end,
+    response = function()
+      return { status = status, headers = headers, body = table.concat(body, "\n") }
+    end,
+  }
 end
 
----@async
-local function build_response(opts)
-  local request, result = opts.request, opts.result
-  local status, headers = read_headers(request.headers_file)
-  async.remove({ request.headers_file })
-
+local function report_result(request, result, response)
   if result.code ~= 0 or result.signal ~= 0 then
     local stderr = vim.trim(result.stderr or "")
     local message = stderr ~= "" and stderr or fmt("curl exited with code %d", result.code)
-    return nil, { message = message, stderr = stderr, exit = result.code }
-  end
-
-  return { status = status, headers = headers, body = result.stdout or "", exit = result.code }
-end
-
-local function read_stdout(opts)
-  local partial = ""
-
-  return function(_, chunk)
-    if chunk then
-      table.insert(opts.chunks, chunk)
-    end
-    if not opts.request.stream then
-      return
-    end
-
-    local text = partial .. (chunk or "")
-    if not chunk and text == "" then
-      return
-    end
-    local lines = vim.split(text, "\n", { plain = true })
-    partial = chunk and table.remove(lines) or ""
-
-    vim.schedule(function()
-      for _, line in ipairs(lines) do
-        opts.request.stream(line)
-      end
-    end)
-  end
-end
-
-local function report_result(opts)
-  local response, err = build_response(opts)
-  if err then
-    if opts.request.on_error then
-      opts.request.on_error(err)
+    if request.on_error then
+      request.on_error({ message = message, stderr = stderr, exit = result.code })
     end
     return
   end
-  if opts.request.callback then
-    opts.request.callback(response)
+  if request.callback then
+    request.callback(response)
   end
 end
 
 ---@param request agentsdk.Curl.Request
 ---@return { args: string[], shutdown: fun() }
 local function start(request)
-  local chunks = {}
-  local stdout = read_stdout({ request = request, chunks = chunks })
+  local reader = response_reader(request)
 
-  local ok, process = pcall(vim.system, request.args, { stdout = stdout }, function(result)
-    result.stdout = table.concat(chunks)
-    vim.async.run(report_result, { request = request, result = result }):raise_on_error()
+  local ok, process = pcall(vim.system, request.args, { stdout = reader.read }, function(result)
+    vim.schedule(function()
+      report_result(request, result, reader.response())
+    end)
   end)
 
   if not ok then
@@ -157,7 +152,6 @@ end
 local function build_request(opts)
   local request = vim.tbl_extend("force", { method = "GET" }, opts) --[[@as agentsdk.Curl.Request]]
   request.method = request.method:upper()
-  request.headers_file = vim.fn.tempname() .. ".headers"
   request.args = build_args(request)
   return request
 end

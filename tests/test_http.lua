@@ -148,18 +148,14 @@ T["stream = false sends one request and reads the whole body"] = function()
   eq(reply.usage, { input_tokens = 3, output_tokens = 1 })
 end
 
-T["a streamed line split across curl's output chunks is read whole"] = function()
-  sdk.setup({ adapters = { anthropic = anthropic() } })
-  local body = stub("anthropic_text.txt")
+---Run the real curl module, with vim.system printing `output` as curl would, in small, uneven chunks
+local function curl_prints(output)
   fake.on_call = function(call)
-    -- The real curl module runs, with vim.system answering as curl would in small, uneven chunks
     local system = vim.system
-    vim.system = function(args, opts, on_exit)
-      local headers_file = args[vim.fn.index(args, "--dump-header") + 2]
-      vim.fn.writefile({ "HTTP/2 200", "" }, headers_file)
+    vim.system = function(_, opts, on_exit)
       vim.schedule(function()
-        for i = 1, #body, 7 do
-          opts.stdout(nil, body:sub(i, i + 6))
+        for i = 1, #output, 7 do
+          opts.stdout(nil, output:sub(i, i + 6))
         end
         opts.stdout(nil, nil)
         on_exit({ code = 0, signal = 0, stderr = "" })
@@ -170,15 +166,22 @@ T["a streamed line split across curl's output chunks is read whole"] = function(
     vim.system = system
     assert(ok, err)
   end
+end
+
+local OK = "HTTP/2 200 \r\ncontent-type: text/event-stream\r\n\r\n"
+-- With no final newline, so the next attempt's status line follows on the same line
+local RATE_LIMITED =
+  'HTTP/2 429 \r\nretry-after: 1\r\n\r\n{"type":"error","error":{"type":"rate_limit_error","message":"slow down"}}'
+local TEXT_REPLY =
+  '{"type":"message","role":"assistant","content":[{"type":"text","text":"Hi"}],"usage":{"input_tokens":3,"output_tokens":1}}'
+
+T["a streamed line split across curl's output chunks is read whole"] = function()
+  curl_prints(OK .. stub("anthropic_text.txt"))
   local texts = {}
-  local reply = sdk
-    .session({
-      adapter = sdk.adapter("anthropic"),
-      on = {
-        text = function(event)
-          texts[#texts + 1] = event.text
-        end,
-      },
+  local reply = make({
+      text = function(event)
+        texts[#texts + 1] = event.text
+      end,
     })
     :prompt("hi")
     :wait(1000)
@@ -186,6 +189,34 @@ T["a streamed line split across curl's output chunks is read whole"] = function(
   eq(texts, { "Hello", ", world" })
   eq(reply.text, "Hello, world")
 end
+
+T["a retry that succeeds gives only its own reply"] = MiniTest.new_set({
+  parametrize = { { true, stub("anthropic_text.txt"), "Hello, world" }, { false, TEXT_REPLY, "Hi" } },
+}, {
+  function(stream, body, text)
+    curl_prints(RATE_LIMITED .. RATE_LIMITED .. "\n" .. OK .. body)
+    local seen, on = errors()
+    local reply = make(on):prompt("hi", { stream = stream }):wait(1000)
+
+    eq(seen, {})
+    eq(reply.text, text)
+  end,
+})
+
+T["a request that fails every retry ends in the last attempt's error"] = MiniTest.new_set({
+  parametrize = { { true }, { false } },
+}, {
+  function(stream)
+    -- With a final newline, as OpenAI sends
+    curl_prints(RATE_LIMITED .. "\n" .. RATE_LIMITED:gsub("slow down", "still too fast") .. "\n")
+    local seen, on = errors()
+    local _, err = make(on):prompt("hi", { stream = stream }):wait(1000)
+    vim.wait(50)
+
+    eq(err.message, "rate_limit_error: still too fast")
+    eq(#seen, 1)
+  end,
+})
 
 -- Hands the request the client built to the real curl module, with vim.system stubbed, and returns curl's args
 local function curl_args(http)
