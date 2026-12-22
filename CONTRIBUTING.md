@@ -23,7 +23,7 @@ You need Neovim 0.13 or later, plus a tool for each kind of change:
 | `make lint` | Checks docblocks, param order and function signatures |
 | `make lint_docs` | Lints `README.md` and the docs site's pages |
 | `make docs` | Serves the docs site locally |
-| `make vimdoc` | Generates `doc/agentsdk.txt`, the `:help` pages, from the docs site's pages. Run before a release, not in each pull request, as two that both change it conflict |
+| `make vimdoc` | Generates `doc/agentsdk.txt`, the `:help` pages, from the docs site's reference and configuration pages. `SKIP` in `scripts/panvimdoc-mdx.lua` lists what's left out. Run before a release, not in each pull request, as two that both change it conflict |
 
 The tests need no API keys or agents.
 

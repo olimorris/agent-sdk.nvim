@@ -1,10 +1,24 @@
 --=============================================================================
 -- Turns the docs site's MDX pages into Markdown that panvimdoc can read. The
--- pages and their order come from docs.json, so a new page needs no change here
+-- pages and their order come from docs.json, less the ones in SKIP
 --=============================================================================
 local pandoc = _G.pandoc
 
 local PROJECT = "agentsdk"
+local SITE = "https://agentsdk.olimorris.dev"
+
+-- Help is for looking things up, so what's read once stays on the site. An entry is a group in
+-- docs.json, a page, or a page's `##` section
+local SKIP = {
+  ["Build a plugin"] = true,
+  ["Walkthroughs"] = true,
+  ["configure/supported"] = true,
+  ["index#what-you-can-build"] = true,
+  ["index#where-to-start"] = true,
+  ["index#why-use-it"] = true,
+  ["reference/acp"] = true,
+  ["transports#a-short-history"] = true,
+}
 
 ---@param path string
 ---@return string
@@ -46,27 +60,33 @@ local function each_line(text, callback)
   end
 end
 
----@param path string
----@return { body: string, tags: table<string, string>, title: string }
-local function load_page(path)
+---@param route string
+---@return { anchors: table<string, boolean>, body: string, tags: table<string, string>, title: string }
+local function load_page(route)
+  local path = "doc/" .. route .. ".mdx"
   local front, body = read(path):match("^%-%-%-\n(.-)\n%-%-%-\n(.*)$")
   assert(front, path .. " has no front matter")
   local title = front:match('sidebarTitle: "(.-)"') or front:match('title: "(.-)"')
 
   -- Only pages and their `##` sections get a tag, so a deeper heading uses its section's
   local tags = { [""] = tag(title) }
-  local section
+  local anchors, kept = { [""] = true }, {}
+  local section, skipping
   each_line(body, function(line, in_code)
     local level, heading = line:match("^(#+)%s+(.+)$")
-    if not level or in_code then
-      return
+    if level and not in_code then
+      if #level == 2 then
+        section = tag(title) .. "-" .. tag(heading)
+        skipping = SKIP[route .. "#" .. slug(heading)]
+      end
+      anchors[slug(heading)] = true
+      tags[slug(heading)] = not skipping and section or nil
     end
-    if #level == 2 then
-      section = tag(title) .. "-" .. tag(heading)
+    if not skipping then
+      table.insert(kept, line)
     end
-    tags[slug(heading)] = section
   end)
-  return { body = body, tags = tags, title = title }
+  return { anchors = anchors, body = table.concat(kept, "\n"), tags = tags, title = title }
 end
 
 ---@param line string
@@ -76,7 +96,7 @@ local function attribute(line, name)
   return line:match(name .. '="(.-)"')
 end
 
----Replace the components with plain Markdown, and links to pages with their tags
+---Replace the components with plain Markdown, and links to pages with their tags or web addresses
 ---@param opts { page: table, pages: table<string, table>, redirects: table<string, string>, route: string }
 ---@return string
 local function to_markdown(opts)
@@ -85,12 +105,12 @@ local function to_markdown(opts)
   local function link(target)
     local to, anchor = (redirects[target] or target):match("^([^#]*)#?(.*)$")
     local found = pages[to == "" and route or to:sub(2)]
-    local name = found and found.tags[anchor]
-    if not name then
+    if not found or not found.anchors[anchor] then
       io.stderr:write(("%s links to %s, which doesn't exist\n"):format(route, target))
-      return "](" .. target .. ")"
+    elseif not found.skipped and found.tags[anchor] then
+      return "](#" .. PROJECT .. "-" .. found.tags[anchor] .. ")"
     end
-    return "](#" .. PROJECT .. "-" .. name .. ")"
+    return "](" .. SITE .. (to == "" and "/" .. route or to) .. (anchor ~= "" and "#" .. anchor or "") .. ")"
   end
 
   local out, depth, level = { "# " .. page.title, "" }, 0, 1
@@ -142,8 +162,11 @@ local function include(block)
   local pages, routes = {}, {}
   for _, group in ipairs(docs.navigation.groups) do
     for _, route in ipairs(group.pages) do
-      pages[route] = load_page("doc/" .. route .. ".mdx")
-      table.insert(routes, route)
+      pages[route] = load_page(route)
+      pages[route].skipped = SKIP[group.group] or SKIP[route]
+      if not pages[route].skipped then
+        table.insert(routes, route)
+      end
     end
   end
 

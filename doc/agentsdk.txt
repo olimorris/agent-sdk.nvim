@@ -5,10 +5,7 @@ Table of Contents                                 *agentsdk-table-of-contents*
 
 1. Introduction                                        |agentsdk-introduction|
   - What it is                              |agentsdk-introduction-what-it-is|
-  - Why use it                              |agentsdk-introduction-why-use-it|
-  - What you can build              |agentsdk-introduction-what-you-can-build|
   - What it isn't                        |agentsdk-introduction-what-it-isn't|
-  - Where to start                      |agentsdk-introduction-where-to-start|
 2. Core concepts                                      |agentsdk-core-concepts|
   - Adapters                                 |agentsdk-core-concepts-adapters|
   - Sessions                                 |agentsdk-core-concepts-sessions|
@@ -19,7 +16,6 @@ Table of Contents                                 *agentsdk-table-of-contents*
   - Permissions                           |agentsdk-core-concepts-permissions|
   - Handlers                                 |agentsdk-core-concepts-handlers|
 3. Transports                                            |agentsdk-transports|
-  - A short history                      |agentsdk-transports-a-short-history|
   - How AgentSDK handles both  |agentsdk-transports-how-agentsdk-handles-both|
   - Where they still differ      |agentsdk-transports-where-they-still-differ|
   - Supporting only ACP agents |agentsdk-transports-supporting-only-acp-agents|
@@ -48,111 +44,76 @@ Table of Contents                                 *agentsdk-table-of-contents*
   - Other providers            |agentsdk-providers-and-agents-other-providers|
   - Other ACP agents          |agentsdk-providers-and-agents-other-acp-agents|
   - If an agent doesn't start |agentsdk-providers-and-agents-if-an-agent-doesn't-start|
-7. Supported                                              |agentsdk-supported|
-8. Write an adapter                                |agentsdk-write-an-adapter|
+7. Write an adapter                                |agentsdk-write-an-adapter|
   - Override a handler          |agentsdk-write-an-adapter-override-a-handler|
   - Handlers on an ACP adapter |agentsdk-write-an-adapter-handlers-on-an-acp-adapter|
   - Say what the adapter supports |agentsdk-write-an-adapter-say-what-the-adapter-supports|
   - Write a complete adapter |agentsdk-write-an-adapter-write-a-complete-adapter|
-9. Parameters                                            |agentsdk-parameters|
+8. Parameters                                            |agentsdk-parameters|
   - Parameters                                |agentsdk-parameters-parameters|
   - Setting them per session    |agentsdk-parameters-setting-them-per-session|
-10. Credentials                                         |agentsdk-credentials|
+9. Credentials                                          |agentsdk-credentials|
   - Where a credential can live |agentsdk-credentials-where-a-credential-can-live|
   - How it's used                         |agentsdk-credentials-how-it's-used|
   - When it's read                       |agentsdk-credentials-when-it's-read|
   - Kept out of sight                 |agentsdk-credentials-kept-out-of-sight|
   - When it fails                         |agentsdk-credentials-when-it-fails|
   - For plugin authors               |agentsdk-credentials-for-plugin-authors|
-11. Logging                                                 |agentsdk-logging|
+10. Logging                                                 |agentsdk-logging|
   - Turning it up                             |agentsdk-logging-turning-it-up|
   - From a plugin                             |agentsdk-logging-from-a-plugin|
-12. Quickstart                                           |agentsdk-quickstart|
-  - Set up an adapter to develop with |agentsdk-quickstart-set-up-an-adapter-to-develop-with|
-  - Give your agent this prompt |agentsdk-quickstart-give-your-agent-this-prompt|
-  - Describe what you want to build |agentsdk-quickstart-describe-what-you-want-to-build|
-  - Try it                                        |agentsdk-quickstart-try-it|
-  - Learn how it works                |agentsdk-quickstart-learn-how-it-works|
-13. Testing                                                 |agentsdk-testing|
-  - Start your plugin on a script |agentsdk-testing-start-your-plugin-on-a-script|
-  - Test a reply and a failure   |agentsdk-testing-test-a-reply-and-a-failure|
-  - Test the permission policy   |agentsdk-testing-test-the-permission-policy|
-14. Integration checklist                     |agentsdk-integration-checklist|
-  - Map the conversations |agentsdk-integration-checklist-map-the-conversations|
-  - Add the user's config |agentsdk-integration-checklist-add-the-user's-config|
-  - Start each conversation |agentsdk-integration-checklist-start-each-conversation|
-  - Prompt                             |agentsdk-integration-checklist-prompt|
-  - Close each conversation |agentsdk-integration-checklist-close-each-conversation|
-  - Test                                 |agentsdk-integration-checklist-test|
-15. Build a chat plugin                         |agentsdk-build-a-chat-plugin|
-  - What your user has already done |agentsdk-build-a-chat-plugin-what-your-user-has-already-done|
-  - Build the plugin           |agentsdk-build-a-chat-plugin-build-the-plugin|
-  - The whole plugin           |agentsdk-build-a-chat-plugin-the-whole-plugin|
-  - Try it                               |agentsdk-build-a-chat-plugin-try-it|
-  - Next steps                       |agentsdk-build-a-chat-plugin-next-steps|
-16. Build a code review plugin           |agentsdk-build-a-code-review-plugin|
-  - Build the plugin    |agentsdk-build-a-code-review-plugin-build-the-plugin|
-  - The whole plugin    |agentsdk-build-a-code-review-plugin-the-whole-plugin|
-  - Try it                        |agentsdk-build-a-code-review-plugin-try-it|
-  - What's left out      |agentsdk-build-a-code-review-plugin-what's-left-out|
-  - Next steps                |agentsdk-build-a-code-review-plugin-next-steps|
-17. Handle a reply                                   |agentsdk-handle-a-reply|
-  - Your plugin's handlers    |agentsdk-handle-a-reply-your-plugin's-handlers|
-  - What your handlers receive |agentsdk-handle-a-reply-what-your-handlers-receive|
-  - What done receives            |agentsdk-handle-a-reply-what-done-receives|
-  - What the history holds    |agentsdk-handle-a-reply-what-the-history-holds|
-18. API                                                         |agentsdk-api|
+11. API                                                         |agentsdk-api|
   - Setup                                                 |agentsdk-api-setup|
   - Adapters                                           |agentsdk-api-adapters|
   - Sessions                                           |agentsdk-api-sessions|
   - Handlers                                           |agentsdk-api-handlers|
   - Rules                                                 |agentsdk-api-rules|
   - Test adapter                                   |agentsdk-api-test-adapter|
-19. Sessions                                               |agentsdk-sessions|
+12. Sessions                                               |agentsdk-sessions|
   - Handlers                                      |agentsdk-sessions-handlers|
   - Sending a prompt                      |agentsdk-sessions-sending-a-prompt|
   - Stopping a reply                      |agentsdk-sessions-stopping-a-reply|
   - Waiting for the reply            |agentsdk-sessions-waiting-for-the-reply|
   - Failed prompts                          |agentsdk-sessions-failed-prompts|
   - History                                        |agentsdk-sessions-history|
+  - Resuming a past session        |agentsdk-sessions-resuming-a-past-session|
   - Closing                                        |agentsdk-sessions-closing|
-20. Events                                                   |agentsdk-events|
+13. Events                                                   |agentsdk-events|
   - Patterns                                        |agentsdk-events-patterns|
   - Data                                                |agentsdk-events-data|
   - Listeners only watch                |agentsdk-events-listeners-only-watch|
-21. Tool calls                                           |agentsdk-tool-calls|
+14. Tool calls                                           |agentsdk-tool-calls|
   - Giving the model your tools |agentsdk-tool-calls-giving-the-model-your-tools|
   - Answering a call                    |agentsdk-tool-calls-answering-a-call|
   - Following a call's progress |agentsdk-tool-calls-following-a-call's-progress|
   - On an ACP agent                      |agentsdk-tool-calls-on-an-acp-agent|
   - In the reply and history    |agentsdk-tool-calls-in-the-reply-and-history|
-22. Permissions                                         |agentsdk-permissions|
+15. Permissions                                         |agentsdk-permissions|
   - Writing your own policy     |agentsdk-permissions-writing-your-own-policy|
   - The request                             |agentsdk-permissions-the-request|
   - Rules                                         |agentsdk-permissions-rules|
   - Asking the user                     |agentsdk-permissions-asking-the-user|
-23. File requests                                     |agentsdk-file-requests|
+16. File requests                                     |agentsdk-file-requests|
   - request.read_file               |agentsdk-file-requests-request.read_file|
   - request.write_file             |agentsdk-file-requests-request.write_file|
   - Rules                                       |agentsdk-file-requests-rules|
-24. ACP support                                         |agentsdk-acp-support|
-  - What a plugin can do           |agentsdk-acp-support-what-a-plugin-can-do|
-  - Methods                                     |agentsdk-acp-support-methods|
-25. Errors                                                   |agentsdk-errors|
+17. Errors                                                   |agentsdk-errors|
   - Setting up an adapter              |agentsdk-errors-setting-up-an-adapter|
   - Credentials                                  |agentsdk-errors-credentials|
   - HTTP adapters                              |agentsdk-errors-http-adapters|
   - ACP agents                                    |agentsdk-errors-acp-agents|
+  - Past sessions                              |agentsdk-errors-past-sessions|
   - Stopped replies                          |agentsdk-errors-stopped-replies|
   - Raised errors                              |agentsdk-errors-raised-errors|
   - In tests                                        |agentsdk-errors-in-tests|
-26. Test adapter                                       |agentsdk-test-adapter|
+18. Test adapter                                       |agentsdk-test-adapter|
   - Scripting replies                |agentsdk-test-adapter-scripting-replies|
   - Checking what your plugin sent |agentsdk-test-adapter-checking-what-your-plugin-sent|
   - Options                                    |agentsdk-test-adapter-options|
   - Testing a tool call            |agentsdk-test-adapter-testing-a-tool-call|
   - Testing a permission policy |agentsdk-test-adapter-testing-a-permission-policy|
   - Testing file handlers        |agentsdk-test-adapter-testing-file-handlers|
+  - Testing a resumed session |agentsdk-test-adapter-testing-a-resumed-session|
   - Testing the history            |agentsdk-test-adapter-testing-the-history|
   - What to cover                        |agentsdk-test-adapter-what-to-cover|
 
@@ -179,44 +140,12 @@ with the adapter your user picked, send it prompts, and the replies arrive in
 your handlers.
 
 
-WHY USE IT                                  *agentsdk-introduction-why-use-it*
-
-- The user sets up adapters and API keys once, and your plugin uses them by name
-- One API for HTTP and ACP. Code written against one works on the other
-- Replies stream into the same handlers, whether you stream or wait for the whole reply
-- The SDK keeps the conversation history
-- Tool calls and permission requests arrive as requests for your plugin to answer
-- A scripted test adapter, so your tests need no network or API keys
-
-
-WHAT YOU CAN BUILD                  *agentsdk-introduction-what-you-can-build*
-
-- A chat buffer that talks to Claude Code
-- An "explain this selection" command
-- A reviewer that comments on your current diff
-- A commit message writer
-
-
 WHAT IT ISN'T                            *agentsdk-introduction-what-it-isn't*
 
 The SDK is the connection layer only. Your plugin owns everything else:
 
 - **No UI.** Plugins own every buffer and window
 - **No agent loop.** Plugins decide what every tool call does and when to stop
-
-
-WHERE TO START                          *agentsdk-introduction-where-to-start*
-
-**Set up adapters**
-
-For users of a plugin built on AgentSDK. Configure (|agentsdk-adapters|) your
-adapters and API keys once, then check what's supported (|agentsdk-supported|).
-
-**Build a plugin**
-
-For plugin authors. Learn the core concepts (|agentsdk-core-concepts|), then
-give your coding agent one prompt in the quickstart (|agentsdk-quickstart|).
-The reference (|agentsdk-api|) lists every function, handler and field.
 
 
 ==============================================================================
@@ -274,10 +203,10 @@ ignore it. Not every model or adapter produces it.
 TOOL CALLS                                 *agentsdk-core-concepts-tool-calls*
 
 A tool call is the model asking to do something it can't do by itself, like
-read a file. Who runs the tool depends on the adapter:
+read a file. Who runs the tool depends on who the tool belongs to:
 
-- **HTTP:** your plugin runs the tool and sends the result back, and the model carries on with its answer
-- **ACP:** the agent runs its own tools, and your plugin follows along
+- **Your plugin's tools:** your plugin runs the tool and sends the result back, and the model carries on with its answer. Some agents can call these too
+- **An agent's own tools:** the agent runs the tool, and your plugin follows along
 
 See Tool calls (|agentsdk-tool-calls|).
 
@@ -309,25 +238,6 @@ model's API, or talk to an agent like Claude Code. AgentSDK handles both behind
 one API, so your plugin doesn't need to know which one the user picked.
 
 
-A SHORT HISTORY                          *agentsdk-transports-a-short-history*
-
-**HTTP APIs came first.** Your plugin sends the whole conversation to a
-provider like Anthropic, and the model streams back its reply. The model only
-answers. If it needs to read a file, it asks your plugin to run a tool and send
-back the result. Every request carries the full history, so the plugin keeps
-it.
-
-**Then came agents.** An agent like Claude Code runs as its own process. It
-keeps its own history, reads and writes files, and runs commands itself. Each
-editor had its own way to talk to each agent, until the Agent Client Protocol
-<https://agentclientprotocol.com> (ACP) gave them one. An editor starts the
-agent and talks to it over ACP, and the agent asks the editor for permission
-before it acts.
-
-The two work differently. An HTTP request is stateless and the plugin does the
-work. An agent is long-running and does the work itself.
-
-
 HOW AGENTSDK HANDLES BOTH      *agentsdk-transports-how-agentsdk-handles-both*
 
 Each adapter uses one of the two transports:
@@ -351,46 +261,52 @@ Some differences can't be hidden, because one side can't do what the other
 does. Where that happens, the call still works and does nothing, rather than
 raising an error.
 
-  -----------------------------------------------------------------------------
-                           HTTP                    ACP
-  ------------------------ ----------------------- ----------------------------
-  History                  The SDK owns it and     The agent owns it.
-                           sends it on every       session.messages is a record
-                           request                 of what the SDK saw, never
-                                                   sent back
+  ------------------------------------------------------------------------------------------------------------------
+                                                  HTTP                    ACP
+  ----------------------------------------------- ----------------------- ------------------------------------------
+  History                                         The SDK owns it and     The agent owns it. session.messages is a
+                                                  sends it on every       record of what the SDK saw, never sent
+                                                  request                 back
 
-  session:set_messages()   Replaces the history    Changes nothing and returns
-                           and returns true        false, err
+  session:set_messages()                          Replaces the history    Changes nothing and returns false, err
+                                                  and returns true        
 
-  system_prompt            The whole system prompt Added to the agent's own
-                                                   instructions
+  Past sessions                                   The SDK keeps the ones  The agent keeps its own
+  (|agentsdk-sessions-resuming-a-past-session|)   your plugin starts with 
+                                                  save = true             
 
-  tools                    Sent to the model with  Ignored. The agent has its
-                           every request           own tools
+  system_prompt                                   The whole system prompt Added to the agent's own instructions
 
-  Tool calls               needs_result = true.    needs_result = false. The
-                           Your plugin runs the    agent runs the tool, and
-                           tool and answers        data.respond() and
-                                                   data.fail() do nothing
+  tools                                           Sent to the model with  Offered alongside the agent's own tools.
+                                                  every request           Ignored by an agent that can't call them
+                                                                          (|agentsdk-tool-calls-on-an-acp-agent|)
 
-  data.name                The name from your      The agent's own name for the
-                           tool's definition       tool, or nil if it sends
-                                                   none. data.title is always
-                                                   there to show the user
+  Tool calls                                      needs_result = true.    The same for your plugin's tools. For the
+                                                  Your plugin runs the    agent's own, needs_result = false, and
+                                                  tool and answers        data.respond() and data.fail() do nothing
 
-  Files and commands       Only through your       The agent reads, writes and
-                           plugin's tools          runs commands itself, behind
-                                                   permission requests
-                                                   (|agentsdk-permissions|). It
-                                                   reads and writes through
-                                                   your plugin only with file
-                                                   handlers
-                                                   (|agentsdk-file-requests|)
+  data.name                                       The name from your      The same for your plugin's tools.
+                                                  tool's definition       Otherwise the agent's own name for the
+                                                                          tool, or nil if it sends none. Show the
+                                                                          user data.title for the agent's own tools
 
-  First reply              Sent straight away      Slower, as the SDK starts
-                                                   the agent's process on the
-                                                   first prompt
-  -----------------------------------------------------------------------------
+  Files and commands                              Only through your       The agent reads, writes and runs commands
+                                                  plugin's tools          itself, behind permission requests
+                                                                          (|agentsdk-permissions|). It reads and
+                                                                          writes through your plugin only with file
+                                                                          handlers (|agentsdk-file-requests|)
+
+  Subagents                                       None, so data.parent_id data.parent_id names the call that started
+                                                  is always nil           the subagent
+                                                                          (|agentsdk-tool-calls-on-an-acp-agent|),
+                                                                          when the agent reports it
+
+  usage.output_tokens                             Includes the model's    Can leave it out, as Gemini CLI does
+                                                  reasoning               
+
+  First reply                                     Sent straight away      Slower, as the SDK starts the agent's
+                                                                          process on the first prompt
+  ------------------------------------------------------------------------------------------------------------------
 
 AGENTS WORK FROM DISK ~
 
@@ -401,9 +317,9 @@ handlers (|agentsdk-file-requests|).
 
 AGENTSDK COVERS PART OF ACP ~
 
-Some of what an agent offers doesn't reach your plugin yet, such as its past
-sessions and its plan. See ACP support (|agentsdk-acp-support|) for the full
-list.
+Some of what an agent offers doesn't reach your plugin yet, such as its slash
+commands and its plan. See ACP support
+<https://agentsdk.olimorris.dev/reference/acp> for the full list.
 
 
 AN AGENT'S PROCESS CAN EXIT ~
@@ -427,8 +343,6 @@ adapters. Check `adapter.type` once the adapter is resolved:
       return vim.notify("your_plugin needs an ACP agent, like claude_code", vim.log.levels.ERROR)
     end
 <
-
-Follow one reply through the SDK in Handle a reply (|agentsdk-handle-a-reply|).
 
 
 ==============================================================================
@@ -496,8 +410,9 @@ to try it. Add one to your Neovim config:
 This one runs Claude Code. See Claude Code
 (|agentsdk-providers-and-agents-claude-code|) to install it and sign in, and
 Configure adapters (|agentsdk-adapters|) for every other option. Then build
-your first plugin with the quickstart (|agentsdk-quickstart|), or by hand with
-the chat plugin walkthrough (|agentsdk-build-a-chat-plugin|).
+your first plugin with the quickstart
+<https://agentsdk.olimorris.dev/build/quickstart>, or by hand with the chat
+plugin walkthrough <https://agentsdk.olimorris.dev/walkthroughs/chat-plugin>.
 
 
 ==============================================================================
@@ -540,9 +455,9 @@ should use:
     require("your_plugin").setup({ adapter = "anthropic" })
 <
 
-Your plugin takes that name and resolves it (|agentsdk-build-a-chat-plugin|)
-with `sdk.adapter()`. Another plugin can use the user's `claude_code` adapter
-at the same time.
+Your plugin takes that name and resolves it
+<https://agentsdk.olimorris.dev/walkthroughs/chat-plugin> with `sdk.adapter()`.
+Another plugin can use the user's `claude_code` adapter at the same time.
 
 The key is the user's name for the adapter. `base` names the built-in adapter
 it starts from, and the rest of the table overrides any part of it. A string,
@@ -1237,62 +1152,7 @@ See Errors (|agentsdk-errors-acp-agents|) for the rest.
 
 
 ==============================================================================
-7. Supported                                              *agentsdk-supported*
-
-AgentSDK ships one adapter per API format. Other providers extend one of those
-adapters, and any ACP agent extends `acp`.
-
-  -------------------------------------------------------------------------------------------------------------------
-  Name               Transport         Auth                      Setup
-  ------------------ ----------------- ------------------------- ----------------------------------------------------
-  openai             HTTP              OPENAI_API_KEY or         OpenAI (|agentsdk-providers-and-agents-openai|)
-                                       env.api_key               
-
-  openai_responses   HTTP              OPENAI_API_KEY or         OpenAI Responses
-                                       env.api_key               (|agentsdk-providers-and-agents-openai-responses|)
-
-  anthropic          HTTP              ANTHROPIC_API_KEY or      Anthropic
-                                       env.api_key               (|agentsdk-providers-and-agents-anthropic|)
-
-  gemini             HTTP              GEMINI_API_KEY or         Gemini (|agentsdk-providers-and-agents-gemini|)
-                                       env.api_key               
-
-  GitHub Copilot, a  HTTP              The copilot.vim or        GitHub Copilot
-  shipped extension                    copilot.lua token, or     (|agentsdk-providers-and-agents-github-copilot|)
-  of openai                            GITHUB_TOKEN in a         
-                                       Codespace                 
-
-  Ollama, a config   HTTP              None                      Ollama (|agentsdk-providers-and-agents-ollama|)
-  that extends                                                   
-  openai                                                         
-
-  OpenRouter, a      HTTP              env.api_key               OpenRouter
-  config that                                                    (|agentsdk-providers-and-agents-openrouter|)
-  extends openai                                                 
-
-  Claude Code        ACP               An existing login,        Claude Code
-                                       CLAUDE_CODE_OAUTH_TOKEN   (|agentsdk-providers-and-agents-claude-code|)
-                                       or ANTHROPIC_API_KEY      
-
-  Codex              ACP               An existing login,        Codex (|agentsdk-providers-and-agents-codex|)
-                                       CODEX_API_KEY or          
-                                       OPENAI_API_KEY, or a      
-                                       ChatGPT browser sign-in   
-
-  Gemini CLI         ACP               A Google login,           Gemini CLI
-                                       GEMINI_API_KEY or Vertex  (|agentsdk-providers-and-agents-gemini-cli|)
-                                       AI                        
-
-  Other ACP agents   ACP               An existing login, a      Other ACP agents
-                                       credential in env, or     (|agentsdk-providers-and-agents-other-acp-agents|)
-                                       defaults.auth_method      
-  -------------------------------------------------------------------------------------------------------------------
-A provider that accepts one of these API formats, like DeepSeek, extends that
-adapter. See other providers (|agentsdk-providers-and-agents-other-providers|).
-
-
-==============================================================================
-8. Write an adapter                                *agentsdk-write-an-adapter*
+7. Write an adapter                                *agentsdk-write-an-adapter*
 
 Most providers need no code. A URL, a key and a list of models are enough to
 extend a built-in adapter (|agentsdk-adapters-extending-an-adapter|). This page
@@ -1487,7 +1347,10 @@ It needs two fields:
                                       the first prompt
   -------------------------------------------------------------------------------------
 `model`, `models`, `parameters` and `capabilities` are optional, and work as
-they do on any other adapter.
+they do on any other adapter. So is `past_sessions(adapter)`, which returns the
+list for `sdk.past_sessions()` (|agentsdk-api-sessions|), or `nil, err`. It
+runs inside a `vim.async` task. With `type = "http"`, leave it out and the SDK
+saves and resumes sessions for you.
 
 This one repeats the prompt back:
 
@@ -1528,7 +1391,7 @@ read the response. Extending the nearest built-in adapter is less work.
 WHAT CONNECT RECEIVES ~
 
 `opts.adapter` is the resolved adapter. `opts` also holds the session's `mode`,
-`model`, `system_prompt` and `thought_level`. Its `file_requests` has
+`model`, `system_prompt`, `thought_level` and `tools`. Its `file_requests` has
 `read_file` and `write_file`, which are `true` when the plugin answers those
 file requests (|agentsdk-file-requests|).
 
@@ -1546,6 +1409,14 @@ THE CONNECTION ~
                                       opts.emit(event) for each part of
                                       the reply. Can return a function
                                       that stops the reply
+
+  connection:resume(opts)             Optional. Reopens the past session
+                                      opts.id. Call opts.emit(event) for
+                                      each part of the old conversation,
+                                      then emit done. With type = "http",
+                                      that event's messages is the
+                                      history to carry on from. Supply it
+                                      together with past_sessions
 
   connection:close()                  Ends the session. Stop any request
                                       still running
@@ -1581,6 +1452,10 @@ Every request ends in one `done` or one `error`. Before it, emit any of these:
   -----------------------------------------------------------------------
   type                                Fields
   ----------------------------------- -----------------------------------
+  prompt                              prompt. Only from
+                                      connection:resume(), for each of
+                                      the user's prompts
+
   text                                text
 
   reasoning                           text
@@ -1593,7 +1468,11 @@ Every request ends in one `done` or one `error`. Before it, emit any of these:
 
   tool_call                           id, name, arguments as a table.
                                       With type = "acp", also title, kind
-                                      and status, and name is optional
+                                      and status, and name is optional.
+                                      When the agent calls one of the
+                                      plugin's tools, add
+                                      respond(content) and fail(message)
+                                      functions
 
   tool_update                         id, status, output. Only with
                                       type = "acp", as the SDK sends it
@@ -1619,7 +1498,7 @@ answers them, the SDK calls `request` again with the results.
 
 
 ==============================================================================
-9. Parameters                                            *agentsdk-parameters*
+8. Parameters                                            *agentsdk-parameters*
 
 An adapter connects AgentSDK to a model or agent. An HTTP adapter like
 `anthropic`, `gemini` or `openai` calls a provider's API. The `acp` adapter
@@ -1705,7 +1584,7 @@ picked an ACP agent.
 
 
 ==============================================================================
-10. Credentials                                         *agentsdk-credentials*
+9. Credentials                                          *agentsdk-credentials*
 
 An API key shouldn't sit in your Neovim config, and a plugin shouldn't have to
 handle one. With AgentSDK, you say where each credential lives, once, in your
@@ -1831,7 +1710,7 @@ all.
 
 
 ==============================================================================
-11. Logging                                                 *agentsdk-logging*
+10. Logging                                                 *agentsdk-logging*
 
 AgentSDK logs with Neovim's |`vim.log`|, to `agentsdk.log` in `stdpath("log")`.
 By default it only writes warnings and errors, like a prompt that failed.
@@ -1902,1220 +1781,7 @@ plugin decides how to show them.
 
 
 ==============================================================================
-12. Quickstart                                           *agentsdk-quickstart*
-
-The quickest way to build on AgentSDK is to hand the docs to your coding agent
-and tell it what you want.
-
-
-SET UP AN ADAPTER TO DEVELOP WITH *agentsdk-quickstart-set-up-an-adapter-to-develop-with*
-
-Your plugin uses whichever adapter your user names, so you need one of your own
-to try it. See Installation
-(|agentsdk-installation-set-up-an-adapter-to-develop-with|).
-
-
-GIVE YOUR AGENT THIS PROMPT  *agentsdk-quickstart-give-your-agent-this-prompt*
-
-Paste it into Claude Code, or any coding agent:
-
->text
-    I want to build a Neovim plugin that talks to LLMs and agents using AgentSDK (https://github.com/olimorris/agentsdk.nvim).
-    
-    Read the full documentation at https://agentsdk.olimorris.dev/llms-full.txt before writing any code. Then:
-    
-    - Take an `adapter` option from the user, with no default. Resolve it with `sdk.adapter()` when a conversation starts
-    - Never configure adapters or credentials in the plugin
-    - Write the plugin so it works on HTTP adapters and ACP agents alike, with a permission handler for agents
-    - Test it with the scripted test adapter, so the tests need no network or API keys
-    
-    The plugin should:
-<
-
-
-DESCRIBE WHAT YOU WANT TO BUILD *agentsdk-quickstart-describe-what-you-want-to-build*
-
-Finish the prompt with what your plugin should do. For example:
-
-- Open a chat buffer, stream each reply into it, and let me stop a reply with `<C-c>`
-- Explain the visual selection in a floating window
-- Review my staged diff and list the problems in the quickfix list
-- Write a commit message from my staged changes
-
-
-TRY IT                                            *agentsdk-quickstart-try-it*
-
-Set up your plugin in your config with the adapter from the first step, then
-run it:
-
->lua
-    require("your_plugin").setup({ adapter = "claude_code" })
-<
-
-
-LEARN HOW IT WORKS                    *agentsdk-quickstart-learn-how-it-works*
-
-**Build a chat plugin ( |agentsdk-build-a-chat-plugin|)**
-
-Build a working chat plugin by hand in about 100 lines, one step at a time.
-
-**Build a code review plugin ( |agentsdk-build-a-code-review-plugin|)**
-
-Ask about a file or a selection before you review it, in 70 lines.
-
-**Core concepts ( |agentsdk-core-concepts|)**
-
-Adapters, sessions, streaming, reasoning, tool calls and permissions.
-
-
-==============================================================================
-13. Testing                                                 *agentsdk-testing*
-
-The test adapter (|agentsdk-test-adapter|) stands in for a provider or an
-agent, and replays the replies you script. Your plugin runs as it does for a
-user, with no network or API keys.
-
-These tests cover the chat plugin (|agentsdk-build-a-chat-plugin|) with
-mini.test <https://github.com/nvim-mini/mini.test>. They work the same way in
-any test runner.
-
-
-START YOUR PLUGIN ON A SCRIPT *agentsdk-testing-start-your-plugin-on-a-script*
-
-Add the test adapter through `agentsdk.setup()`, as a user would, then name it
-in your plugin's setup:
-
->lua
-    local T = MiniTest.new_set()
-    
-    local function open_chat(opts)
-      local scripted = require("agentsdk.test").adapter(opts)
-      require("agentsdk").setup({ adapters = { scripted = scripted } })
-      require("your_plugin").setup({ adapter = "scripted" })
-      vim.cmd("AgentChat")
-      return scripted
-    end
-    
-    local function send(prompt)
-      vim.api.nvim_buf_set_lines(0, -1, -1, false, { prompt })
-      vim.api.nvim_feedkeys(vim.keycode("<CR>"), "x", false)
-    end
-    
-    local function wait_for(text)
-      local found = vim.wait(1000, function()
-        local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
-        return table.concat(lines, "\n"):find(text, 1, true) ~= nil
-      end)
-      MiniTest.expect.equality(found, true)
-    end
-<
-
-Replies arrive on later ticks, so a test waits for what the user would see.
-
-
-TEST A REPLY AND A FAILURE       *agentsdk-testing-test-a-reply-and-a-failure*
-
->lua
-    T["shows the reply"] = function()
-      local scripted = open_chat({
-        replies = { { { type = "text", text = "Hello" }, { type = "done" } } },
-      })
-      send("Hi there")
-      wait_for("Hello")
-      MiniTest.expect.equality(scripted.requests[1].content[1].text, "Hi there")
-    end
-    
-    T["shows an error"] = function()
-      open_chat({ replies = { { { type = "error", message = "overloaded" } } } })
-      send("Hi there")
-      wait_for("**Error:** overloaded")
-    end
-<
-
-
-TEST THE PERMISSION POLICY       *agentsdk-testing-test-the-permission-policy*
-
-`type = "acp"` makes the test adapter an agent, so it can ask for permission:
-
->lua
-    T["rejects commands"] = function()
-      local scripted = open_chat({
-        type = "acp",
-        replies = {
-          {
-            {
-              type = "permission_request",
-              tool_call = { id = "1", title = "rm -rf build", kind = "execute" },
-              options = {
-                { id = "yes", name = "Allow", kind = "allow_once" },
-                { id = "no", name = "Reject", kind = "reject_once" },
-              },
-            },
-            { type = "text", text = "I couldn't run that" },
-            { type = "done" },
-          },
-        },
-      })
-      send("Clean the build")
-      wait_for("I couldn't run that")
-      MiniTest.expect.equality(scripted.responses, { "no" })
-    end
-    
-    return T
-<
-
-For tool calls, file handlers and every event a script can hold, see the test
-adapter reference (|agentsdk-test-adapter|).
-
-
-==============================================================================
-14. Integration checklist                     *agentsdk-integration-checklist*
-
-This checklist moves an existing plugin onto AgentSDK, one step at a time. Each
-step ends with a "done when" check. It's written so you can hand the page to
-your coding agent.
-
-Use only the API in the reference (|agentsdk-api|). When the plugin needs
-something the reference doesn't cover, stop and say what's missing, rather than
-reaching into the SDK's internals.
-
-
-MAP THE CONVERSATIONS   *agentsdk-integration-checklist-map-the-conversations*
-
-A **conversation** is one session's worth of back-and-forth with a model. It
-covers what starts it, where the reply is shown, what the user can do next, and
-what ends it. One float answering questions about a hunk is a conversation. A
-one-shot pass that parses a reply into data is another.
-
-Read the plugin and list every feature that talks, or will talk, to a model.
-For each, write down its conversation:
-
-- What starts it
-- Where the reply goes, and whether it streams or must arrive whole (because the plugin parses it)
-- Whether the user can ask a follow-up, or stop a reply
-- What ends it
-
-**Done when** every feature that talks to a model maps to a conversation with
-all four answered.
-
-
-ADD THE USER'S CONFIG   *agentsdk-integration-checklist-add-the-user's-config*
-
-Add one `adapter` option to the plugin's setup. It takes the adapter's name as
-a string, or a table with a name and a model:
-
->lua
-    require("your_plugin").setup({ adapter = "claude" })
-    require("your_plugin").setup({ adapter = { name = "claude", model = "claude-opus-5" } })
-<
-
-The name is the one the user gave the adapter in `agentsdk.setup()`. If
-conversations need different adapters, give each its own option with the same
-shape. In the plugin's README, show the user both forms and link to Configure
-adapters (|agentsdk-adapters|).
-
-`sdk.adapter()` takes only the name, so unpack the table
-(|agentsdk-adapters-choosing-a-model-in-a-plugin|) in your plugin.
-
-**Done when** setup accepts both forms, and the plugin's config holds nothing
-about credentials or providers.
-
-
-START EACH CONVERSATION *agentsdk-integration-checklist-start-each-conversation*
-
-When a conversation starts:
-
-1. Resolve the adapter with `sdk.adapter(name)`. If it returns `nil, err`, show `err` with `vim.notify` at `ERROR` and stop
-2. If the user set a model, check it with `adapter:has_model(model)` and warn if it returns `false`. Pass it to `sdk.session()` as `model`
-3. Turn off features the adapter can't support, using `adapter.capabilities`. `capabilities.reasoning` says whether the adapter can deliver reasoning, not whether the current model reasons
-4. Start a session with `sdk.session()`, with the session's handlers in `on`, and the conversation's tools (|agentsdk-tool-calls|) in `tools` if the model needs to call any
-
-Resolve the adapter when the conversation starts, not in the plugin's setup.
-The user may call `agentsdk.setup()` after the plugin's.
-
-Every session needs `text`, `done` and `error` handlers. The `error` handler
-returns early when `data.cancelled` is `true`. Every session also needs a
-permission policy (|agentsdk-permissions|), as any adapter the user picks can
-be an ACP agent.
-
-**Done when** every conversation from step 1 starts this way, and every session
-has `text`, `done`, `error` and `request.permission` handlers.
-
-
-PROMPT                                 *agentsdk-integration-checklist-prompt*
-
-- Send prompts with `session:prompt()`, or `session:ask()` inside a `vim.async` task when the code reads better top to bottom
-- Use `stream = false` for conversations that parse the reply
-- Keep the task `session:prompt()` returns, and close it from the conversation's stop action
-- Send one prompt at a time per session. Disable the plugin's "send" action until `done` or `error` arrives
-
-**Done when** every conversation from step 1 sends its prompts this way, and
-every one the user can stop is wired to close the task.
-
-
-CLOSE EACH CONVERSATION *agentsdk-integration-checklist-close-each-conversation*
-
-Call `session:close()` wherever a conversation ends: its window closes, its
-command finishes, or the plugin tears down.
-
-**Done when** every `sdk.session()` call has a matching `session:close()` on
-every path that ends the conversation.
-
-
-TEST                                     *agentsdk-integration-checklist-test*
-
-Write tests with the test adapter (|agentsdk-test-adapter|), added through
-`agentsdk.setup()` as a user would. For each conversation, cover:
-
-- A reply that streams and ends in `done`
-- A reply that ends in `error`
-- For each permission policy, one permission request the policy allows and one it rejects, checked through `scripted.responses`
-- For each conversation with tools, that `scripted.requests[1].tools` holds them, and a scripted `tool_call` the plugin answers
-
-**Done when** the tests pass with no network access and no API keys set.
-
-
-==============================================================================
-15. Build a chat plugin                         *agentsdk-build-a-chat-plugin*
-
-This page builds a chat plugin in 104 lines of Lua. `:AgentChat` opens a chat
-buffer. The user writes under `## You` and presses `<CR>`, and the reasoning
-and answer stream in. `<C-c>` stops a reply, and closing the window ends the
-chat.
-
-AgentSDK handles the adapter, credentials, history and transport. Your plugin
-owns the buffer, the keymaps and what it does with each reply.
-
-New to LLMs and agents? Read Core concepts (|agentsdk-core-concepts|) first.
-
-
-WHAT YOUR USER HAS ALREADY DONE *agentsdk-build-a-chat-plugin-what-your-user-has-already-done*
-
-Before your plugin runs, your user has installed AgentSDK and set up their
-adapters in their own config:
-
->lua
-    require("agentsdk").setup({
-      adapters = {
-        claude_code = {
-          base = "acp",
-          commands = { default = { "claude-agent-acp" } },
-          env = {
-            CLAUDE_CODE_OAUTH_TOKEN = "cmd:op read op://Private/Claude_Code/credential --no-newline",
-          },
-        },
-      },
-    })
-<
-
-`claude_code` is their name for the adapter. The token comes from their
-password manager. Your plugin never sees this config. It only asks for
-`claude_code` by name.
-
-To try your plugin yourself, add an adapter to your own config. See
-Installation (|agentsdk-installation-set-up-an-adapter-to-develop-with|).
-
-
-BUILD THE PLUGIN               *agentsdk-build-a-chat-plugin-build-the-plugin*
-
-Everything goes in one file, `lua/your_plugin.lua`.
-
-
-LET THE USER PICK AN ADAPTER ~
-
-Your plugin doesn't define or configure adapters. The user sets them up once in
-`agentsdk.setup()`, as above, and every plugin built on AgentSDK shares them.
-That way your plugin works with any adapter AgentSDK supports, HTTP or ACP, and
-never touches a credential.
-
-All your plugin needs is an `adapter` option for the user to name the one they
-want. It has no default, as your plugin can't know which adapters the user has
-set up:
-
->lua
-    local sdk = require("agentsdk")
-    
-    local M = {}
-    
-    local config = {}
-<
-
-The user then names their adapter when they set up your plugin:
-
->lua
-    require("your_plugin").setup({ adapter = "claude_code" })
-<
-
-`setup()` stores the option and adds the `:AgentChat` command. `:AgentChat
-other_adapter` opens a chat with any other adapter the user has set up:
-
->lua
-    function M.setup(opts)
-      config = vim.tbl_extend("force", config, opts or {})
-    
-      vim.api.nvim_create_user_command("AgentChat", function(args)
-        chat(args.args ~= "" and args.args or config.adapter)
-      end, { nargs = "?", desc = "Chat with an AgentSDK adapter" })
-    end
-<
-
-Link to Configure adapters (|agentsdk-adapters|) from your README so users know
-where to set them up.
-
-
-RESOLVE THE ADAPTER ~
-
-Your plugin holds the user's choice, if they made one: a name, or a table like
-`{ name = "claude_code", model = "opus" }` to pick a model
-(|agentsdk-adapters-choosing-a-model-in-a-plugin|) for your plugin alone.
-`sdk.adapter()` takes the name and turns it into the adapter itself: it looks
-the name up in the user's config and returns a copy your plugin can use. If the
-user hasn't set up an adapter by that name, it returns an error to show them:
-
->lua
-    local function chat(choice)
-      if not choice then
-        return vim.notify("your_plugin: set an adapter in setup(), or run :AgentChat {adapter}", vim.log.levels.ERROR)
-      end
-    
-      if type(choice) == "string" then
-        choice = { name = choice }
-      end
-      local adapter, err = sdk.adapter(choice.name)
-      if not adapter then
-        return vim.notify(err, vim.log.levels.ERROR)
-      end
-<
-
-Credentials aren't read yet. The SDK reads them on the first prompt, so the
-user's password manager only asks when it's needed. A missing or rejected key
-ends that prompt in an `error`.
-
-Resolve when a chat opens, not in your plugin's setup, as the user may call
-`agentsdk.setup()` after yours.
-
-
-OPEN A CHAT BUFFER ~
-
-AgentSDK has no UI, so the buffer is yours. This is plain Neovim: a markdown
-scratch buffer, an `append` that writes text at the end, and a `heading` that
-adds a heading once when the reply moves to a new part:
-
->lua
-    vim.cmd("vnew | setlocal buftype=nofile bufhidden=wipe filetype=markdown")
-    local buf = vim.api.nvim_get_current_buf()
-    
-    local section, task
-    
-    local function append(text)
-      local last = vim.api.nvim_buf_line_count(buf) - 1
-      local col = #vim.api.nvim_buf_get_lines(buf, last, last + 1, false)[1]
-      vim.api.nvim_buf_set_text(buf, last, col, last, col, vim.split(text, "\n", { plain = true }))
-      pcall(vim.api.nvim_win_set_cursor, vim.fn.bufwinid(buf), { vim.api.nvim_buf_line_count(buf), 0 })
-    end
-    
-    local function heading(text)
-      if section ~= text then
-        section = text
-        append((vim.api.nvim_buf_get_lines(buf, -2, -1, false)[1] == "" and "" or "\n\n") .. text .. "\n\n")
-      end
-    end
-<
-
-`task` will hold the reply in progress.
-
-
-START A SESSION ~
-
-A session (|agentsdk-sessions|) is one conversation. It keeps the history, so
-each prompt carries on from the last. One chat buffer is one session. Give it
-the adapter and your handlers, which run for every prompt in the session:
-
->lua
-    local session = sdk.session({
-      adapter = adapter,
-      model = choice.model,
-      on = {
-        reasoning = function(data)
-          heading("### Reasoning")
-          append(data.text)
-        end,
-        text = function(data)
-          heading("### Answer")
-          append(data.text)
-        end,
-        done = function()
-          task = nil
-          heading("## You")
-        end,
-        error = function(data)
-          task = nil
-          heading(data.cancelled and "_Stopped_" or ("**Error:** " .. data.message))
-          heading("## You")
-        end,
-        request = {
-          permission = sdk.permissions.allow({ "read", "search" }),
-        },
-      },
-    })
-<
-
-- `reasoning` runs for each piece of the model's reasoning (|agentsdk-core-concepts-reasoning|), if it produces any
-- `text` runs for each piece of the answer as it streams (|agentsdk-core-concepts-streaming|)
-- `done` runs once when the reply is complete
-- `error` runs instead of `done` when the prompt fails or is stopped
-- `request.permission` answers an agent that asks before it acts. This permission policy (|agentsdk-permissions|) allows it to read and search, and rejects the rest. An HTTP adapter never asks
-
-Every prompt ends in exactly one `done` or one `error`, so both clear `task`
-and add a new `## You` for the next prompt. Other handlers give you tool calls
-(|agentsdk-tool-calls|) and token usage. See every handler
-(|agentsdk-api-handlers|).
-
-`sdk.session()` returns straight away. Nothing is sent until the first prompt.
-
-
-SEND A PROMPT ~
-
-`<CR>` sends everything under the last `## You`:
-
->lua
-    local function send()
-      local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
-      local start = #lines
-      while lines[start] ~= "## You" do
-        start = start - 1
-      end
-      local prompt = vim.trim(table.concat(lines, "\n", start + 1))
-    
-      if prompt ~= "" and not task then
-        heading("## Agent")
-        task = session:prompt({ content = prompt })
-      end
-    end
-    
-    vim.keymap.set("n", "<CR>", send, { buffer = buf, desc = "Send the prompt" })
-<
-
-`session:prompt()` returns a task straight away, and the reply arrives in your
-handlers. The `not task` check skips a send while a reply is still streaming.
-
-
-STOP A REPLY ~
-
-Closing the task stops the reply:
-
->lua
-    vim.keymap.set("n", "<C-c>", function()
-      return task and task:close()
-    end, { buffer = buf, desc = "Stop the reply" })
-<
-
-A stopped prompt ends in `error` with `data.cancelled` set to `true`, so the
-chat shows `_Stopped_`. The unfinished reply isn't added to the history.
-
-
-CLOSE THE SESSION ~
-
-When the buffer goes, so does the conversation. For an ACP agent like
-`claude_code`, closing the session also stops the agent's process:
-
->lua
-    vim.api.nvim_create_autocmd("BufWipeout", {
-      buffer = buf,
-      callback = function()
-        session:close()
-      end,
-    })
-<
-
-Finally, `chat()` adds the first `## You` and starts insert mode, ready for the
-first prompt:
-
->lua
-      heading("## You")
-      vim.cmd.startinsert()
-    end
-<
-
-
-THE WHOLE PLUGIN               *agentsdk-build-a-chat-plugin-the-whole-plugin*
-
-**lua/your_plugin.lua**
-
->lua
-    local sdk = require("agentsdk")
-    
-    local M = {}
-    
-    local config = {}
-    
-    local function chat(choice)
-    if not choice then
-      return vim.notify("your_plugin: set an adapter in setup(), or run :AgentChat {adapter}", vim.log.levels.ERROR)
-    end
-    
-    if type(choice) == "string" then
-      choice = { name = choice }
-    end
-    local adapter, err = sdk.adapter(choice.name)
-    if not adapter then
-      return vim.notify(err, vim.log.levels.ERROR)
-    end
-    
-    vim.cmd("vnew | setlocal buftype=nofile bufhidden=wipe filetype=markdown")
-    local buf = vim.api.nvim_get_current_buf()
-    
-    local section, task
-    
-    local function append(text)
-      local last = vim.api.nvim_buf_line_count(buf) - 1
-      local col = #vim.api.nvim_buf_get_lines(buf, last, last + 1, false)[1]
-      vim.api.nvim_buf_set_text(buf, last, col, last, col, vim.split(text, "\n", { plain = true }))
-      pcall(vim.api.nvim_win_set_cursor, vim.fn.bufwinid(buf), { vim.api.nvim_buf_line_count(buf), 0 })
-    end
-    
-    local function heading(text)
-      if section ~= text then
-        section = text
-        append((vim.api.nvim_buf_get_lines(buf, -2, -1, false)[1] == "" and "" or "\n\n") .. text .. "\n\n")
-      end
-    end
-    
-    local session = sdk.session({
-      adapter = adapter,
-      model = choice.model,
-      on = {
-        reasoning = function(data)
-          heading("### Reasoning")
-          append(data.text)
-        end,
-        text = function(data)
-          heading("### Answer")
-          append(data.text)
-        end,
-        done = function()
-          task = nil
-          heading("## You")
-        end,
-        error = function(data)
-          task = nil
-          heading(data.cancelled and "_Stopped_" or ("**Error:** " .. data.message))
-          heading("## You")
-        end,
-        request = {
-          permission = sdk.permissions.allow({ "read", "search" }),
-        },
-      },
-    })
-    
-    local function send()
-      local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
-      local start = #lines
-      while lines[start] ~= "## You" do
-        start = start - 1
-      end
-      local prompt = vim.trim(table.concat(lines, "\n", start + 1))
-    
-      if prompt ~= "" and not task then
-        heading("## Agent")
-        task = session:prompt({ content = prompt })
-      end
-    end
-    
-    vim.keymap.set("n", "<CR>", send, { buffer = buf, desc = "Send the prompt" })
-    vim.keymap.set("n", "<C-c>", function()
-      return task and task:close()
-    end, { buffer = buf, desc = "Stop the reply" })
-    
-    vim.api.nvim_create_autocmd("BufWipeout", {
-      buffer = buf,
-      callback = function()
-        session:close()
-      end,
-    })
-    
-    heading("## You")
-    vim.cmd.startinsert()
-    end
-    
-    function M.setup(opts)
-    config = vim.tbl_extend("force", config, opts or {})
-    
-    vim.api.nvim_create_user_command("AgentChat", function(args)
-      chat(args.args ~= "" and args.args or config.adapter)
-    end, { nargs = "?", desc = "Chat with an AgentSDK adapter" })
-    end
-    
-    return M
-<
-
-
-TRY IT                                   *agentsdk-build-a-chat-plugin-try-it*
-
-Set up your plugin in your config, after `agentsdk.setup()`:
-
->lua
-    require("your_plugin").setup({ adapter = "claude_code" })
-<
-
-Run `:AgentChat`, write a question under `## You`, then press `<Esc>` and
-`<CR>` to send it.
-
-**Note:**
-
-This chat rejects every request the agent makes to edit files or run commands.
-To allow more, change its permission policy (|agentsdk-permissions|).
-
-
-NEXT STEPS                           *agentsdk-build-a-chat-plugin-next-steps*
-
-**Permissions ( |agentsdk-permissions|)**
-
-Let the agent edit files, or ask the user each time.
-
-**Sessions and prompts ( |agentsdk-sessions|)**
-
-Wait for a reply in a task, pick a model and read the history.
-
-
-==============================================================================
-16. Build a code review plugin           *agentsdk-build-a-code-review-plugin*
-
-An agent has just written a new file. Before you can review it, you need to
-understand it. This page builds that first part of a code review in 70 lines of
-Lua.
-
-The user opens the file and asks about it:
-
-- `:Explain` explains the whole file
-- `:'<,'>Explain` explains the selected lines
-- `:Explain why is this a weak table?` asks a question of their own, about the file or the selection
-
-The answers stream into a split next to the code. The user can ask follow-up
-questions, and can move to another file and back without losing the
-conversation.
-
-In this plugin, a **review** is the conversation about one file. It's made up
-of a session, which talks to the model or agent, and a buffer, which shows the
-answers.
-
-AgentSDK handles the adapter, credentials, history and transport. Your plugin
-owns the command, the split and what goes in each prompt.
-
-New to LLMs and agents? Read Core concepts (|agentsdk-core-concepts|) first. To
-try the plugin yourself, you need an adapter in your own config. See
-Installation (|agentsdk-installation-set-up-an-adapter-to-develop-with|).
-
-
-BUILD THE PLUGIN        *agentsdk-build-a-code-review-plugin-build-the-plugin*
-
-Everything goes in one file, `lua/your_plugin.lua`.
-
-
-KEEP A REVIEW FOR EACH FILE ~
-
-A user reads several files in a code review, and often goes back to one. To
-pick up where they left off, the plugin needs to remember the review for each
-file.
-
-`reviews` stores them by the file's buffer number. `win` is the split, which
-every review shares so that the screen doesn't fill up with windows:
-
->lua
-    local sdk = require("agentsdk")
-    
-    local M = {}
-    
-    local config = {}
-    local reviews = {}
-    local win
-<
-
-
-CREATE A BUFFER FOR THE ANSWERS ~
-
-AgentSDK has no UI, so the plugin needs somewhere to put the answers. Each
-review gets a buffer of its own, which keeps the answers about one file apart
-from the next.
-
-An answer arrives in small pieces as the model writes it. `append` adds each
-piece to the end of the buffer:
-
->lua
-    local function start()
-      local buf = vim.api.nvim_create_buf(false, true)
-      vim.bo[buf].filetype = "markdown"
-    
-      local function append(text)
-        vim.api.nvim_buf_set_text(buf, -1, -1, -1, -1, vim.split(text, "\n", { plain = true }))
-      end
-<
-
-The buffer is markdown, as that's how most models format their answers.
-
-
-START A SESSION ~
-
-A session (|agentsdk-sessions|) is one conversation with a model or agent, and
-it keeps the history. Each review has its own. This allows you to send
-follow-up questions, such as "why is this needed?"
-
-The session takes the adapter the user chose, instructions for the model, and
-handlers that run as the reply arrives:
-
->lua
-      local session = sdk.session({
-        adapter = assert(sdk.adapter(config.adapter)),
-        system_prompt = "You explain code to a developer who is reading it for the first time. Be brief.",
-        on = {
-          text = function(data)
-            append(data.text)
-          end,
-          done = function()
-            append("\n\n")
-          end,
-          error = function(data)
-            append("\n\n")
-            vim.notify(data.message, vim.log.levels.ERROR)
-          end,
-          request = {
-            permission = sdk.permissions.allow({ "read", "search" }),
-          },
-        },
-      })
-    
-      return { append = append, buf = buf, session = session }
-    end
-<
-
-- `adapter` is the user's adapter, looked up by name. If they haven't set one up by that name, `assert` raises the SDK's error
-- `system_prompt` tells the model what its job is, for every prompt in the session
-- `text` runs for each piece of the answer as it streams (|agentsdk-core-concepts-streaming|)
-- `done` runs once the answer is complete, and leaves a gap before the next one
-- `error` runs instead of `done` if the prompt fails. This plugin shows the message as a notification
-- `request.permission` answers an agent that asks before it acts. Explaining code never needs to change it, so this permission policy (|agentsdk-permissions|) allows reading and searching, and rejects the rest
-
-Nothing is sent yet. That happens on the first prompt.
-
-
-START OR RESUME A REVIEW ~
-
-`explain()` runs each time the user runs `:Explain`. First, it needs the review
-for the file they're in.
-
-If they've asked about this file before, it carries on with the same review, so
-the model still knows what was said. If not, it starts one:
-
->lua
-    local function explain(args)
-      local file = vim.api.nvim_get_current_buf()
-      reviews[file] = reviews[file] or start()
-      local review = reviews[file]
-<
-
-
-CREATE THE SPLIT ~
-
-To display the output, the plugin streams it into a split. The user can then
-read the answer and the code side by side.
-
-The first `:Explain` creates the split. Later ones reuse it, and swap in the
-buffer for the current file's review:
-
->lua
-      if not (win and vim.api.nvim_win_is_valid(win)) then
-        win = vim.api.nvim_open_win(review.buf, false, { split = "right" })
-        vim.wo[win].wrap = true
-      end
-      vim.api.nvim_win_set_buf(win, review.buf)
-<
-
-The `false` in `nvim_open_win()` keeps the user in their file, so they can
-carry on reading or select the next lines to ask about. `wrap` keeps long lines
-of the answer in view.
-
-
-COLLECT THE QUESTION AND THE CODE ~
-
-A model can't see what's open in Neovim, so the prompt has to include the code.
-It also needs a question, and falls back to a default if the user didn't type
-one.
-
-Neovim gives the command a range of lines. That's the selection, or the whole
-file if there isn't one, so the same code handles both:
-
->lua
-      local question = args.args ~= "" and args.args or "Explain what this code does"
-      local source = ("%s, lines %d-%d"):format(vim.fn.expand("%:."), args.line1, args.line2)
-      local code = table.concat(vim.api.nvim_buf_get_lines(file, args.line1 - 1, args.line2, false), "\n")
-<
-
-`source` is the file's path and the line numbers. An agent can use them to find
-the code in the project and read what's around it.
-
-
-SEND THE PROMPT ~
-
-The split builds up several answers over a review, so each one needs its
-question above it. The plugin adds the question as a heading, then scrolls it
-to the top of the split to leave room for the answer.
-
-Then it sends the question and the code:
-
->lua
-      review.append("## " .. question .. "\n\n")
-      vim.fn.win_execute(win, "normal! Gkkzt")
-      review.session:prompt({ content = ("%s\n\n%s:\n\n%s"):format(question, source, code) })
-    end
-<
-
-`session:prompt()` returns straight away, so the user can keep working. The
-answer arrives in the handlers from the session.
-
-
-ADD THE COMMAND ~
-
-Last, the user needs a way to choose an adapter and run the plugin. `setup()`
-stores their options and creates `:Explain`:
-
->lua
-    function M.setup(opts)
-      config = vim.tbl_extend("force", config, opts or {})
-    
-      vim.api.nvim_create_user_command("Explain", explain, {
-        nargs = "*",
-        range = "%",
-        desc = "Explain the file or the selected lines",
-      })
-    end
-    
-    return M
-<
-
-- `nargs = "*"` lets the user type a question after the command, or leave it out
-- `range = "%"` lets them select lines first, and uses the whole file if they don't
-
-There's no cleanup to write, as AgentSDK closes every session when Neovim
-exits.
-
-
-THE WHOLE PLUGIN        *agentsdk-build-a-code-review-plugin-the-whole-plugin*
-
-**lua/your_plugin.lua**
-
->lua
-    local sdk = require("agentsdk")
-    
-    local M = {}
-    
-    local config = {}
-    local reviews = {}
-    local win
-    
-    local function start()
-    local buf = vim.api.nvim_create_buf(false, true)
-    vim.bo[buf].filetype = "markdown"
-    
-    local function append(text)
-      vim.api.nvim_buf_set_text(buf, -1, -1, -1, -1, vim.split(text, "\n", { plain = true }))
-    end
-    
-    local session = sdk.session({
-      adapter = assert(sdk.adapter(config.adapter)),
-      system_prompt = "You explain code to a developer who is reading it for the first time. Be brief.",
-      on = {
-        text = function(data)
-          append(data.text)
-        end,
-        done = function()
-          append("\n\n")
-        end,
-        error = function(data)
-          append("\n\n")
-          vim.notify(data.message, vim.log.levels.ERROR)
-        end,
-        request = {
-          permission = sdk.permissions.allow({ "read", "search" }),
-        },
-      },
-    })
-    
-    return { append = append, buf = buf, session = session }
-    end
-    
-    local function explain(args)
-    local file = vim.api.nvim_get_current_buf()
-    reviews[file] = reviews[file] or start()
-    local review = reviews[file]
-    
-    if not (win and vim.api.nvim_win_is_valid(win)) then
-      win = vim.api.nvim_open_win(review.buf, false, { split = "right" })
-      vim.wo[win].wrap = true
-    end
-    vim.api.nvim_win_set_buf(win, review.buf)
-    
-    local question = args.args ~= "" and args.args or "Explain what this code does"
-    local source = ("%s, lines %d-%d"):format(vim.fn.expand("%:."), args.line1, args.line2)
-    local code = table.concat(vim.api.nvim_buf_get_lines(file, args.line1 - 1, args.line2, false), "\n")
-    
-    review.append("## " .. question .. "\n\n")
-    vim.fn.win_execute(win, "normal! Gkkzt")
-    review.session:prompt({ content = ("%s\n\n%s:\n\n%s"):format(question, source, code) })
-    end
-    
-    function M.setup(opts)
-    config = vim.tbl_extend("force", config, opts or {})
-    
-    vim.api.nvim_create_user_command("Explain", explain, {
-      nargs = "*",
-      range = "%",
-      desc = "Explain the file or the selected lines",
-    })
-    end
-    
-    return M
-<
-
-
-TRY IT                            *agentsdk-build-a-code-review-plugin-try-it*
-
-Set up your plugin in your config, after `agentsdk.setup()`:
-
->lua
-    require("your_plugin").setup({ adapter = "claude_code" })
-<
-
-1. Open a file and run `:Explain`
-2. Select a few lines, press `:` and type `Explain what does this do?`. Neovim adds the `'<,'>` for you
-3. Ask a follow-up question, such as `:Explain why is this needed?`
-
-**Note:**
-
-With a selection, the plugin sends only those lines. An agent can read the rest
-of the file itself. A model over HTTP sees only what you've sent it in this
-session, so run `:Explain` on the whole file first.
-
-
-WHAT'S LEFT OUT          *agentsdk-build-a-code-review-plugin-what's-left-out*
-
-To stay short, this plugin leaves out a few things yours may want:
-
-- **Asking during a reply:** a second `:Explain` on the same file raises an error until the first one ends. See Sending a prompt (|agentsdk-sessions-sending-a-prompt|)
-- **Stopping a reply:** keep the task that `session:prompt()` returns, and close it (|agentsdk-sessions-stopping-a-reply|)
-- **Ending a review early:** with an agent, each review keeps a process running until Neovim exits. Call `session:close()` (|agentsdk-sessions-closing|) when the user is done with the file
-
-
-NEXT STEPS                    *agentsdk-build-a-code-review-plugin-next-steps*
-
-**Build a chat plugin ( |agentsdk-build-a-chat-plugin|)**
-
-Show reasoning, stop a reply and let the user write in the buffer.
-
-**Test your plugin ( |agentsdk-testing|)**
-
-Script replies, with no network or API keys.
-
-
-==============================================================================
-17. Handle a reply                                   *agentsdk-handle-a-reply*
-
-This page writes the handlers for one reply and follows a prompt through them.
-The model thinks, starts its answer, reads a file, then finishes the answer.
-The handlers run the same way whichever adapter the user picked. Where the
-transport (|agentsdk-transports|) changes what's inside a call, the page says
-so.
-
-
-YOUR PLUGIN'S HANDLERS        *agentsdk-handle-a-reply-your-plugin's-handlers*
-
->lua
-    local session = sdk.session({
-      adapter = adapter,
-      on = {
-        reasoning = function(data)
-          append(reasoning_buf, data.text)
-        end,
-        text = function(data)
-          append(answer_buf, data.text)
-        end,
-        tool_update = function(data)
-          set_status(data.id, data.status)
-        end,
-        done = function(data)
-          vim.bo[answer_buf].modifiable = false
-        end,
-        error = function(data)
-          vim.notify(data.message, vim.log.levels.ERROR)
-        end,
-        request = {
-          tool_call = function(data)
-            if data.needs_result then
-              data.respond(read_file(data.arguments.path))
-            end
-          end,
-          permission = function(data)
-            local allowed = data.tool_call.kind == "read"
-            for _, option in ipairs(data.options) do
-              if option.kind == (allowed and "allow_once" or "reject_once") then
-                return data.respond(option.id)
-              end
-            end
-            data.respond(nil)
-          end,
-        },
-      },
-    })
-    
-    session:prompt({ content = "Why was the nil check moved?" })
-<
-
-`append`, `set_status` and `read_file` are your plugin's own functions.
-
-
-WHAT YOUR HANDLERS RECEIVE *agentsdk-handle-a-reply-what-your-handlers-receive*
-
-In order, with the `data` each handler is called with.
-
-
-THE REASONING STREAMS IN ~
-
->lua
-    on.reasoning({ type = "reasoning", text = "The nil check moved " })
-    on.reasoning({ type = "reasoning", text = "above the loop, so..." })
-<
-
-Not every model reasons. When one doesn't, this handler never runs.
-
-
-THE ANSWER STARTS ~
-
->lua
-    on.text({ type = "text", text = "I'll read the file " })
-    on.text({ type = "text", text = "to check." })
-<
-
-`reasoning` and `text` arrive in pieces as they stream. With `stream = false`,
-they arrive once each, with the whole text.
-
-
-THE MODEL WANTS TO READ A FILE ~
-
->lua
-    on.request.tool_call({
-      type = "tool_call",
-      id = "toolu_01A",
-      name = "read_file",
-      arguments = { path = "lua/foo.lua" },
-      needs_result = true,
-      respond = function(content) end,
-      fail = function(message) end,
-    })
-<
-
-The reply waits here until the call is answered.
-
-- **HTTP model:** `needs_result` is `true`, so your plugin runs the tool and calls `data.respond()`
-- **Agent:** `needs_result` is `false`, as the agent runs the tool itself. `data.name` is the agent's own name for the tool, if it sends one, and `data.title` and `data.kind` describe the call. The agent then asks permission:
-
->lua
-    on.request.permission({
-      type = "permission_request",
-      tool_call = { id = "toolu_01A", title = "Read lua/foo.lua", kind = "read" },
-      options = {
-        { id = "allow", name = "Allow", kind = "allow_once" },
-        { id = "reject", name = "Reject", kind = "reject_once" },
-      },
-      respond = function(option_id) end,
-    })
-<
-
-Your handlers above cover both, so the plugin works whichever adapter the user
-picked.
-
-
-THE TOOL FINISHES ~
-
->lua
-    on.tool_update({ type = "tool_update", id = "toolu_01A", status = "completed", output = "local M = {}\n..." })
-<
-
-On an agent, `output` is whatever the agent reports, so its shape varies by
-tool.
-
-
-THE ANSWER FINISHES ~
-
->lua
-    on.text({ type = "text", text = "It moved because..." })
-    on.usage({ type = "usage", input_tokens = 2600, output_tokens = 125 })
-    on.done(data)
-<
-
-`usage` arrives with the final token counts. Every prompt ends in exactly one
-`done` or one `error`.
-
-
-WHAT DONE RECEIVES                *agentsdk-handle-a-reply-what-done-receives*
-
-The whole reply:
-
->lua
-    data = {
-      text = "I'll read the file to check.It moved because...",
-      reasoning = "The nil check moved above the loop, so...",
-      tool_calls = {
-        {
-          id = "toolu_01A",
-          name = "read_file",
-          arguments = { path = "lua/foo.lua" },
-          status = "completed",
-          output = "local M = {}\n...",
-        },
-      },
-      usage = { input_tokens = 2600, output_tokens = 125 },
-    }
-<
-
-- `text` and `reasoning` join every piece exactly as received
-- `tool_calls` carry the latest `status` and `output` from `tool_update`
-- `usage` adds up every request the prompt made
-
-
-WHAT THE HISTORY HOLDS        *agentsdk-handle-a-reply-what-the-history-holds*
-
-Every step, with each tool call paired to its result:
-
->lua
-    session.messages = {
-      { role = "user", content = "Why was the nil check moved?" },
-      {
-        role = "llm",
-        content = "I'll read the file to check.",
-        reasoning = { content = "The nil check moved above the loop, so..." },
-        tools = {
-          calls = {
-            {
-              id = "toolu_01A",
-              type = "function",
-              ["function"] = { name = "read_file", arguments = '{"path":"lua/foo.lua"}' },
-            },
-          },
-        },
-      },
-      { role = "tool", content = "local M = {}\n...", tools = { call_id = "toolu_01A" } },
-      { role = "llm", content = "It moved because..." },
-    }
-<
-
-It uses CodeCompanion's <https://github.com/olimorris/codecompanion.nvim>
-message format, whatever the adapter. On an HTTP model, the SDK sends it back
-on every request. An agent keeps its own history, so there `session.messages`
-is only a record of what the SDK saw. It holds the agent's tool calls, but not
-their results.
-
-
-==============================================================================
-18. API                                                         *agentsdk-api*
+11. API                                                         *agentsdk-api*
 
 The full public API of AgentSDK. Plugins use only what's on this page.
 
@@ -3182,15 +1848,19 @@ send none. It's `false` on `openai`, as Chat Completions has no standard field
 for reasoning. An extension that reads a provider's own field sets it to `true`
 (|agentsdk-write-an-adapter-say-what-the-adapter-supports|).
 
-`capabilities.tools` is `false` on an ACP agent, which runs its own tools.
+`capabilities.tools` is `true` when the adapter's model can call your plugin's
+tools. For an ACP agent, it's `false` until the first prompt has started the
+agent, and stays `false` if the agent can't call them
+(|agentsdk-tool-calls-on-an-acp-agent|).
 
 `capabilities.models` is empty until the SDK knows the models. For an ACP
 agent, that's once a session has started. An HTTP adapter lists the models in
 its config. `openai` replaces that list with the endpoint's models on the
 session's first prompt, and so does an adapter that extends it without its own
-`models`. If that request fails, the list stays as it was. `has_model()` never
-returns `false` for a model it can't check yet, so a plugin never warns the
-user wrongly.
+`models`. The new list lands on the adapter object you passed to
+`sdk.session()`. If that request fails, the list stays as it was. `has_model()`
+never returns `false` for a model it can't check yet, so a plugin never warns
+the user wrongly.
 
 
 SESSIONS                                               *agentsdk-api-sessions*
@@ -3201,6 +1871,7 @@ SESSIONS                                               *agentsdk-api-sessions*
       mode = "plan", -- optional, ACP agents only
       model = "claude-opus-5", -- optional, nil keeps the user's default
       on = { ... }, -- handlers for every prompt in the session
+      save = true, -- optional, saves an HTTP session so it can be resumed. An ACP agent saves its own
       system_prompt = "...", -- optional
       thought_level = "high", -- optional, see /configure/parameters
       tools = { ... }, -- optional, the tools the model can call, see /reference/tool-calls
@@ -3218,6 +1889,11 @@ SESSIONS                                               *agentsdk-api-sessions*
 
   session:ask(opts)                   The same, inside a vim.async task.
                                       Returns reply, err
+
+  session:resume(opts)                Reopens a past session
+                                      (|agentsdk-api-sessions|) and
+                                      returns a vim.async task. Only in a
+                                      session that hasn't started
 
   session:close()                     Stops any reply in progress and
                                       ends the session. For ACP, stops
@@ -3253,6 +1929,33 @@ SESSIONS                                               *agentsdk-api-sessions*
 - `on`: handlers (|agentsdk-api-handlers|) for this prompt only. Each replaces the session's handler of the same name
 
 
+PAST SESSIONS ~
+
+`sdk.past_sessions(adapter)` lists the past sessions from Neovim's current
+directory, at most 500. Call it inside a `vim.async` task. On HTTP, they're the
+ones saved with `save = true`, newest first. On ACP, they're the ones the agent
+kept, in its own order. The SDK starts the agent to ask it, then stops it. An
+agent that can't list them returns `nil, err`.
+
+  -----------------------------------------------------------------------
+  Field                               
+  ----------------------------------- -----------------------------------
+  id                                  Identifies the past session. Not
+                                      the same as session.id
+
+  title                               The agent's title for it, or on
+                                      HTTP the first line of its first
+                                      prompt. Can be nil
+
+  updated_at                          When it was last used, as an ISO
+                                      8601 timestamp, or nil
+  -----------------------------------------------------------------------
+`session:resume({ id = id, on = { ... } })` reopens one. The old conversation
+arrives in your handlers and ends in one `done` or one `error`. `on` works as
+it does in a prompt. See Resuming a past session
+(|agentsdk-sessions-resuming-a-past-session|).
+
+
 HANDLERS                                               *agentsdk-api-handlers*
 
 Handlers go in `on`, for every prompt in a session, or in a prompt's `opts.on`,
@@ -3261,6 +1964,7 @@ ideas? See Core concepts (|agentsdk-core-concepts|).
 
 >lua
     on = {
+      prompt = function(data) end,
       text = function(data) end,
       reasoning = function(data) end,
       usage = function(data) end,
@@ -3279,6 +1983,15 @@ ideas? See Core concepts (|agentsdk-core-concepts|).
 The handlers under `on.request` ask your plugin for something, and the reply
 waits until the handler answers. The rest only tell your plugin something.
 
+
+PROMPT ~
+
+A prompt the user sent in a past session, while it resumes
+(|agentsdk-api-sessions|). It never runs for a prompt your plugin sends.
+
+  Field         
+  ------------- -------------------
+  data.prompt   The prompt's text
 
 TEXT ~
 
@@ -3380,6 +2093,7 @@ each message means.
   data.message     What went wrong
   data.cancelled   true when your plugin or the agent stopped the reply
   data.prompt      The content passed to session:prompt()
+  data.retry       The content to pass to session:prompt() to try again
 
 REQUEST.TOOL_CALL ~
 
@@ -3397,7 +2111,10 @@ The model asks your plugin to run a tool. See Tool calls
 
   data.arguments                      The tool's arguments
 
-  data.needs_result                   true when your plugin must answer
+  data.needs_result                   true when your plugin must answer.
+                                      Always false while a session
+                                      resumes, as the tool has already
+                                      run
 
   data.respond(content)               Answers with the tool's result
 
@@ -3459,7 +2176,7 @@ RULES                                                     *agentsdk-api-rules*
 - Every prompt ends with exactly one `done` or one `error`
 - Stopping a reply ends the prompt with an `error` whose `cancelled` is `true`
 - A prompt that ends in `error` keeps its finished tool calls in the history, along with the prompt, and drops the unfinished reply. If no tool call finished, it adds nothing. `data.retry` holds the `content` to pass to `session:prompt()` to try again, and `data.prompt` holds the original prompt, to return to the user
-- Calling `session:prompt()`, `session:ask()` or `session:set_messages()` while a reply is in progress raises an error. So does prompting a closed session
+- Calling `session:prompt()`, `session:ask()`, `session:resume()` or `session:set_messages()` while a reply is in progress raises an error. So does prompting a closed session
 - An `on.request.permission` handler must call `data.respond()`. The agent waits until it does. `data.respond(nil)` cancels
 - Without an `on.request.permission` handler, the SDK picks the agent's reject option, or cancels the request when the agent offers none
 - An `on.request.tool_call` handler must call `data.respond()` or `data.fail()` when `data.needs_result` is `true`. The prompt carries on once every call is answered, and ends in one `done`. Without one, the SDK fails every call
@@ -3488,7 +2205,7 @@ responded with, in order, with `vim.NIL` for a cancel. See Test adapter
 
 
 ==============================================================================
-19. Sessions                                               *agentsdk-sessions*
+12. Sessions                                               *agentsdk-sessions*
 
 A session is one conversation with a model or agent. You give it an adapter and
 your handlers, then send it prompts. The SDK keeps the history, so each prompt
@@ -3500,6 +2217,7 @@ carries on from the last.
       mode = "plan", -- optional, ACP agents only
       model = "claude-opus-5-5", -- optional, nil keeps the user's default
       on = { ... },
+      save = true, -- optional, so the user can resume it later
       system_prompt = "You review code. Be brief.", -- optional
       thought_level = "high", -- optional
       tools = { ... }, -- optional
@@ -3692,8 +2410,32 @@ Start a new session to carry on.
 
 HISTORY                                            *agentsdk-sessions-history*
 
-`session.messages` holds the conversation, read-only. Replace it with
-`session:set_messages()`:
+`session.messages` holds the conversation, read-only. Each tool call is paired
+with its result:
+
+>lua
+    session.messages = {
+      { role = "user", content = "Why was the nil check moved?" },
+      {
+        role = "llm",
+        content = "I'll read the file to check.",
+        reasoning = { content = "The nil check moved above the loop, so..." },
+        tools = {
+          calls = {
+            {
+              id = "toolu_01A",
+              type = "function",
+              ["function"] = { name = "read_file", arguments = '{"path":"lua/foo.lua"}' },
+            },
+          },
+        },
+      },
+      { role = "tool", content = "local M = {}\n...", tools = { call_id = "toolu_01A" } },
+      { role = "llm", content = "It moved because..." },
+    }
+<
+
+Replace it with `session:set_messages()`:
 
 >lua
     local messages = vim.deepcopy(session.messages)
@@ -3708,8 +2450,88 @@ that ends in `error` adds only its finished tool calls. See Failed prompts
 (|agentsdk-sessions-failed-prompts|).
 
 On an ACP agent, the agent keeps its own history. `session.messages` is only a
-record of what the SDK saw, and `session:set_messages()` changes nothing and
-returns `false, err`.
+record of what the SDK saw, without the results of tool calls, and
+`session:set_messages()` changes nothing and returns `false, err`.
+
+
+RESUMING A PAST SESSION            *agentsdk-sessions-resuming-a-past-session*
+
+To let your user go back to an old conversation, list the past sessions, let
+them pick, then resume their choice in a new session. It works the same on HTTP
+and ACP.
+
+First, ask for your sessions to be saved. Agents like Claude Code keep their
+own, but an HTTP provider keeps nothing, so the SDK saves those for you when
+you set `save`:
+
+>lua
+    local session = sdk.session({ adapter = adapter, on = handlers, save = true })
+<
+
+Then offer them. `sdk.past_sessions(adapter)` lists the ones from Neovim's
+current directory. Call it inside a `vim.async` task:
+
+>lua
+    vim.async.run(function()
+      local past, err = sdk.past_sessions(adapter)
+      if not past or #past == 0 then
+        return vim.notify(err or "No past sessions", vim.log.levels.WARN)
+      end
+    
+      vim.ui.select(past, {
+        prompt = "Resume a session",
+        format_item = function(item)
+          return item.title or item.id
+        end,
+      }, function(choice)
+        if choice then
+          session = sdk.session({ adapter = adapter, on = handlers, save = true })
+          session:resume({ id = choice.id })
+        end
+      end)
+    end)
+<
+
+`handlers` is the same table your plugin gives any other session. The old
+conversation arrives in it, in order, so your plugin shows it the way it shows
+a new one:
+
+- `prompt` gets each prompt the user sent, in `data.prompt`. It runs only while a session resumes, so add it to your handlers to show the user's side of the conversation
+- `text`, `reasoning`, `request.tool_call` and `tool_update` get the other side
+- `done` runs once, when the whole conversation has arrived. It receives the last reply
+
+The tool calls in it have already run, so `data.needs_result` is `false` on
+every one, even over HTTP. Check it before your handler runs a tool, or a
+resume runs the tool again. No permission requests arrive, and resuming fires
+no User events (|agentsdk-events|).
+
+After `done`, `session.messages` holds the conversation and the next
+`session:prompt()` carries on from it. Resuming counts as a reply in progress,
+so wait for `done` before you send a prompt. Pass the same `tools` as before,
+as a provider can refuse a history whose tools are missing.
+
+`session:resume()` returns a task, like `session:prompt()`. Closing it stops
+the resume. A resume that fails or is stopped ends in an `error`, with no
+`data.prompt` or `data.retry`. Nothing is added to the history. You can resume
+again in the same session, or send a prompt to start a new conversation.
+
+Some agents can't list or reopen their sessions. `sdk.past_sessions()` then
+returns `nil, err`, and `session:resume()` ends in an `error`.
+
+
+WHAT THE SDK SAVES ~
+
+With `save = true` on an HTTP adapter, the SDK writes the conversation to
+`stdpath("data") .. "/agentsdk/sessions"` after each reply. Without it, nothing
+is written.
+
+- The file holds everything in `session.messages`, including the contents of any file a tool read. Only the user's account can read it, but it isn't encrypted, so tell your users that your plugin saves
+- Every plugin that saves with the same adapter shares one list, as they do with an agent
+- A resumed session is saved over its old copy. Resume without `save` and the old copy stays as it was
+- `session:set_messages({})` starts a new saved session, and keeps the old one
+- The SDK never deletes a saved session. The user can delete the files
+
+An ACP agent ignores `save`, as it decides what it keeps.
 
 
 CLOSING                                            *agentsdk-sessions-closing*
@@ -3724,7 +2546,7 @@ agent, it stops the agent's process. The SDK closes every open session on
 
 
 ==============================================================================
-20. Events                                                   *agentsdk-events*
+13. Events                                                   *agentsdk-events*
 
 A plugin's `on` handlers only see its own sessions. To watch every session,
 from your config or another plugin, listen for the `User` autocmds the SDK
@@ -3765,6 +2587,9 @@ Each name matches the handler it fires beside.
 Each prompt fires one `AgentSDKPrompt`, then exactly one `AgentSDKDone` or
 `AgentSDKError`. A reply that's stopped by closing its task or calling
 `session:close()` fires `AgentSDKError` with `cancelled = true`.
+
+Resuming a past session (|agentsdk-sessions-resuming-a-past-session|) fires
+none of these, as its prompts and tool calls have already run.
 
 `AgentSDKToolCall` fires in the same order the plugin's handlers see events.
 Without streaming, it fires when the held events are delivered.
@@ -3810,7 +2635,7 @@ A listener that throws is reported as an error, and the reply carries on.
 
 
 ==============================================================================
-21. Tool calls                                           *agentsdk-tool-calls*
+14. Tool calls                                           *agentsdk-tool-calls*
 
 A tool call is the model asking your plugin for something, so it arrives in
 `on.request.tool_call`. A prompt isn't done while a tool call is unanswered.
@@ -3860,9 +2685,13 @@ The SDK sends the tools with every request in the session, in each provider's
 own format. `sdk.session()` raises an error when a tool breaks one of the rules
 above, so a mistake shows up in your plugin and not as a provider's error.
 
-Pass `tools` whatever the adapter. An ACP agent runs its own tools, so it
-ignores yours. Check `adapter.capabilities.tools` if your plugin needs the
-model to call them: an adapter without tool support doesn't send them.
+Pass `tools` whatever the adapter. An ACP agent can call them alongside its own
+(|agentsdk-tool-calls-on-an-acp-agent|), if it supports that. An adapter
+without tool support doesn't send them.
+
+Check `adapter.capabilities.tools` if your plugin needs the model to call them.
+For an agent, it's `false` until the first prompt has started the agent, so
+check it in `done`.
 
 
 HOW EACH API RECEIVES THEM ~
@@ -3881,6 +2710,9 @@ Each adapter only moves the fields:
 
   Gemini                              { type = "function", name, description, parameters }, without
                                       additionalProperties or strict
+
+  ACP agents                          { name, description, inputSchema = parameters }, as MCP defines a
+                                      tool
   ---------------------------------------------------------------------------------------------------------
 The schema itself is sent unchanged, apart from what Gemini drops, so use the
 JSON Schema features every provider you support accepts.
@@ -3939,7 +2771,26 @@ reads one file, the handlers run in this order: `text`, `request.tool_call`,
 
 ON AN ACP AGENT                          *agentsdk-tool-calls-on-an-acp-agent*
 
-The same handler runs, but the agent runs its own tools:
+The same handler runs for your plugin's tools and the agent's own.
+
+
+YOUR PLUGIN'S TOOLS ~
+
+Claude Code and Codex can call the session's `tools`. The call works as it does
+on HTTP: `data.needs_result` is `true`, your plugin answers, and `tool_update`
+follows. The agent doesn't ask your plugin for permission to call them, as your
+handler already decides what happens.
+
+Gemini CLI can't call them, and ignores `tools`.
+
+The SDK offers the tools through MCP over ACP
+<https://agentclientprotocol.com/rfds/mcp-over-acp>, which is still a draft, so
+a new version of an agent may change how it works.
+
+
+THE AGENT'S OWN TOOLS ~
+
+The agent runs these itself:
 
 - `data.needs_result` is `false`, and `data.respond()` and `data.fail()` do nothing
 - `data.name` is the agent's own name for the tool, such as `Read` in Claude Code. It's `nil` if the agent sends none, so show `data.title` to the user, and use `data.kind` for the sort of tool, such as `edit`
@@ -3978,12 +2829,11 @@ IN THE REPLY AND HISTORY        *agentsdk-tool-calls-in-the-reply-and-history*
 
 In `done`, `data.tool_calls` lists every tool call in the prompt, with the
 latest `status`, `output` and `parent_id`. The history pairs every call with
-its result. See Handle a reply (|agentsdk-handle-a-reply|) for the full
-sequence.
+its result. See History (|agentsdk-sessions-history|) for an example.
 
 
 ==============================================================================
-22. Permissions                                         *agentsdk-permissions*
+15. Permissions                                         *agentsdk-permissions*
 
 An ACP agent reads files, writes files and runs commands itself. Before it
 does, it asks your plugin for permission. The user picks the adapter, so any
@@ -4083,7 +2933,7 @@ Closing the picker without a choice passes `nil`, which cancels.
 
 
 ==============================================================================
-23. File requests                                     *agentsdk-file-requests*
+16. File requests                                     *agentsdk-file-requests*
 
 An ACP agent reads files from disk, so it doesn't see unsaved changes in the
 user's buffers. Give the session a `read_file` handler and the agent reads
@@ -4154,201 +3004,12 @@ RULES                                           *agentsdk-file-requests-rules*
 
 
 ==============================================================================
-24. ACP support                                         *agentsdk-acp-support*
-
-AgentSDK talks to agents like Claude Code over the Agent Client Protocol
-<https://agentclientprotocol.com> (ACP). It covers what a plugin needs to hold
-a conversation with an agent, but not everything in the protocol. This page
-lists what's supported, so you know what your plugin can rely on.
-
-AgentSDK uses version 1 of ACP. This page was last checked against version
-1.39.0 of its schema, in December 2026. Version 2 is in preview, and isn't
-supported yet.
-
-
-WHAT A PLUGIN CAN DO               *agentsdk-acp-support-what-a-plugin-can-do*
-
-  ----------------------------------------------------------------------------------------------------
-  Feature                 Supported               
-  ----------------------- ----------------------- ----------------------------------------------------
-  Start an agent and sign Yes                     Signs in only with the method the user picks in
-  in                                              defaults.auth_method
-                                                  (|agentsdk-providers-and-agents-other-acp-agents|)
-
-  Send prompts and stop a Yes                     See Sessions (|agentsdk-sessions|)
-  reply                                           
-
-  Send images             Partly                  Left out of the prompt when the agent can't take
-                                                  them
-
-  Stream text and         Yes                     See Handlers (|agentsdk-api-handlers|)
-  reasoning                                       
-
-  Follow tool calls,      Yes                     See Tool calls
-  including a subagent's                          (|agentsdk-tool-calls-on-an-acp-agent|)
-
-  Answer permission       Yes                     See Permissions (|agentsdk-permissions|)
-  requests                                        
-
-  Read and write files    Yes                     See File requests (|agentsdk-file-requests|)
-  through the editor                              
-
-  Token usage             Yes                     The counts for each prompt, in usage
-                                                  (|agentsdk-api-handlers|)
-
-  Connect the agent to    Yes                     The user lists them in defaults.mcpServers
-  MCP servers                                     (|agentsdk-providers-and-agents-other-acp-agents|)
-
-  Add a system prompt     Partly                  Only for an agent that accepts one
-
-  Set the mode, model and Partly                  When the session starts, not during it. See
-  thinking level                                  Parameters (|agentsdk-parameters|)
-
-  List and reopen past    No                      Every session is a new conversation
-  sessions                                        
-
-  List the agent's slash  No                      The user can still type one in a prompt
-  commands                                        
-
-  Show the agent's plan   No                      
-
-  Show the context        No                      
-  window, cost or session                         
-  title                                           
-
-  Let the agent ask the   No                      Permission requests are the only thing an agent can
-  user a question                                 ask
-
-  Run commands in the     No                      On purpose. See Terminals
-  editor's terminal                               (|agentsdk-acp-support-what-a-plugin-can-do|)
-  ----------------------------------------------------------------------------------------------------
-When an agent sends something AgentSDK doesn't support, the rest of the
-conversation carries on. An update is ignored, and a request gets a "Method not
-found" error, so the agent isn't left waiting.
-
-
-TERMINALS ~
-
-ACP lets an agent ask the editor to run commands for it. AgentSDK tells every
-agent that it can't, as a mistake there runs commands on the user's machine.
-The agent runs them in its own shell instead, and asks for permission
-(|agentsdk-permissions|) first if it's set up to.
-
-
-METHODS                                         *agentsdk-acp-support-methods*
-
-The same list by ACP method, for checking against the specification
-<https://agentclientprotocol.com/protocol/v1/overview>.
-
-
-FROM AGENTSDK TO THE AGENT ~
-
-  ---------------------------------------------------------------------------
-  Method                      Supported               
-  --------------------------- ----------------------- -----------------------
-  initialize                  Yes                     
-
-  authenticate                Yes                     
-
-  auth/status                 No                      
-
-  logout                      No                      
-
-  session/new                 Yes                     Without
-                                                      additionalDirectories
-
-  session/load                No                      
-
-  session/resume              No                      
-
-  session/list                No                      
-
-  session/delete              No                      
-
-  session/set_title           No                      
-
-  session/close               No                      session:close() stops
-                                                      the agent's process
-                                                      instead
-
-  session/prompt              Yes                     
-
-  session/cancel              Yes                     
-
-  session/options             No                      
-
-  session/set_config_option   Partly                  When the session
-                                                      starts, and only for
-                                                      options with a list of
-                                                      values
-
-  session/set_mode            No                      The mode is set as a
-                                                      session config option
-  ---------------------------------------------------------------------------
-
-FROM THE AGENT TO AGENTSDK ~
-
-  ---------------------------------------------------------------------------------------
-  Method                       Supported               
-  ---------------------------- ----------------------- ----------------------------------
-  session/update               Partly                  See Session updates
-                                                       (|agentsdk-acp-support-methods|)
-
-  session/request_permission   Yes                     
-
-  fs/read_text_file            Yes                     When the session has a read_file
-                                                       handler
-
-  fs/write_text_file           Yes                     When the session has a write_file
-                                                       handler
-
-  elicitation/create           No                      
-
-  elicitation/complete         No                      
-
-  auth/status_update           No                      
-
-  terminal/create              No                      
-
-  terminal/output              No                      
-
-  terminal/wait_for_exit       No                      
-
-  terminal/kill                No                      
-
-  terminal/release             No                      
-  ---------------------------------------------------------------------------------------
-
-SESSION UPDATES ~
-
-An agent reports its progress in `session/update`, and each kind of update has
-a name:
-
-  -----------------------------------------------------------------------
-  Update                  Supported               Reaches your plugin as
-  ----------------------- ----------------------- -----------------------
-  agent_message_chunk     Yes                     text. Text only
-
-  agent_thought_chunk     Yes                     reasoning. Text only
-
-  tool_call               Yes                     request.tool_call
-
-  tool_call_update        Yes                     tool_update
-
-  config_option_update    Partly                  Nothing. The SDK keeps
-                                                  the agent's current
-                                                  options for itself
-  -----------------------------------------------------------------------
-Every other update is ignored.
-
-
-==============================================================================
-25. Errors                                                   *agentsdk-errors*
+17. Errors                                                   *agentsdk-errors*
 
 An error reaches your plugin in one of three ways:
 
-- **Returned**, as `nil, err` from `sdk.adapter()` or `false, err` from `setup()` and `session:set_messages()`
-- **In the error handler**, as `data.message`, when a prompt fails
+- **Returned**, as `nil, err` from `sdk.adapter()` and `sdk.past_sessions()`, or `false, err` from `setup()` and `session:set_messages()`
+- **In the error handler**, as `data.message`, when a prompt or a resume fails
 - **Raised**, when your plugin breaks one of the API's rules
 
 Many start with `AgentSDK:`, left out below. A `...` stands for text that
@@ -4467,6 +3128,32 @@ ACP AGENTS                                        *agentsdk-errors-acp-agents*
   the agent ended its turn without a stop reason      The agent broke ACP. Update the agent
   --------------------------------------------------------------------------------------------------------
 
+PAST SESSIONS                                  *agentsdk-errors-past-sessions*
+
+Returned by `sdk.past_sessions()`, or in the `error` handler from
+`session:resume()`. Any error in ACP agents (|agentsdk-errors-acp-agents|) can
+arrive here too, as both start the agent.
+
+  ---------------------------------------------------------------------------------------------------------
+  Error                                            Cause and fix
+  ------------------------------------------------ --------------------------------------------------------
+  the adapter ... doesn't keep past sessions or    It's a complete adapter
+  the adapter ... can't reopen past sessions       (|agentsdk-write-an-adapter-write-a-complete-adapter|)
+                                                   for an agent, and doesn't supply past_sessions or
+                                                   connection:resume()
+
+  couldn't reopen the session: ...                 A session the SDK saved is missing or damaged. The
+                                                   reason follows
+
+  the agent can't list its past sessions or        The agent doesn't support it. Updating the agent may
+  the agent can't reopen past sessions             help
+
+  the agent couldn't list its past sessions: ...   The agent's own message follows
+
+  the agent couldn't reopen the session: ...       The agent's own message follows. Often the session was
+                                                   deleted, or belongs to another directory
+  ---------------------------------------------------------------------------------------------------------
+
 STOPPED REPLIES                              *agentsdk-errors-stopped-replies*
 
 `The reply was stopped` means your plugin closed the task or the session. `The
@@ -4478,23 +3165,29 @@ RAISED ERRORS                                  *agentsdk-errors-raised-errors*
 
 These are bugs in the plugin, so they're raised where the call was made:
 
-  ------------------------------------------------------------------------------------------------------------
-  Error                                               Fix
-  --------------------------------------------------- --------------------------------------------------------
-  sdk.session() needs an adapter from sdk.adapter()   Pass the adapter itself, not its name
+  ------------------------------------------------------------------------------------------------------------------------------
+  Error                                                                 Fix
+  --------------------------------------------------------------------- --------------------------------------------------------
+  sdk.session() needs an adapter from sdk.adapter()                     Pass the adapter itself, not its name
 
-  adapter has no connect function                     The adapter has no base, and no type or connect. See
-                                                      Write an adapter
-                                                      (|agentsdk-write-an-adapter-write-a-complete-adapter|)
+  adapter has no connect function                                       The adapter has no base, and no type or connect. See
+                                                                        Write an adapter
+                                                                        (|agentsdk-write-an-adapter-write-a-complete-adapter|)
 
-  tool "..." needs a description, or another message  Fix the tool's definition
-  about tools                                         (|agentsdk-tool-calls-giving-the-model-your-tools|)
+  tool "..." needs a description, or another message about tools        Fix the tool's definition
+                                                                        (|agentsdk-tool-calls-giving-the-model-your-tools|)
 
-  a reply is already in progress                      Wait for done or error before the next prompt(), ask()
-                                                      or set_messages()
+  a reply is already in progress                                        Wait for done or error before the next prompt(), ask(),
+                                                                        resume() or set_messages()
 
-  the session is closed                               Start a new session
-  ------------------------------------------------------------------------------------------------------------
+  the session is closed                                                 Start a new session
+
+  sdk.past_sessions() needs an adapter from sdk.adapter()               Pass the adapter itself, not its name
+
+  session:resume() needs the id of a session from sdk.past_sessions()   Pass { id = ... }
+
+  this session has already started, so resume in a new one              Call resume() on a session that has sent no prompt
+  ------------------------------------------------------------------------------------------------------------------------------
 `session:set_messages()` doesn't raise on an ACP agent. It returns `false` and
 `an ACP agent owns its history, so the messages were not changed`.
 
@@ -4512,7 +3205,7 @@ IN TESTS                                            *agentsdk-errors-in-tests*
   --------------------------------------------------------------------------------------------------
 
 ==============================================================================
-26. Test adapter                                       *agentsdk-test-adapter*
+18. Test adapter                                       *agentsdk-test-adapter*
 
 AgentSDK ships a test adapter that replays scripted replies. Your tests run
 with no network access and no API keys set.
@@ -4555,6 +3248,9 @@ EVENTS ~
   -------------------------------------------------------------------------------------------
   type                                Fields
   ----------------------------------- -------------------------------------------------------
+  prompt                              prompt. Only when a session resumes
+                                      (|agentsdk-test-adapter-testing-a-resumed-session|)
+
   text                                text
 
   reasoning                           text
@@ -4591,12 +3287,13 @@ The other fields are `content`, `messages`, `mode`, `model`, `stream`,
 
 OPTIONS                                        *agentsdk-test-adapter-options*
 
-  Option         
-  -------------- ---------------------------------------------------
-  type           "http" or "acp". Defaults to "http"
-  replies        One list of events per request
-  model          The adapter's model
-  capabilities   Overrides for tools, vision, reasoning and models
+  Option          
+  --------------- ---------------------------------------------------
+  type            "http" or "acp". Defaults to "http"
+  replies         One list of events per request
+  past_sessions   What sdk.past_sessions() returns
+  model           The adapter's model
+  capabilities    Overrides for tools, vision, reasoning and models
 
 TESTING A TOOL CALL                *agentsdk-test-adapter-testing-a-tool-call*
 
@@ -4629,8 +3326,10 @@ The second request's `content` holds your plugin's answers:
 
 `result.is_error` is `true` when your plugin called `data.fail()`.
 
-With `type = "acp"`, the call and the rest of the answer go in one reply, as
-the agent runs the tool itself.
+With `type = "acp"`, the call and the rest of the answer go in one reply. For a
+call to one of your plugin's tools, add your own `respond` and `fail` functions
+to the event and record what they're given. Without them, it's a call to one of
+the agent's own tools, and `data.needs_result` is `false`.
 
 
 TESTING A PERMISSION POLICY *agentsdk-test-adapter-testing-a-permission-policy*
@@ -4694,6 +3393,28 @@ The test adapter doesn't answer file requests, so script your own `respond` and
 
 Without them, your handler throws when it answers. The script doesn't wait for
 the answer, so this only tests a handler that answers straight away.
+
+
+TESTING A RESUMED SESSION    *agentsdk-test-adapter-testing-a-resumed-session*
+
+`past_sessions` is the list your plugin offers the user, for either `type`. The
+test adapter never saves a session, even with `save = true`. `session:resume()`
+takes the next entry in `replies` as the old conversation:
+
+>lua
+    local scripted = require("agentsdk.test").adapter({
+      past_sessions = { { id = "a", title = "Fix the login bug" } },
+      replies = {
+        {
+          { type = "prompt", prompt = "Why does login fail?" },
+          { type = "text", text = "The token has expired" },
+          { type = "done" },
+        },
+      },
+    })
+<
+
+`scripted.requests` then holds `{ resume = "a" }`, the id your plugin resumed.
 
 
 TESTING THE HISTORY                *agentsdk-test-adapter-testing-the-history*
