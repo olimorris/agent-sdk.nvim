@@ -2,7 +2,7 @@
 
 One file per decision: what was decided and why. A decision is recorded here when it is hard to reverse, surprising without context, and the result of a real trade-off.
 
-To add one, copy the next number and write a title and a short paragraph. Add "Considered options" or "Consequences" only when they are worth remembering.
+Decisions use the terms in the [glossary](../GLOSSARY.md). To add one, copy the next number and write a title and a short paragraph. Add "Considered options" or "Consequences" only when they are worth remembering.
 
 - [0001](0001-connection-layer-only.md) - The SDK is the connection layer only
 - [0002](0002-users-configure-adapters-once.md) - Users configure adapters once, and plugins use them by name

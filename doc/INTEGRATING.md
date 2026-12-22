@@ -1,8 +1,8 @@
-# Integrating agent-sdk.nvim into a plugin
+# Integrating AgentSDK into a plugin
 
-You're adding agent-sdk.nvim to a Neovim plugin so it can talk to LLMs and agents. The SDK is the connection layer: it owns adapters, credentials, history and the transport. The plugin owns everything else, including every buffer and window, the prompts it sends, and what it does with the replies.
+You're adding AgentSDK to a Neovim plugin so it can talk to LLMs and agents. The SDK is the connection layer: it owns adapters, credentials, history and the transport. The plugin owns everything else, including every buffer and window, the prompts it sends, and what it does with the replies.
 
-Use only the API in the [Reference](#reference). When the plugin needs something the reference doesn't cover, stop and tell the user what's missing, rather than reaching into the SDK's internals.
+Use only the API in the [Reference](#reference). When the plugin needs something the reference doesn't cover, stop and tell the user what's missing, rather than reaching into the SDK's internals. The [glossary](GLOSSARY.md) defines the terms used here.
 
 ## Steps
 
@@ -30,7 +30,7 @@ require("your_plugin").setup({ adapter = { name = "claude", model = "claude-opus
 
 The name is the one the user gave the adapter in `agent_sdk.setup()`. API keys, URLs and adapter definitions live there, so the plugin's own config holds only the name and the model. `sdk.adapter()` takes only the name, so the plugin unpacks the table itself. If conversations need different adapters, give each its own option with the same shape.
 
-In the plugin's README, show the user both forms and link to agent-sdk.nvim for setting up adapters.
+In the plugin's README, show the user both forms and link to AgentSDK for setting up adapters.
 
 Done when setup accepts both forms, and the plugin's config holds nothing about credentials or providers.
 

@@ -1,15 +1,15 @@
 ---
 title: "Configure adapters and credentials"
 sidebarTitle: "Adapters"
-description: "Set up LLM and agent adapters once in Agent SDK, store API keys in environment variables, files or a password manager, and pick an adapter by name."
+description: "Set up LLM and agent adapters once in AgentSDK, store API keys in environment variables, files or a password manager, and pick an adapter by name."
 keywords: ["adapters", "setup", "credentials", "api key", "env", "1password"]
 ---
 
-Your plugin never chooses an adapter. Your users set up their adapters once, in Agent SDK, then tell your plugin which one to use by name.
+Your plugin never chooses an adapter. Your users set up their adapters once, in AgentSDK, then tell your plugin which one to use by name.
 
 ```mermaid
 flowchart LR
-    A["The user's config<br/>agent_sdk.setup()"] -->|"defines anthropic<br/>and claude_code"| B["Agent SDK"]
+    A["The user's config<br/>agent_sdk.setup()"] -->|"defines anthropic<br/>and claude_code"| B["AgentSDK"]
     A -->|"adapter = #quot;anthropic#quot;"| C["Your plugin"]
     C -->|"sdk.adapter(#quot;anthropic#quot;)"| B
 ```
@@ -58,7 +58,7 @@ A third-party adapter is a table like any other, so it can set `base` too, and b
 
 ## Built-in adapters
 
-Agent SDK ships one adapter per API format. Any other provider, or any ACP agent, extends one of them.
+AgentSDK ships one adapter per API format. Any other provider, or any ACP agent, extends one of them.
 
 | Name | Type | Talks to |
 | --- | --- | --- |

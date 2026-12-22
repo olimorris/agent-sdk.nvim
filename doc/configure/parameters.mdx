@@ -1,11 +1,11 @@
 ---
 title: "Parameters"
 sidebarTitle: "Parameters"
-description: "How Agent SDK's adapters line up across HTTP and ACP: the shared parameters, what each becomes for Anthropic, Gemini, OpenAI and ACP agents, and how a session overrides them."
+description: "How AgentSDK's adapters line up across HTTP and ACP: the shared parameters, what each becomes for Anthropic, Gemini, OpenAI and ACP agents, and how a session overrides them."
 keywords: ["acp", "adapters", "mode", "model", "parameters", "reasoning effort", "session config options", "thought_level"]
 ---
 
-An adapter connects Agent SDK to a model or agent. An HTTP adapter like `anthropic`, `gemini` or `openai` calls a provider's API. The `acp` adapter runs an agent like Claude Code and talks to it over [ACP](https://agentclientprotocol.com). Users set adapters up once, in [Configure](/configure/adapters), and plugins use them by name.
+An adapter connects AgentSDK to a model or agent. An HTTP adapter like `anthropic`, `gemini` or `openai` calls a provider's API. The `acp` adapter runs an agent like Claude Code and talks to it over [ACP](https://agentclientprotocol.com). Users set adapters up once, in [Configure](/configure/adapters), and plugins use them by name.
 
 Both kinds take their settings in the same shape, so a user's config and a plugin's code read the same whichever kind sits behind them.
 

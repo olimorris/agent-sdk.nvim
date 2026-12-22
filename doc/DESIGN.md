@@ -1,8 +1,10 @@
-# agent-sdk.nvim design
+# AgentSDK design
+
+The terms used here are defined in the [glossary](GLOSSARY.md).
 
 Every Neovim plugin that wants to talk to an LLM or an agent has to build its own HTTP adapters, ACP client and credential handling. Users then configure the same API keys and models once per plugin.
 
-agent-sdk.nvim is a headless library that does this once. Users configure their adapters in one place, and any plugin built on the SDK can use them by name.
+AgentSDK is a headless library that does this once. Users configure their adapters in one place, and any plugin built on the SDK can use them by name.
 
 ## Status
 
@@ -64,7 +66,7 @@ Every adapter is used through a session and `session:prompt()`.
 - Plugins read `session.messages` and change it only with `session:set_messages(...)`
 - History is stored in CodeCompanion's provider-neutral message format and converted per adapter on every request
 - Reasoning is stored as CodeCompanion stores it, with provider data such as Anthropic's or Gemini's signature in `reasoning._data`, and adapters rebuild the provider's blocks from it
-- A tool call can carry provider data too: an adapter's `format_calls` puts it in the call's `_data`, such as Gemini's function-call signature. The session keeps it on the history's `tools.calls[i]._data` and never shows it to the plugin in the `tool_call` event or the reply
+- A tool call can carry provider data too: an adapter's `format_calls` puts it in the call's `_data`, such as Gemini's tool call signature. The session keeps it on the history's `tools.calls[i]._data` and never shows it to the plugin in the `tool_call` event or the reply
 - Tool call ids must pair up within each request, as some adapters re-mint ids for historical tool calls
 
 ### ACP
@@ -128,7 +130,7 @@ Tool calls are passed straight through to the plugin's `on.request.tool_call` ha
 ## Async
 
 - Built on `vim.async`
-- Events and callbacks are the base API
+- Handlers are the base API
 - A coroutine wrapper lets a plugin write `local reply, err = session:ask(...)`. It returns `reply, err` rather than raising like `vim.async.await`, as that reads better at the call site
 - The session's handlers still run during `session:ask()`, so a buffer can stream while the task waits. Closing the task stops the reply
 
@@ -142,7 +144,7 @@ Tool calls are passed straight through to the plugin's `on.request.tool_call` ha
 - HTTP: Anthropic, OpenAI Chat Completions, OpenAI Responses and Gemini (its Interactions API) are built. Copilot is built as a shipped extension of `openai` in `lua/agent_sdk/extensions/copilot.lua`, which hands the format work to the `openai` and `openai_responses` handlers, picking one per request in `setup`
 - ACP: one `acp` adapter in CodeCompanion's ACP adapter shape (`commands`, `defaults`, `handlers`). Agents like Claude Code are the user's config extending it, with a Configure page each ([0017](adr/0017-one-acp-adapter.md)). The `initialize` params live in `initialize`, which CodeCompanion calls `parameters`
 - The SDK calls `authenticate` only with the user's `defaults.auth_method`. Otherwise the agent signs in with what it has, and a refused session lists its auth methods
-- The user sets an agent's session options (`mode`, `model`, `thought_level`) in `parameters`, by category, the same key HTTP adapters use ([0016](adr/0016-parameters-are-shared-by-http-and-acp.md)). `defaults.session_config_options` still works. Presets set none. A value the agent doesn't offer ends the prompt in an error
+- The user sets an agent's session options (`mode`, `model`, `thought_level`) in `parameters`, by category, the same key HTTP adapters use ([0016](adr/0016-parameters-are-shared-by-http-and-acp.md)). `defaults.session_config_options` still works. The SDK sets none. A value the agent doesn't offer ends the prompt in an error
 - The session's model goes through the agent's `model` option
 - `system_prompt` is sent only to an agent that advertises `systemPrompt`, as CodeCompanion does
 
@@ -178,7 +180,7 @@ Ideas only. Not designed yet.
 
 ## Next step
 
-Built: the adapter registry, sessions, events, requests, the test adapter, the HTTP transport, the Anthropic, OpenAI and Gemini adapters, the ACP transport and the Claude Code preset. A demo plugin lives in [agent-sdk-demo.nvim](../../agent-sdk-demo.nvim).
+Built: the adapter registry, sessions, events, requests, the test adapter, the HTTP transport, the Anthropic, OpenAI and Gemini adapters, the ACP transport and the `acp` adapter. A demo plugin lives in [agent-sdk-demo.nvim](../../agent-sdk-demo.nvim).
 
 1. Try the demo plugin against Claude Code, and change what feels wrong
 2. Build bottleneck.nvim on it

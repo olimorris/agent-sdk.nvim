@@ -1,19 +1,19 @@
 ---
 title: "Build a chat plugin"
 sidebarTitle: "Build a chat plugin"
-description: "Build a working Neovim chat plugin on Agent SDK in about 100 lines: let the user pick an adapter, stream replies into a buffer, stop a reply and close the session."
+description: "Build a working Neovim chat plugin on AgentSDK in about 100 lines: let the user pick an adapter, stream replies into a buffer, stop a reply and close the session."
 keywords: ["walkthrough", "plugin", "chat", "session", "prompt", "streaming"]
 ---
 
 This page builds a chat plugin in 104 lines of Lua. `:AgentChat` opens a chat buffer. The user writes under `## You` and presses `<CR>`, and the reasoning and answer stream in. `<C-c>` stops a reply, and closing the window ends the chat.
 
-Agent SDK handles the adapter, credentials, history and transport. Your plugin owns the buffer, the keymaps and what it does with each reply.
+AgentSDK handles the adapter, credentials, history and transport. Your plugin owns the buffer, the keymaps and what it does with each reply.
 
 New to LLMs and agents? Read [Core concepts](/concepts) first.
 
 ## What your user has already done
 
-Before your plugin runs, your user has installed Agent SDK and set up their adapters in their own config:
+Before your plugin runs, your user has installed AgentSDK and set up their adapters in their own config:
 
 ```lua
 require("agent_sdk").setup({
@@ -39,7 +39,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
 
 <Steps>
   <Step title="Let the user pick an adapter">
-    Your plugin doesn't define or configure adapters. The user sets them up once in `agent_sdk.setup()`, as above, and every plugin built on Agent SDK shares them. That way your plugin works with any adapter Agent SDK supports, HTTP or ACP, and never touches a credential.
+    Your plugin doesn't define or configure adapters. The user sets them up once in `agent_sdk.setup()`, as above, and every plugin built on AgentSDK shares them. That way your plugin works with any adapter AgentSDK supports, HTTP or ACP, and never touches a credential.
 
     All your plugin needs is an `adapter` option for the user to name the one they want. It has no default, as your plugin can't know which adapters the user has set up:
 
@@ -65,7 +65,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
 
       vim.api.nvim_create_user_command("AgentChat", function(args)
         chat(args.args ~= "" and args.args or config.adapter)
-      end, { nargs = "?", desc = "Chat with an Agent SDK adapter" })
+      end, { nargs = "?", desc = "Chat with an AgentSDK adapter" })
     end
     ```
 
@@ -94,7 +94,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
     Resolve when a chat opens, not in your plugin's setup, as the user may call `agent_sdk.setup()` after yours.
   </Step>
   <Step title="Open a chat buffer">
-    Agent SDK has no UI, so the buffer is yours. This is plain Neovim: a markdown scratch buffer, an `append` that writes text at the end, and a `heading` that adds a heading once when the reply moves to a new part:
+    AgentSDK has no UI, so the buffer is yours. This is plain Neovim: a markdown scratch buffer, an `append` that writes text at the end, and a `heading` that adds a heading once when the reply moves to a new part:
 
     ```lua
     vim.cmd("vnew | setlocal buftype=nofile bufhidden=wipe filetype=markdown")
@@ -321,7 +321,7 @@ function M.setup(opts)
 
   vim.api.nvim_create_user_command("AgentChat", function(args)
     chat(args.args ~= "" and args.args or config.adapter)
-  end, { nargs = "?", desc = "Chat with an Agent SDK adapter" })
+  end, { nargs = "?", desc = "Chat with an AgentSDK adapter" })
 end
 
 return M
