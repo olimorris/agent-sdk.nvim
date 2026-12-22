@@ -11,7 +11,7 @@ An ACP agent reads files, writes files and runs commands itself. Before it does,
 local sdk = require("agent_sdk")
 
 sdk.session({
-  adapter = sdk.adapter("claude_code"),
+  adapter = adapter, -- from sdk.adapter()
   on = {
     request = {
       permission = sdk.permissions.allow({ "read", "search" }),
