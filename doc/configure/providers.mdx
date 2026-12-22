@@ -1,8 +1,8 @@
 ---
 title: "Set up a provider or agent"
 sidebarTitle: "Providers and agents"
-description: "Copy-ready AgentSDK setups for Anthropic, Claude Code, Codex, Gemini, Gemini CLI, GitHub Copilot, Ollama, OpenAI Chat Completions and Responses, OpenRouter, OpenAI-compatible providers and any other ACP agent."
-keywords: ["acp", "anthropic", "api key", "claude code", "claude-agent-acp", "codex", "codex-acp", "copilot", "deepseek", "gemini", "gemini cli", "github copilot", "google", "ollama", "openai", "openrouter", "responses", "setup"]
+description: "Copy-ready AgentSDK setups for Anthropic, Claude Code, Codex, Gemini, Gemini CLI, GitHub Copilot, Ollama, OpenAI Chat Completions and Responses, OpenCode, OpenRouter, OpenAI-compatible providers and any other ACP agent."
+keywords: ["acp", "anthropic", "api key", "claude code", "claude-agent-acp", "codex", "codex-acp", "copilot", "deepseek", "gemini", "gemini cli", "github copilot", "google", "ollama", "openai", "opencode", "openrouter", "responses", "setup"]
 ---
 
 Each setup below goes in `require("agentsdk").setup({ adapters = { ... } })`. They all take the same shape. [Credentials](/configure/credentials) go in `env`, and everything else, like the model, how hard it thinks, or any setting the provider or agent accepts, goes in `parameters`. See [parameters](/configure/parameters#parameters) for how each key reaches each provider.
@@ -278,6 +278,57 @@ openai_responses = {
 ```
 
 Without a `model`, it uses `gpt-5.6-luna`. It sends `store = false`, so OpenAI keeps nothing between requests. For a model that can reason, it asks for a reasoning summary, which arrives as `reasoning` events, and for the encrypted reasoning, which it sends back with the next request.
+
+## OpenCode
+
+Runs [OpenCode](https://opencode.ai) in its [ACP mode](https://opencode.ai/docs/acp/). First install it:
+
+```sh
+npm install -g opencode-ai
+```
+
+Check that Neovim can find it with `:echo exepath("opencode")`. An empty result means it isn't on Neovim's `PATH`, so give its full path in `commands.default`.
+
+Then add it, signed in one of two ways:
+
+```lua
+-- 1. Your OpenCode logins: every provider you've added with `opencode auth login`
+opencode = {
+  base = "acp",
+  commands = { default = { "opencode", "acp" } },
+  env = { OPENCODE_PERMISSION = '{"edit":"ask","bash":"ask"}' },
+},
+
+-- 2. A provider's API key, in the variable that provider uses
+opencode = {
+  base = "acp",
+  commands = { default = { "opencode", "acp" } },
+  env = {
+    ANTHROPIC_API_KEY = "cmd:op read op://Private/Anthropic_API/credential --no-newline",
+    OPENCODE_PERMISSION = '{"edit":"ask","bash":"ask"}',
+  },
+},
+```
+
+With neither, OpenCode still starts, and offers its free models.
+
+<Warning>
+OpenCode edits your project's files and runs commands without asking unless you tell it to ask. Without `OPENCODE_PERMISSION`, or the same `permission` settings in your `opencode.json`, a plugin that only allows reading can't stop it. See [OpenCode's permissions](https://opencode.ai/v1/docs/permissions/).
+</Warning>
+
+Pick OpenCode's options in `parameters`:
+
+```lua
+parameters = {
+  mode = "plan", -- build or plan
+  model = "anthropic/claude-opus-5-5", -- as `opencode models` lists it
+  thought_level = "high", -- the levels the model offers, or default
+},
+```
+
+OpenCode decides these values, so they change with its version and the providers you've signed in to. A value it doesn't offer ends the prompt in an error that lists the ones it does. `build` can edit files. `plan` can't, but it can still run commands that your permissions allow.
+
+OpenCode reads files, writes files and runs commands itself. It works from disk and doesn't use a plugin's `read_file` handler, so it never sees unsaved changes.
 
 ## OpenRouter
 

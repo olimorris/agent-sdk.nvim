@@ -2,7 +2,7 @@
 title: "Supported providers and agents"
 sidebarTitle: "Supported"
 description: "The providers and agents that AgentSDK supports, including Ollama, with the transport, sign-in and setup link for each."
-keywords: ["acp", "anthropic", "claude code", "codex", "copilot", "gemini", "gemini cli", "http", "ollama", "openai", "openrouter", "responses", "supported"]
+keywords: ["acp", "anthropic", "claude code", "codex", "copilot", "gemini", "gemini cli", "http", "ollama", "openai", "opencode", "openrouter", "responses", "supported"]
 ---
 
 AgentSDK ships one adapter per API format. Other providers extend one of those adapters, and any ACP agent extends `acp`.
@@ -19,6 +19,7 @@ AgentSDK ships one adapter per API format. Other providers extend one of those a
 | Claude Code | ACP | An existing login, `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` | [Claude Code](/configure/providers#claude-code) |
 | Codex | ACP | An existing login, `CODEX_API_KEY` or `OPENAI_API_KEY`, or a ChatGPT browser sign-in | [Codex](/configure/providers#codex) |
 | Gemini CLI | ACP | A Google login, `GEMINI_API_KEY` or Vertex AI | [Gemini CLI](/configure/providers#gemini-cli) |
+| OpenCode | ACP | Your OpenCode logins, or a provider's API key in `env` | [OpenCode](/configure/providers#opencode) |
 | Other ACP agents | ACP | An existing login, a credential in `env`, or `defaults.auth_method` | [Other ACP agents](/configure/providers#other-acp-agents) |
 
 A provider that accepts one of these API formats, like DeepSeek, extends that adapter. See [other providers](/configure/providers#other-providers).
