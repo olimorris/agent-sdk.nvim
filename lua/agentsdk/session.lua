@@ -79,6 +79,10 @@ local function stopped_event()
   return { type = "error", message = "The reply was stopped", cancelled = true }
 end
 
+-- What a model or agent is told, as the Lua error can hold paths and other details from the user's machine
+local HANDLER_FAILED = "The plugin failed while handling this request"
+
+---@return boolean ok
 local function call(handler, arg)
   local ok, err = pcall(handler, arg)
   if not ok then
@@ -86,6 +90,7 @@ local function call(handler, arg)
       error(err, 0)
     end)
   end
+  return ok
 end
 
 -- Autocmd data is plain data, so a listener can observe a request but never answer it
@@ -185,11 +190,9 @@ local function deliver(session, turn, event)
     fire(session, "ToolCall", fields)
   end
   local handler = handler_for(session, turn, event.type)
-  if handler then
-    return call(handler, event)
-  end
-  if event.type == "tool_call" and event.needs_result then
-    event.fail("The plugin has no handler for tool calls")
+  local ok = handler and call(handler, event)
+  if not ok and event.type == "tool_call" and event.needs_result then
+    event.fail(handler and HANDLER_FAILED or "The plugin has no handler for tool calls")
   end
 end
 
@@ -411,16 +414,20 @@ local function request_permission(session, turn, raw)
   if not handler then
     return reject(raw.options, respond)
   end
-  call(handler, vim.tbl_extend("force", raw, { respond = respond }))
+  if not call(handler, vim.tbl_extend("force", raw, { respond = respond })) then
+    reject(raw.options, respond)
+  end
 end
 
 -- Only ACP agents send these, and only when the session has the handler, as that's what the agent was told
 local function request_file(session, turn, raw)
+  local answered = false
   local function guard(answer)
     return function(...)
-      if turn.finished or turn.stopping then
+      if answered or turn.finished or turn.stopping then
         return
       end
+      answered = true
       answer(...)
     end
   end
@@ -430,7 +437,9 @@ local function request_file(session, turn, raw)
   if not handler then
     return data.fail("The plugin has no handler for " .. raw.type)
   end
-  call(handler, data)
+  if not call(handler, data) then
+    data.fail(HANDLER_FAILED)
+  end
 end
 
 local function process(session, turn, raw)

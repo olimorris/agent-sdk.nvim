@@ -52,5 +52,5 @@ The SDK has no file access of its own. It tells the agent the editor can read fi
 
 - File requests come only from ACP agents. HTTP adapters never send them, so the fields keep ACP's names
 - The agent learns what the editor can do once, when its process starts. Put the handlers in the session's `on`. A prompt's own handler replaces the session's for that prompt, but on its own doesn't tell the agent anything
-- Every path through the handler calls `data.respond()` or `data.fail()`. The agent waits until it does
+- Every path through the handler calls `data.respond()` or `data.fail()`. The agent waits until it does. If the handler throws before it answers, the SDK fails the request
 - A request still unanswered when the prompt ends or is stopped gets an error. An answer after that, or a second answer, is ignored

@@ -44,7 +44,7 @@ on = {
 }
 ```
 
-Handlers run on the main loop, so they can write to buffers and windows directly. Every prompt ends with exactly one `done` or one `error`. A handler you don't define is skipped. A handler that throws is reported as a Neovim error, and the reply carries on.
+Handlers run on the main loop, so they can write to buffers and windows directly. Every prompt ends with exactly one `done` or one `error`. A handler you don't define is skipped. A handler that throws is reported as a Neovim error, and the reply carries on. If it throws before it answers a request, the SDK fails or rejects the request for it.
 
 `done` receives the whole reply:
 

@@ -59,7 +59,7 @@ Option kinds are `allow_once`, `allow_always`, `reject_once` and `reject_always`
 ## Rules
 
 - Every path through the handler calls `data.respond()`. The agent waits until it does, so a handler that never responds leaves the reply hanging
-- Without a permission handler, the SDK picks the agent's reject option, or cancels the request when the agent offers none
+- Without a permission handler, the SDK picks the agent's reject option, or cancels the request when the agent offers none. It does the same when your handler throws before it answers
 
 ## Asking the user
 

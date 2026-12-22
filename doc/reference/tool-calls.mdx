@@ -78,7 +78,7 @@ on = {
 
 When `data.needs_result` is `true`, your handler must call `data.respond(content)` or `data.fail(message)`. Once every call in a reply is answered, the SDK sends the results and the prompt carries on. Your plugin sees one `done`, with the whole answer.
 
-A handler that never answers leaves the reply hanging. Without a `tool_call` handler, the SDK fails every call.
+A handler that never answers leaves the reply hanging. Without a `tool_call` handler, the SDK fails every call. If your handler throws before it answers, the SDK fails that call.
 
 ## Following a call's progress
 
