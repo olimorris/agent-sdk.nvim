@@ -39,6 +39,7 @@ Each request takes the next reply in the list, whichever session sends it. When 
 
 | `type` | Fields |
 | --- | --- |
+| `prompt` | `prompt`. Only for an agent, when a session [resumes](#testing-a-resumed-session) |
 | `text` | `text` |
 | `reasoning` | `text` |
 | `usage` | `input_tokens`, `output_tokens`. Optionally `cache_read_input_tokens` and `cache_creation_input_tokens`, which are part of `input_tokens` |
@@ -59,6 +60,7 @@ Each request takes the next reply in the list, whichever session sends it. When 
 | --- | --- |
 | `type` | `"http"` or `"acp"`. Defaults to `"http"` |
 | `replies` | One list of events per request |
+| `past_sessions` | What `sdk.past_sessions()` returns. Only with `type = "acp"` |
 | `model` | The adapter's model |
 | `capabilities` | Overrides for `tools`, `vision`, `reasoning` and `models` |
 
@@ -148,6 +150,26 @@ local scripted = require("agentsdk.test").adapter({
 ```
 
 Without them, your handler throws when it answers. The script doesn't wait for the answer, so this only tests a handler that answers straight away.
+
+## Testing a resumed session
+
+With `type = "acp"`, `past_sessions` is the list your plugin offers the user. `session:resume()` takes the next entry in `replies` as the old conversation:
+
+```lua
+local scripted = require("agentsdk.test").adapter({
+  type = "acp",
+  past_sessions = { { id = "a", title = "Fix the login bug" } },
+  replies = {
+    {
+      { type = "prompt", prompt = "Why does login fail?" },
+      { type = "text", text = "The token has expired" },
+      { type = "done" },
+    },
+  },
+})
+```
+
+`scripted.requests` then holds `{ resume = "a" }`, the id your plugin resumed.
 
 ## Testing the history
 

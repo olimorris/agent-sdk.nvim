@@ -32,6 +32,8 @@ Each name matches the handler it fires beside.
 
 Each prompt fires one `AgentSDKPrompt`, then exactly one `AgentSDKDone` or `AgentSDKError`. A reply that's stopped by closing its task or calling `session:close()` fires `AgentSDKError` with `cancelled = true`.
 
+[Resuming a past session](/reference/sessions#resuming-a-past-session) fires none of these, as its prompts and tool calls have already run.
+
 `AgentSDKToolCall` fires in the same order the plugin's handlers see events. Without streaming, it fires when the held events are delivered.
 
 ## Data

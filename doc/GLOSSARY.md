@@ -111,6 +111,14 @@ _Avoid_: Thinking, thoughts, except in a **provider's** own names
 A **reply** that ended early because the **plugin** or the **agent** stopped it. Its field is `data.cancelled`.
 _Avoid_: Aborted, killed, interrupted
 
+**Past session**:
+A **session** that an **agent** kept after it ended, which can be resumed.
+_Avoid_: Saved chat, old session, thread
+
+**Resume**:
+To reopen a **past session**, so the next **prompt** carries on from it.
+_Avoid_: Load, restore, continue
+
 **Failed prompt**:
 A **prompt** that ended in an `error`. It adds only its finished **tool calls** to the **history**, with the **prompt** they belong to.
 _Avoid_: Failed request, failed message

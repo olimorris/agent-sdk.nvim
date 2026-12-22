@@ -14,6 +14,7 @@ end
 ---@class agentsdk.TestOpts
 ---@field capabilities table?
 ---@field model string?
+---@field past_sessions agentsdk.PastSession[]? What `sdk.past_sessions()` returns. Only with type = "acp"
 ---@field replies table[][]?
 ---@field type "http"|"acp"?
 
@@ -36,13 +37,17 @@ function M.adapter(opts)
   local responses, requests = scripted.responses, scripted.requests
   local cursor = 0
 
+  if scripted.type == "acp" then
+    scripted.past_sessions = function()
+      return vim.deepcopy(opts.past_sessions or {})
+    end
+  end
+
   scripted.connect = function()
     local playbacks = {}
     local connection = {}
 
-    function connection:request(request_opts)
-      local emit = request_opts.emit
-      requests[#requests + 1] = request_opts.request
+    local function replay(emit)
       cursor = cursor + 1
       local number = cursor
       local script = replies[number]
@@ -78,6 +83,18 @@ function M.adapter(opts)
       play(1)
       return function()
         playback.stopped = true
+      end
+    end
+
+    function connection:request(request_opts)
+      requests[#requests + 1] = request_opts.request
+      return replay(request_opts.emit)
+    end
+
+    if scripted.type == "acp" then
+      function connection:resume(resume_opts)
+        requests[#requests + 1] = { resume = resume_opts.id }
+        return replay(resume_opts.emit)
       end
     end
 
