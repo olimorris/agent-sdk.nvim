@@ -12,7 +12,7 @@ This plugin uses an [MCP server](/configure/mcp-servers) that fetches a web page
 They run `:Summarize` with a link, and a summary appears below the cursor:
 
 ```vim
-:Summarize https://example.com
+:Summarize https://neovim.io
 ```
 
 New to LLMs and agents? Read [Core concepts](/concepts) first. To try the plugin yourself, you need an adapter in your own config. See [Installation](/installation#set-up-an-adapter-to-develop-with).
@@ -232,7 +232,7 @@ require("your_plugin").setup({ adapter = "claude_code", mcp_servers = { "fetch" 
 ```
 
 1. Run `uvx mcp-server-fetch --help` in a terminal, which downloads the server
-2. Open a buffer and run `:Summarize https://example.com`
+2. Open a buffer and run `:Summarize https://neovim.io`
 3. Keep typing above the line, and watch the summary still arrive in the right place
 
 <Note>
