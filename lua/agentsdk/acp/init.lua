@@ -584,12 +584,25 @@ end
 ---@param usage table
 ---@return table
 local function to_usage(usage)
+  -- An agent can send `null` for a count it doesn't have
+  local function count(field)
+    return type(usage[field]) == "number" and usage[field] or nil
+  end
+  local input, output, total = count("inputTokens"), count("outputTokens"), count("totalTokens")
+  local cache_read, cache_write = count("cachedReadTokens"), count("cachedWriteTokens")
+
+  -- `input_tokens` includes cached tokens. ACP's draft agrees, but some agents leave them out, which their total shows
+  local cached = (cache_read or 0) + (cache_write or 0)
+  if input and (cached > input or total == input + (output or 0) + cached) then
+    input = input + cached
+  end
+
   return {
     type = "usage",
-    input_tokens = usage.inputTokens,
-    output_tokens = usage.outputTokens,
-    cache_read_input_tokens = usage.cachedReadTokens,
-    cache_creation_input_tokens = usage.cachedWriteTokens,
+    input_tokens = input,
+    output_tokens = output,
+    cache_read_input_tokens = cache_read,
+    cache_creation_input_tokens = cache_write,
   }
 end
 

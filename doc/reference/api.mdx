@@ -124,10 +124,21 @@ Token counts, once per request.
 
 | Field | |
 | --- | --- |
-| `data.input_tokens` | Tokens sent to the model |
+| `data.input_tokens` | All the tokens sent to the model, cached or not |
 | `data.output_tokens` | Tokens the model wrote |
+| `data.cache_read_input_tokens` | How many of `input_tokens` were read from the provider's cache, or `nil` |
+| `data.cache_creation_input_tokens` | How many of `input_tokens` were written to the provider's cache, or `nil` |
 
-On ACP, also `cache_read_input_tokens` and `cache_creation_input_tokens`, when the agent reports them. HTTP adapters don't send either, so treat both as optional.
+A cached count is `nil` when the provider or agent doesn't report it, and `0` only when it reports `0`:
+
+| Adapter | Cache reads | Cache writes |
+| --- | --- | --- |
+| `anthropic` | Yes | Yes |
+| `openai`, `openai_responses` and GitHub Copilot | When the provider reports them | When the provider reports them |
+| `gemini` | Yes | Never |
+| `acp` | When the agent reports them | When the agent reports them |
+
+`input_tokens` means the same on every adapter, so don't add the cached counts to it. `output_tokens` includes the model's reasoning, except on Gemini CLI, which leaves it out.
 
 ### `tool_update`
 

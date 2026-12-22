@@ -1,11 +1,11 @@
 {
   "topics": {
-    "acp": ["0003", "0011", "0016", "0017", "0021", "0024", "0027"],
+    "acp": ["0003", "0011", "0016", "0017", "0021", "0024", "0027", "0028"],
     "adapters": ["0002", "0016", "0017", "0018", "0019", "0026", "0027"],
     "handlers": ["0006", "0009", "0020", "0021"],
     "history": ["0005", "0007", "0008", "0027"],
     "scope": ["0001", "0011", "0017", "0026"],
-    "sessions": ["0003", "0004", "0005", "0007", "0008", "0009", "0020"],
+    "sessions": ["0003", "0004", "0005", "0007", "0008", "0009", "0020", "0028"],
     "testing": ["0013"],
     "tools": ["0001", "0007", "0019", "0024"]
   },
@@ -35,6 +35,7 @@
     "0023": {"title": "HTTP adapters can ask the endpoint for its models", "file": "superseded/0023-http-adapters-ask-the-endpoint-for-its-models.md", "superseded_by": ["0027"]},
     "0024": {"title": "An agent's own `_meta` can fill a shared field", "file": "0024-an-agents-own-meta-can-fill-a-shared-field.md", "paths": ["lua/agentsdk/acp/init.lua", "doc/reference/tool-calls.mdx"]},
     "0026": {"title": "The SDK ships one adapter per API format, plus extensions", "file": "0026-one-adapter-per-api-format-plus-extensions.md", "paths": ["lua/agentsdk/adapters/**", "lua/agentsdk/extensions/**", "doc/configure/**"]},
-    "0027": {"title": "Transports and adapters are ports of CodeCompanion's, in a new repo", "file": "0027-transports-and-adapters-port-codecompanion.md", "paths": ["lua/agentsdk/adapters/**", "lua/agentsdk/http/**", "lua/agentsdk/acp/**", "lua/agentsdk/extensions/**", "lua/agentsdk/utils/curl.lua"]}
+    "0027": {"title": "Transports and adapters are ports of CodeCompanion's, in a new repo", "file": "0027-transports-and-adapters-port-codecompanion.md", "paths": ["lua/agentsdk/adapters/**", "lua/agentsdk/http/**", "lua/agentsdk/acp/**", "lua/agentsdk/extensions/**", "lua/agentsdk/utils/curl.lua"]},
+    "0028": {"title": "Input tokens include cached tokens", "file": "0028-input-tokens-include-cached-tokens.md", "paths": ["lua/agentsdk/acp/init.lua", "lua/agentsdk/http/init.lua", "lua/agentsdk/adapters/http/*.lua", "lua/agentsdk/extensions/copilot.lua"]}
   }
 }

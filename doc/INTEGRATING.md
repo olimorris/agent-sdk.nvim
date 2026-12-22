@@ -161,7 +161,7 @@ Events tell the plugin something and ask nothing of it.
 | --- | --- |
 | `on.text` | `data.text`, a piece of the answer |
 | `on.reasoning` | `data.text`, a piece of the reasoning |
-| `on.usage` | `data.input_tokens`, `data.output_tokens`. On ACP, also `cache_read_input_tokens` and `cache_creation_input_tokens` when the agent reports them |
+| `on.usage` | `data.input_tokens` (all the tokens sent, cached or not), `data.output_tokens`. Also `data.cache_read_input_tokens` and `data.cache_creation_input_tokens`, which are part of `data.input_tokens`, each `nil` when the provider or agent doesn't report it. Gemini never reports cache writes |
 | `on.tool_update` | `data.id`, `data.status` (`pending`, `in_progress`, `completed`, `failed`), `data.output`. On ACP, also `title`, `kind`, `content`, `locations`, `arguments`, `meta` and `parent_id`. On HTTP, sent when the plugin answers the call |
 | `on.done` | The reply: `reply.text`, `reply.reasoning`, `reply.tool_calls`, `reply.usage` |
 | `on.error` | `data.message`, `data.cancelled`, `data.prompt` |
@@ -217,7 +217,7 @@ The plugin's code is the same for both, except:
 - On ACP, `tools` is ignored and tool calls have `needs_result = false`: the agent runs its own tools, and `data.respond()` and `data.fail()` do nothing. On HTTP, the model calls the session's `tools`, `needs_result` is `true` and the plugin owes a result
 - An ACP agent reads files, writes files and runs commands itself, behind permission requests. It sees unsaved changes only when the plugin supplies `on.request.read_file`, and writes through Neovim only when it supplies `on.request.write_file`. It never runs commands through Neovim
 - Only an ACP agent sets a tool call's `parent_id`, the `id` of the call that started the subagent making it. It is `nil` on HTTP, which has no subagents, and on agents that don't report them
-- Only an ACP agent's `usage` has `cache_read_input_tokens` and `cache_creation_input_tokens`
+- An agent can leave reasoning out of `usage.output_tokens`, as Gemini CLI does. HTTP adapters include it
 - The SDK starts an ACP agent's process on the first prompt, so the first reply is slower
 - If an ACP agent's process exits, the agent's history goes with it. The prompt in progress ends in an `error`, and so does every later prompt in that session. Start a new session to carry on
 

@@ -419,7 +419,14 @@ function M.connect(adapter)
         local total = adapters.call_handler(prepared, "parse_tokens", { data = data })
         if type(total) == "number" then
           local input = prepared.temp.input_tokens or 0
-          emit({ type = "usage", input_tokens = input, output_tokens = total - input })
+          emit({
+            type = "usage",
+            input_tokens = input,
+            output_tokens = total - input,
+            -- Left nil when the provider doesn't report them
+            cache_read_input_tokens = prepared.temp.cache_read_input_tokens,
+            cache_creation_input_tokens = prepared.temp.cache_creation_input_tokens,
+          })
         end
 
         local result = adapters.call_handler(prepared, "parse_chat", { data = data, tools = tools })

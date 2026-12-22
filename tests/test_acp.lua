@@ -147,16 +147,55 @@ T["usage uses the same field names as HTTP adapters"] = function()
   agent.on_prompt = function(message)
     finish(message, {
       stopReason = "end_turn",
-      usage = { inputTokens = 10, outputTokens = 4, cachedReadTokens = 900, cachedWriteTokens = 20 },
+      usage = { inputTokens = 930, outputTokens = 4, cachedReadTokens = 900, cachedWriteTokens = 20, totalTokens = 934 },
     })
   end
   local reply = make():prompt("hi"):wait(1000)
   eq(reply.usage, {
-    input_tokens = 10,
+    input_tokens = 930,
     output_tokens = 4,
     cache_read_input_tokens = 900,
     cache_creation_input_tokens = 20,
   })
+end
+
+T["cached tokens an agent leaves out of its input count are added back"] = MiniTest.new_set({
+  parametrize = {
+    -- Claude Code and Codex leave them out of inputTokens, but not out of totalTokens
+    {
+      { inputTokens = 1000, outputTokens = 4, cachedReadTokens = 900, cachedWriteTokens = 20, totalTokens = 1924 },
+      1920,
+    },
+    -- With no total, more cached tokens than input can only mean they were left out
+    { { inputTokens = 10, outputTokens = 4, cachedReadTokens = 900, cachedWriteTokens = 20 }, 930 },
+  },
+})
+
+T["cached tokens an agent leaves out of its input count are added back"]["to input_tokens"] = function(usage, input)
+  agent.on_prompt = function(message)
+    finish(message, { stopReason = "end_turn", usage = usage })
+  end
+  local reply = make():prompt("hi"):wait(1000)
+  eq(reply.usage.input_tokens, input)
+  eq(reply.usage.output_tokens, 4)
+end
+
+T["null cached counts in usage are left out"] = function()
+  agent.on_prompt = function(message)
+    finish(message, {
+      stopReason = "end_turn",
+      usage = {
+        inputTokens = 10,
+        outputTokens = 4,
+        cachedReadTokens = vim.NIL,
+        cachedWriteTokens = vim.NIL,
+        totalTokens = 14,
+      },
+    })
+  end
+  local reply, err = make():prompt("hi"):wait(1000)
+  eq(err, nil)
+  eq(reply.usage, { input_tokens = 10, output_tokens = 4 })
 end
 
 T["the prompt is sent as content blocks to the agent's session"] = function()
