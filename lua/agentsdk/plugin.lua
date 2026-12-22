@@ -1,6 +1,6 @@
 local adapters = require("agentsdk.adapters")
 
----The API a plugin gets from require("agentsdk").use()
+---The API a plugin gets from require("agentsdk"), or from use() for the version it names
 ---@class agentsdk.Plugin
 ---@field log vim.Log
 ---@field permissions table

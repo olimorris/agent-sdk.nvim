@@ -1,5 +1,6 @@
 local adapters = require("agentsdk.adapters")
 
+---@class agentsdk.SDK: agentsdk.Plugin
 local M = {}
 
 ---@class agentsdk.Config
@@ -81,12 +82,9 @@ function M.use(opts)
   return require("agentsdk.plugin")
 end
 
-local plugin_api = { adapter = true, log = true, past_sessions = true, permissions = true, session = true }
-
+-- A plugin that skips use() gets the latest API
 return setmetatable(M, {
   __index = function(_, key)
-    if plugin_api[key] then
-      error(('AgentSDK: get %s from require("agentsdk").use({ plugin = "your_plugin" })'):format(key), 2)
-    end
+    return require("agentsdk.plugin")[key]
   end,
 })

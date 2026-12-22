@@ -80,7 +80,7 @@ Then they tell your plugin which one to use:
 require("your_plugin").setup({ adapter = "anthropic" })
 ```
 
-Your plugin uses whichever adapter they named. It says which AgentSDK version it was built for, then starts a session and sends it prompts:
+Your plugin uses whichever adapter they named. It names the AgentSDK version it was built for with `use()`, so a later one [doesn't break it](https://agentsdk.olimorris.dev/reference/versions). Then it starts a session and sends it prompts:
 
 ```lua
 local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
