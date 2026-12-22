@@ -152,9 +152,10 @@ Requires Neovim 0.13 or later.
 
 **Warning:**
 
-AgentSDK is in beta, and the API will change before 1.0. If your plugin names
-its version (|agentsdk-installation-set-the-version|), a replaced API keeps
-working for at least one minor version. See Versions (|agentsdk-versions|).
+AgentSDK is in beta, and its Lua functions will change before 1.0. If your
+plugin names the AgentSDK version (|agentsdk-installation-set-the-version|) it
+was built for, the old functions keep working for at least one minor version.
+See Versions (|agentsdk-versions|).
 
 
 WHAT IT IS                                  *agentsdk-introduction-what-it-is*
@@ -175,7 +176,7 @@ The SDK is the connection layer only. Your plugin owns everything else:
 To use AI in Neovim today, install CodeCompanion.nvim
 <https://github.com/olimorris/codecompanion.nvim>. AgentSDK is for building
 your own plugin. It started from CodeCompanion's adapter code, and
-CodeCompanion will move to AgentSDK once the API settles.
+CodeCompanion will move to AgentSDK once its API settles.
 
 
 ==============================================================================

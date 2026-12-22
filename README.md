@@ -17,7 +17,7 @@ All you need to do is build the Neovim side of the plugin.
 Requires Neovim 0.13 or later.
 
 > [!WARNING]
-> AgentSDK is in beta, and the API will change before 1.0. If your plugin [names its version](https://agentsdk.olimorris.dev/installation#set-the-version), a replaced API keeps working for at least one minor version. See [Versions](https://agentsdk.olimorris.dev/reference/versions).
+> AgentSDK is in beta, and its Lua functions will change before 1.0. If your plugin [names the AgentSDK version](https://agentsdk.olimorris.dev/installation#set-the-version) it was built for, the old functions keep working for at least one minor version. See [Versions](https://agentsdk.olimorris.dev/reference/versions).
 
 ## Features
 
@@ -37,7 +37,7 @@ Each walkthrough builds a working plugin in one Lua file:
 - [Fix spelling](https://agentsdk.olimorris.dev/walkthroughs/fix-spelling) with a tool that edits the buffer, in 72 lines
 - [Chat with a model or agent](https://agentsdk.olimorris.dev/walkthroughs/chat-plugin) in a buffer, in 104 lines
 
-To use AI in Neovim today, install [CodeCompanion.nvim](https://github.com/olimorris/codecompanion.nvim). AgentSDK is for building your own plugin. It started from CodeCompanion's adapter code, and CodeCompanion will move to AgentSDK once the API settles.
+To use AI in Neovim today, install [CodeCompanion.nvim](https://github.com/olimorris/codecompanion.nvim). AgentSDK is for building your own plugin. It started from CodeCompanion's adapter code, and CodeCompanion will move to AgentSDK once its API settles.
 
 ## Getting started
 
