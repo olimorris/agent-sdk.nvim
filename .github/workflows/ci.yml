@@ -19,18 +19,15 @@ jobs:
           neovim: true
           version: stable
 
-      - name: Install StyLua
-        run: |
-          curl -fsSL -o "$RUNNER_TEMP/stylua.zip" \
-            https://github.com/JohnnyMorganz/StyLua/releases/download/v2.6.0/stylua-linux-x86_64.zip
-          unzip -o "$RUNNER_TEMP/stylua.zip" -d "$RUNNER_TEMP/stylua"
-          echo "$RUNNER_TEMP/stylua" >> "$GITHUB_PATH"
+      - name: Check formatting
+        uses: JohnnyMorganz/stylua-action@v5
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          version: 2.6.0
+          args: --check tests/ lua/ -f ./stylua.toml
 
       - name: Check the ADRs
         run: python3 doc/adr/adr.py check
-
-      - name: Check formatting
-        run: stylua --check tests/ lua/ -f ./stylua.toml
 
       - name: Run tests
         run: make test
