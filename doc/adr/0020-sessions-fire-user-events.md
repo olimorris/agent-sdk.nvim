@@ -1,3 +1,8 @@
+---
+date: 2026-12-21
+topics: ["handlers", "sessions"]
+paths: ["lua/agentsdk/session.lua", "doc/reference/events.mdx"]
+---
 # Sessions fire User events
 
 A plugin's `on` handlers belong to the plugin that started the session. A user's config, a statusline or another plugin has no way to see that session, so it can't show that a reply is running or log what it cost. Every session now fires Neovim `User` autocmds named `"AgentSDK" .. Name`: `AgentSDKPrompt`, `AgentSDKToolCall`, `AgentSDKDone` and `AgentSDKError`. They sit beside the handlers (ADR 0006) and don't replace them.

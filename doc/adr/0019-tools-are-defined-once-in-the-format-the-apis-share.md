@@ -1,3 +1,8 @@
+---
+date: 2026-11-19
+topics: ["tools", "adapters"]
+paths: ["lua/agentsdk/adapters/tools.lua", "lua/agentsdk/session.lua", "lua/agentsdk/adapters/http/**"]
+---
 # Tools are defined once, in the format the APIs share
 
 A plugin gives the model its tools in the session's `tools`, as a list of `{ name, description, parameters }`, where `parameters` is a JSON Schema object. Every API we support takes the same three things and only names or nests them differently: Anthropic calls the schema `input_schema`, Chat Completions nests the tool under `function`, Responses keeps it flat, and Gemini's Interactions API keeps it flat like Responses, without the `additionalProperties` and `strict` keys its schema doesn't take. Each adapter's `build_tools` moves the fields with `tools.translate()`, and the schema itself is sent unchanged apart from those keys for Gemini. It's the same shape MCP uses, so tools from an MCP server map across too.

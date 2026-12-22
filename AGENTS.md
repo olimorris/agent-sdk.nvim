@@ -12,6 +12,12 @@ A plugin's code must work unchanged whether the user picks an HTTP adapter or an
 
 The SDK ships one adapter per API format, never one per provider, and a provider that needs built-in support, like Copilot, gets an extension in `agentsdk.extensions`. If an extension can't reach what it needs, make the base adapter more extensible instead. See [ADR 0015](doc/adr/0015-one-adapter-per-api-format.md).
 
+## Decisions
+
+Architecture decisions live in `doc/adr/`. Before planning or changing code, run `python3 doc/adr/adr.py find <paths you'll change>` and read the ADRs that bear on the change. Keep to them unless the user asks for something different.
+
+When you make a decision that's expensive to reverse, or replace an earlier one, record it in the same PR with `python3 doc/adr/adr.py new` (see `new --help`), then run `python3 doc/adr/adr.py check`.
+
 ## Docs pass Vale
 
 After editing `README.md` or any page in `doc/**/*.mdx`, run `make lint_docs` and fix the prose until it reports 0 errors and 0 warnings. Use the make target, as `vale` on its own misses text inside components like `<Step>`. When Vale rejects a correct name, add it to `.vale/styles/config/vocabularies/AgentSDK/accept.txt`. Changing a rule in `.vale.ini` is the user's call.

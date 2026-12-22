@@ -1,3 +1,9 @@
+---
+date: 2026-11-17
+topics: ["adapters"]
+paths: ["lua/agentsdk/adapters/init.lua", "doc/configure/adapters.mdx"]
+amended_by: [22]
+---
 # Adapters name their base instead of calling extend()
 
 A user's adapter is a plain table. `base = "openai"` names the built-in it starts from, and the rest of the table is merged over a copy of it when a plugin first asks for the adapter. A string, like `anthropic = "anthropic"`, is shorthand for a base with nothing changed. A table without `base` is a complete adapter.

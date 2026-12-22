@@ -1,3 +1,8 @@
+---
+date: 2026-11-15
+topics: ["tools", "sessions", "history"]
+paths: ["lua/agentsdk/session.lua"]
+---
 # A prompt isn't done while a tool call is unanswered
 
 When a model asks for a tool, its reply is not finished: it is waiting on the plugin. So the plugin answers on the request with `call.respond(content)` or `call.fail(message)`. Once every call in a reply is answered, the SDK sends the results and the same prompt carries on. The plugin sees one `done`, with the whole answer, exactly as it does on an ACP agent that runs its own tools.
