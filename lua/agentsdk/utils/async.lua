@@ -3,26 +3,25 @@
 --=============================================================================
 local M = {}
 
----Await a libuv-style function, resuming on the main loop so the task can call vim.fn afterwards
----@param argc integer The callback's position in `func`'s arguments
----@param func function
+---Await a libuv-style function and resume on the main loop
+---@param opts { args: any[], func: function }
 ---@return any ...
-function M.uv(argc, func, ...)
-  local args = { ... }
+function M.uv(opts)
+  local args = vim.list_extend({}, opts.args)
   return vim.async.await(function(done)
-    args[argc] = vim.schedule_wrap(done)
-    func(unpack(args, 1, argc))
+    -- libuv takes its callback last
+    table.insert(args, vim.schedule_wrap(done))
+    opts.func(unpack(args))
   end)
 end
 
 ---Run a command without blocking Neovim, killing it if the task is closed
----@param cmd string[]
----@param opts? vim.SystemOpts
+---@param opts { cmd: string[], text?: boolean, timeout?: integer }
 ---@return vim.SystemCompleted
-function M.system(cmd, opts)
+function M.system(opts)
   return vim.async.await(function(done)
     local resume = vim.schedule_wrap(done)
-    local ok, process = pcall(vim.system, cmd, opts, resume)
+    local ok, process = pcall(vim.system, opts.cmd, { text = opts.text, timeout = opts.timeout }, resume)
     if not ok then
       resume({ code = -1, signal = 0, stdout = "", stderr = tostring(process) })
       return
@@ -39,10 +38,10 @@ function M.system(cmd, opts)
 end
 
 ---Run `func` in a child task and give up on it after `ms`
----@param ms integer
----@param func async fun(): any
+---@param opts { func: (async fun(): any), ms: integer }
 ---@return boolean ok, any ... The results, or false and "timeout"
-function M.timeout(ms, func)
+function M.timeout(opts)
+  local func, ms = opts.func, opts.ms
   local results = { pcall(vim.async.timeout, ms, vim.async.run(func)) }
   -- vim.async.timeout resumes inside its timer's callback, where vim.fn can't be called
   vim.async.await(1, vim.schedule)
@@ -60,16 +59,16 @@ end
 ---@param path string
 ---@return string|nil text, string|nil err
 function M.read_file(path)
-  local err, fd = M.uv(4, vim.uv.fs_open, path, "r", 438)
+  local err, fd = M.uv({ args = { path, "r", 438 }, func = vim.uv.fs_open })
   if not fd then
     return nil, err
   end
-  local stat_err, stat = M.uv(2, vim.uv.fs_fstat, fd)
+  local stat_err, stat = M.uv({ args = { fd }, func = vim.uv.fs_fstat })
   local read_err, text
   if stat then
-    read_err, text = M.uv(4, vim.uv.fs_read, fd, stat.size, 0)
+    read_err, text = M.uv({ args = { fd, stat.size, 0 }, func = vim.uv.fs_read })
   end
-  M.uv(2, vim.uv.fs_close, fd)
+  M.uv({ args = { fd }, func = vim.uv.fs_close })
   if not text then
     return nil, stat_err or read_err
   end
@@ -77,16 +76,16 @@ function M.read_file(path)
 end
 
 ---Write a file only the user can read, as request files hold API keys
----@param path string
----@param text string
+---@param opts { path: string, text: string }
 ---@return boolean ok, string|nil err
-function M.write_file(path, text)
-  local err, fd = M.uv(4, vim.uv.fs_open, path, "w", 384)
+function M.write_file(opts)
+  local path, text = opts.path, opts.text
+  local err, fd = M.uv({ args = { path, "w", 384 }, func = vim.uv.fs_open })
   if not fd then
     return false, err
   end
-  local write_err = M.uv(4, vim.uv.fs_write, fd, text, 0)
-  M.uv(2, vim.uv.fs_close, fd)
+  local write_err = M.uv({ args = { fd, text, 0 }, func = vim.uv.fs_write })
+  M.uv({ args = { fd }, func = vim.uv.fs_close })
   return write_err == nil, write_err
 end
 

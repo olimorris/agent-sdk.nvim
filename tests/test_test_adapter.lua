@@ -15,7 +15,7 @@ T["records requests including model and system prompt"] = function()
   local scripted = test.adapter({ model = "m1", replies = { { { type = "done" } } } })
   sdk.setup({ adapters = { scripted = scripted } })
   local session = sdk.session({ adapter = sdk.adapter("scripted"), system_prompt = "be brief" })
-  session:prompt("hi", { stream = false }):wait(1000)
+  session:prompt({ content = "hi", stream = false }):wait(1000)
 
   eq(#scripted.requests, 1)
   eq(scripted.requests[1].model, "m1")
@@ -35,17 +35,17 @@ T["the reply cursor is shared across sessions"] = function()
   local first = sdk.session({ adapter = sdk.adapter("scripted") })
   local second = sdk.session({ adapter = sdk.adapter("scripted") })
 
-  eq((first:prompt("a"):wait(1000)).text, "one")
-  eq((second:prompt("b"):wait(1000)).text, "two")
+  eq((first:prompt({ content = "a" }):wait(1000)).text, "one")
+  eq((second:prompt({ content = "b" }):wait(1000)).text, "two")
 end
 
 T["errors when no reply is left"] = function()
   local scripted = test.adapter({ replies = { { { type = "done" } } } })
   sdk.setup({ adapters = { scripted = scripted } })
   local session = sdk.session({ adapter = sdk.adapter("scripted") })
-  session:prompt("a"):wait(1000)
+  session:prompt({ content = "a" }):wait(1000)
 
-  local reply, err = session:prompt("b"):wait(1000)
+  local reply, err = session:prompt({ content = "b" }):wait(1000)
   eq(reply, nil)
   eq(err.message, "agentsdk.test: no scripted reply for request 2")
 end
@@ -75,7 +75,7 @@ T["scripted.responses fills in through setup and sdk.adapter"] = function()
       },
     },
   })
-  session:prompt("a"):wait(1000)
+  session:prompt({ content = "a" }):wait(1000)
   eq(scripted.responses, { "yes" })
 end
 

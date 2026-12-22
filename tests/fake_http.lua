@@ -16,9 +16,9 @@ M.read = function(path)
   return assert(read(path))
 end
 
----Swap curl for a fake that records each request and lets the test answer it.
----POSTs land in `calls` and go to `on_call`; GETs land in `gets` and go to `on_get`, or fail when it's unset
+---Swap curl for a fake that records each request and lets the test answer it
 function M.install()
+  -- POSTs land in `calls` and go to `on_call`; GETs land in `gets` and go to `on_get`, or fail when it's unset
   local post = Client.static.methods.post
   local original = post.default
   local get = Client.static.methods.get
@@ -75,7 +75,7 @@ function M.install()
   return fake
 end
 
----Answer a call the way curl would: line by line when streaming, then the whole response
+---Answer a call as curl would: any streamed lines, then the whole response
 ---@param call table
 ---@param text string
 ---@param status? number

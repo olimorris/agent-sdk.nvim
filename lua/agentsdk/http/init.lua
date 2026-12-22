@@ -10,8 +10,8 @@ local log = require("agentsdk.log")
 
 ---@class agentsdk.HTTPPayload
 ---@field messages table
----@field tools? agentsdk.Tool[]
 ---@field session_id? string The connection's ID, the same for every request in one session
+---@field tools? agentsdk.Tool[]
 
 ---@class agentsdk.HTTPClient
 ---@field adapter agentsdk.HTTPAdapter
@@ -32,7 +32,7 @@ Client.static.methods = {
 ---@return string path
 local function write_temp_file(suffix, text)
   local path = vim.fn.tempname() .. suffix
-  local ok, err = async.write_file(path, text)
+  local ok, err = async.write_file({ path = path, text = text })
   if not ok then
     error(("AgentSDK: couldn't write the request to %s: %s"):format(path, err), 0)
   end
@@ -76,39 +76,44 @@ local function prepare_adapter(self)
   local adapter = vim.deepcopy(self.adapter)
 
   -- A setup handler can return false and a message to end the prompt with
-  local ok, err = adapters.call_handler(adapter, "setup")
+  local ok, err = adapters.call_handler({ adapter = adapter, name = "setup" })
   if ok == false then
     return nil, type(err) == "string" and err or "the adapter's setup handler failed"
   end
 
-  return adapter_utils.get_env_vars(adapter)
+  return adapter_utils.get_env_vars({ adapter = adapter })
 end
 
 ---Merge the request body from the adapter handlers and payload
----@param adapter agentsdk.HTTPAdapter
----@param payload agentsdk.HTTPPayload
+---@param opts { adapter: agentsdk.HTTPAdapter, payload: agentsdk.HTTPPayload }
 ---@return table
-function Client.merge_body(adapter, payload)
+function Client.merge_body(opts)
+  local adapter, payload = opts.adapter, opts.payload
   return vim.tbl_deep_extend(
     "keep",
-    adapters.call_handler(adapter, "build_parameters", {
-      params = adapter_utils.set_env_vars(adapter, adapter.parameters),
-      messages = payload.messages,
+    adapters.call_handler({
+      adapter = adapter,
+      args = {
+        params = adapter_utils.set_env_vars({ adapter = adapter, object = adapter.parameters }),
+        messages = payload.messages,
+      },
+      name = "build_parameters",
     }) or {},
-    adapters.call_handler(adapter, "build_messages", { messages = payload.messages }) or {},
-    payload.tools and adapters.call_handler(adapter, "build_tools", { tools = payload.tools }) or {},
+    adapters.call_handler({ adapter = adapter, args = { messages = payload.messages }, name = "build_messages" }) or {},
+    payload.tools
+        and adapters.call_handler({ adapter = adapter, args = { tools = payload.tools }, name = "build_tools" })
+      or {},
     adapter.body and adapter.body or {},
-    adapters.call_handler(adapter, "build_body", { payload = payload }) or {}
+    adapters.call_handler({ adapter = adapter, args = { payload = payload }, name = "build_body" }) or {}
   )
 end
 
----Assemble the curl args shared by every request, plus the adapter's headers file
+---Build the curl args every request shares, plus the adapter's headers file
 ---@async
----@param adapter agentsdk.HTTPAdapter
----@param opts? { stream?: boolean }
+---@param opts { adapter: agentsdk.HTTPAdapter, stream?: boolean }
 ---@return table raw, string headers_file
-function Client.build_curl_args(adapter, opts)
-  opts = opts or {}
+function Client.build_curl_args(opts)
+  local adapter = opts.adapter
 
   local raw = {
     "--retry",
@@ -127,10 +132,13 @@ function Client.build_curl_args(adapter, opts)
   end
 
   if adapter.raw then
-    vim.list_extend(raw, adapter_utils.set_env_vars(adapter, adapter.raw))
+    vim.list_extend(raw, adapter_utils.set_env_vars({ adapter = adapter, object = adapter.raw }))
   end
 
-  local headers_file = write_temp_file(".headers", format_headers(adapter_utils.set_env_vars(adapter, adapter.headers)))
+  local headers_file = write_temp_file(
+    ".headers",
+    format_headers(adapter_utils.set_env_vars({ adapter = adapter, object = adapter.headers }))
+  )
   vim.list_extend(raw, { "--header", "@" .. headers_file })
 
   return raw, headers_file
@@ -147,14 +155,14 @@ function Client.new(args)
 end
 
 ---@class agentsdk.HTTPAdapter.RequestActions
----@field callback fun(err: nil|table, data: nil|string|table, adapter: agentsdk.HTTPAdapter|nil) Runs once per streamed line, or once with the whole response
+---@field callback fun(err: table?, data: string|table|nil, adapter: agentsdk.HTTPAdapter?) Per streamed line
 ---@field done? fun() Runs when the request is complete
 
----Send a HTTP request and wait for it to end. Closing the task stops the request
+---Send an HTTP request and wait for it to end
 ---@async
----@param payload agentsdk.HTTPPayload
----@param actions agentsdk.HTTPAdapter.RequestActions
-function Client:request(payload, actions)
+---@param opts { actions: agentsdk.HTTPAdapter.RequestActions, payload: agentsdk.HTTPPayload }
+function Client:request(opts)
+  local actions, payload = opts.actions, opts.payload
   -- Make a copy of the adapter to ensure that we replace variables in every request
   local adapter, err = prepare_adapter(self)
   if not adapter then
@@ -162,13 +170,13 @@ function Client:request(payload, actions)
     return
   end
 
-  local body = self.methods.encode(Client.merge_body(adapter, payload))
-  local url = adapter_utils.set_env_vars(adapter, adapter.url)
+  local body = self.methods.encode(Client.merge_body({ adapter = adapter, payload = payload }))
+  local url = adapter_utils.set_env_vars({ adapter = adapter, object = adapter.url })
   -- Never log the headers or env: they hold the user's credentials
   log.debug("http request", adapter.name, url)
   log.trace("http body", body)
   local body_file = write_temp_file(".json", body)
-  local raw, headers_file = Client.build_curl_args(adapter, { stream = adapter.opts and adapter.opts.stream })
+  local raw, headers_file = Client.build_curl_args({ adapter = adapter, stream = adapter.opts and adapter.opts.stream })
   local temp_files = { body_file, headers_file }
 
   -- Capture streaming errors for use in final callback
@@ -187,7 +195,7 @@ function Client:request(payload, actions)
             actions.callback(nil, data, adapter)
           end
 
-          adapters.call_handler(adapter, "on_exit", { data = data })
+          adapters.call_handler({ adapter = adapter, args = { data = data }, name = "on_exit" })
 
           if actions.done then
             actions.done()
@@ -230,6 +238,7 @@ function Client:request(payload, actions)
     end
 
     local job = self.methods.post(request_opts)
+    -- Closing the task stops the request
     return {
       close = function(_, callback)
         if job then
@@ -244,13 +253,13 @@ function Client:request(payload, actions)
   end)
 end
 
----Send a GET with the adapter's headers and wait for the whole response. Closing the task stops the request
+---Send a GET with the adapter's headers and wait for the whole response
 ---@async
 ---@param url string
----@return { status: number, body: string }|nil response, string|nil err
+---@return { body: string, status: number }|nil response, string|nil err
 function Client:get(url)
   local adapter = self.adapter
-  local raw, headers_file = Client.build_curl_args(adapter)
+  local raw, headers_file = Client.build_curl_args({ adapter = adapter })
   log.debug("http get", adapter.name, url)
 
   return vim.async.await(function(finished)
@@ -273,6 +282,7 @@ function Client:get(url)
         end)
       end,
     })
+    -- Closing the task stops the request
     return {
       close = function(_, callback)
         if job then
@@ -293,7 +303,7 @@ end
 
 local M = { Client = Client }
 
----Read the provider's error message from an error body, or fall back to the client's message
+---Read the provider's message from an error body, or use the client's
 ---@param err table
 ---@return string
 local function error_message(err)
@@ -309,8 +319,7 @@ local function error_message(err)
   return err.message or "Unknown error"
 end
 
----Let the adapter read an error body. A parse_chat that returns `{ status = "error", output = message }`
----ends the prompt with that message, from a streamed line or an error response alike
+---Read an error body with the adapter's parse_chat, for its own message
 ---@param adapter agentsdk.HTTPAdapter
 ---@param err table
 ---@return string|nil
@@ -319,13 +328,13 @@ local function adapter_error(adapter, err)
   if type(body) ~= "string" or body == "" then
     return nil
   end
-  local ok, result = pcall(adapters.call_handler, adapter, "parse_chat", { data = body })
+  local ok, result = pcall(adapters.call_handler, { adapter = adapter, args = { data = body }, name = "parse_chat" })
   if ok and type(result) == "table" and result.status == "error" and result.output then
     return tostring(result.output)
   end
 end
 
----Apply the session's model and settings to a copy of the adapter, as CodeCompanion's chat does
+---Apply the session's model and settings to a copy of the adapter
 ---@param adapter agentsdk.HTTPAdapter
 ---@param request agentsdk.Request
 ---@return agentsdk.HTTPAdapter
@@ -335,23 +344,23 @@ local function resolve(adapter, request)
   resolved.opts.stream = request.stream ~= false
   resolved.parameters = resolved.parameters or {}
   resolved.temp = resolved.temp or {}
-  resolved = adapters.map_schema_to_params(resolved)
+  resolved = adapters.map_schema_to_params({ adapter = resolved })
   resolved.parameters.model = request.model or resolved.parameters.model or resolved.model
   resolved.parameters.thought_level = request.thought_level or resolved.parameters.thought_level
   return resolved
 end
 
----Ask the endpoint which models it serves and replace the adapter's list with them.
----Any failure leaves the static list in place and only reaches the debug log
+---Replace the adapter's model list with the models its endpoint serves
 ---@param adapter agentsdk.HTTPAdapter|agentsdk.Adapter
 ---@return table task
 local function fetch_models(adapter)
+  -- Any failure leaves the static list in place and only reaches the debug log
   return vim.async.run(function()
-    local prepared, err = adapter_utils.get_env_vars(vim.deepcopy(adapter))
+    local prepared, err = adapter_utils.get_env_vars({ adapter = vim.deepcopy(adapter) })
     if not prepared then
       return log.debug("models fetch skipped", adapter.name, err)
     end
-    local ids, fetch_err = adapters.call_handler(prepared, "fetch_models")
+    local ids, fetch_err = adapters.call_handler({ adapter = prepared, name = "fetch_models" })
     if type(ids) ~= "table" or #ids == 0 then
       return log.debug("models fetch failed", adapter.name, fetch_err or "no models")
     end
@@ -372,16 +381,19 @@ local function new_session_id()
   return ("%x-%x-%x-%x"):format(vim.uv.os_getpid(), vim.uv.hrtime(), connections, math.random(0, 0x7fffffff))
 end
 
----@param adapter agentsdk.HTTPAdapter
+---Connect a session to an HTTP adapter
+---@param opts agentsdk.ConnectOpts
 ---@return agentsdk.Connection
-function M.connect(adapter)
+function M.connect(opts)
+  local adapter = opts.adapter --[[@as agentsdk.HTTPAdapter]]
   local session_id = new_session_id()
   local running = {}
   local connection = {}
   local models_task
 
-  function connection:request(request, emit)
-    if not models_task and adapters.get_handler(adapter, "fetch_models") then
+  function connection:request(request_opts)
+    local emit, request = request_opts.emit, request_opts.request
+    if not models_task and adapters.get_handler({ adapter = adapter, name = "fetch_models" }) then
       models_task = fetch_models(adapter)
       models_task:on_complete(function(err)
         if err then
@@ -395,7 +407,7 @@ function M.connect(adapter)
     if request.system_prompt then
       table.insert(messages, 1, { role = "system", content = request.system_prompt })
     end
-    messages = adapters.map_roles(resolved.roles or {}, messages)
+    messages = adapters.map_roles({ messages = messages, roles = resolved.roles or {} })
 
     local tools, reasoning = {}, {}
     local prepared, had_error, cancelled = nil, false, false
@@ -416,7 +428,7 @@ function M.connect(adapter)
           return emit({ type = "error", message = own or error_message(err) })
         end
 
-        local total = adapters.call_handler(prepared, "parse_tokens", { data = data })
+        local total = adapters.call_handler({ adapter = prepared, args = { data = data }, name = "parse_tokens" })
         if type(total) == "number" then
           local input = prepared.temp.input_tokens or 0
           emit({
@@ -429,9 +441,10 @@ function M.connect(adapter)
           })
         end
 
-        local result = adapters.call_handler(prepared, "parse_chat", { data = data, tools = tools })
-        if result and result.extra and adapters.get_handler(prepared, "parse_meta") then
-          result = adapters.call_handler(prepared, "parse_meta", { data = result })
+        local result =
+          adapters.call_handler({ adapter = prepared, args = { data = data, tools = tools }, name = "parse_chat" })
+        if result and result.extra and adapters.get_handler({ adapter = prepared, name = "parse_meta" }) then
+          result = adapters.call_handler({ adapter = prepared, args = { data = result }, name = "parse_meta" })
         end
         if result and result.status == "error" then
           had_error = true
@@ -461,7 +474,9 @@ function M.connect(adapter)
           end
           running[id] = nil
           prepared = prepared or resolved
-          local calls = #tools > 0 and adapters.call_handler(prepared, "format_calls", { tools = tools }) or {}
+          local calls = #tools > 0
+              and adapters.call_handler({ adapter = prepared, args = { tools = tools }, name = "format_calls" })
+            or {}
           -- Every call is read before any is emitted, so a broken one can't fail a reply whose other tools have run
           local arguments_by_call = {}
           for index, call in ipairs(calls) do
@@ -486,7 +501,8 @@ function M.connect(adapter)
               _data = call._data,
             })
           end
-          local formed = #reasoning > 0 and adapters.call_handler(prepared, "build_reasoning", { data = reasoning })
+          local formed = #reasoning > 0
+            and adapters.call_handler({ adapter = prepared, args = { data = reasoning }, name = "build_reasoning" })
           emit({ type = "done", reasoning = formed or nil })
         end)
       end,
@@ -494,10 +510,13 @@ function M.connect(adapter)
 
     local task = vim.async.run(function()
       client:request({
-        messages = messages,
-        tools = request.tools and #request.tools > 0 and request.tools or nil,
-        session_id = session_id,
-      }, actions)
+        actions = actions,
+        payload = {
+          messages = messages,
+          tools = request.tools and #request.tools > 0 and request.tools or nil,
+          session_id = session_id,
+        },
+      })
     end)
     -- A Lua error inside the request would otherwise end the task without a word to the plugin
     task:on_complete(function(err)

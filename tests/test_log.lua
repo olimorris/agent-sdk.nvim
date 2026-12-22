@@ -54,7 +54,7 @@ T["at debug, ACP messages are logged both ways"] = function()
   agent.on_prompt = function(message)
     agent.send({ id = message.id, result = { stopReason = "end_turn" } })
   end
-  sdk.session({ adapter = sdk.adapter("agent") }):prompt("hi"):wait(1000)
+  sdk.session({ adapter = sdk.adapter("agent") }):prompt({ content = "hi" }):wait(1000)
 
   local function logged(level, match)
     return vim.iter(entries):any(function(entry)
@@ -86,7 +86,7 @@ end
 
 T["a failed prompt is logged as an error, and nothing below warn by default"] = function()
   sdk.setup({ adapters = { agent = { base = "acp" } }, log_level = "warn" })
-  sdk.session({ adapter = sdk.adapter("agent") }):prompt("hi"):wait(1000)
+  sdk.session({ adapter = sdk.adapter("agent") }):prompt({ content = "hi" }):wait(1000)
 
   eq(#messages(vim.log.levels.DEBUG), 0)
   local errors = vim.tbl_filter(function(entry)

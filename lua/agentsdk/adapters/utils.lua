@@ -3,7 +3,7 @@ local async = require("agentsdk.utils.async")
 local M = {}
 
 ---Filter a message down to the allowed keys, returning a new table
----@param params { message: table, allowed_words: string[] }
+---@param params { allowed_words: string[], message: table }
 ---@return table
 function M.filter_out_messages(params)
   local message = params.message
@@ -19,12 +19,16 @@ function M.filter_out_messages(params)
   return filtered_message
 end
 
+---@class agentsdk.MergeMessagesOpts
+---@field allowed_keys? table Additional keys to preserve beyond role and content
+---@field ignored_roles? table Roles that should not be merged even if consecutive
+---@field messages table
+
 ---Merge consecutive messages with the same role, together
----@param messages table
----@param allowed_keys? table Additional keys to preserve beyond role and content
----@param ignored_roles? table Roles that should not be merged even if consecutive
+---@param opts agentsdk.MergeMessagesOpts
 ---@return table
-function M.merge_messages(messages, allowed_keys, ignored_roles)
+function M.merge_messages(opts)
+  local allowed_keys, ignored_roles, messages = opts.allowed_keys, opts.ignored_roles, opts.messages
   allowed_keys = allowed_keys or { "tools" }
   ignored_roles = ignored_roles or { "tool" }
 
@@ -120,8 +124,8 @@ end
 local cmd_cache = {}
 local cmd_running = {}
 
----Run the command in the environment variable, reusing the output of an earlier successful run
----@param opts { var: string, timeout: number }
+---Run a `cmd:` env value, reusing the output of an earlier successful run
+---@param opts { timeout: number, var: string }
 ---@return string|nil, string|nil
 local function run_cmd(opts)
   -- The command runs in the working directory, so the same command can give another project's value
@@ -138,7 +142,8 @@ local function run_cmd(opts)
       .async
       .run(function()
         local cmd = opts.var:sub(5)
-        local result = async.system({ vim.o.shell, vim.o.shellcmdflag, cmd }, { text = true, timeout = opts.timeout })
+        local result =
+          async.system({ cmd = { vim.o.shell, vim.o.shellcmdflag, cmd }, text = true, timeout = opts.timeout })
         local output = (result.stdout or ""):gsub("%s+$", "")
         -- vim.system reports a command it killed for running too long with code 124
         if result.code == 124 then
@@ -163,7 +168,7 @@ local function run_cmd(opts)
   return output, err
 end
 
----Drop the cached output of `cmd:` env values so the next request runs them again
+---Drop the cached output of `cmd:` env values, so the next request reruns them
 ---@param adapter? table
 function M.clear_cached_cmds(adapter)
   if not adapter then
@@ -212,18 +217,18 @@ local function replace_var(adapter, opts)
   return result
 end
 
----Resolve the adapter's env into `adapter.env_replaced`. Must run inside a vim.async task
+---Resolve the adapter's env into `adapter.env_replaced`
 ---@async
----@param adapter table
----@param args? { timeout: number }
+---@param opts { adapter: table, timeout?: number }
 ---@return table|nil adapter, string|nil err
-function M.get_env_vars(adapter, args)
+function M.get_env_vars(opts)
+  local adapter = opts.adapter
   adapter.env_replaced = {}
 
   for k, v in pairs(adapter.env or {}) do
     local value, err
     if type(v) == "string" and is_cmd(v) then
-      value, err = run_cmd({ var = v, timeout = (args and args.timeout) or 30000 })
+      value, err = run_cmd({ var = v, timeout = opts.timeout or 30000 })
     elseif type(v) == "string" and is_file(v) then
       value, err = read_file(v)
     elseif type(v) == "string" and os.getenv(v) then
@@ -246,10 +251,10 @@ function M.get_env_vars(adapter, args)
 end
 
 ---Set env vars in a given object in the adapter
----@param adapter table
----@param object string|table
+---@param opts { adapter: table, object: string|table }
 ---@return string|table|nil
-function M.set_env_vars(adapter, object)
+function M.set_env_vars(opts)
+  local adapter, object = opts.adapter, opts.object
   local obj_copy = vim.deepcopy(object)
 
   if type(obj_copy) == "string" then

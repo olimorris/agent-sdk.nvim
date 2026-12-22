@@ -74,7 +74,7 @@ local T = MiniTest.new_set({
 T["streams text, then usage and done"] = function()
   local log, on = recorder()
   local session = make({ stub("openai_streaming.txt") }, { on = on })
-  local reply = session:prompt("hi"):wait(1000)
+  local reply = session:prompt({ content = "hi" }):wait(1000)
 
   eq(reply.text, "Dynamic, Flexible. \n\nIs there anything specific you would like to know about Ruby?")
   eq(reply.usage, { input_tokens = 394, output_tokens = 18, cache_read_input_tokens = 0 })
@@ -84,7 +84,7 @@ end
 
 T["a non-streaming reply goes through the same handlers"] = function()
   local session = make({ stub("openai_no_streaming.txt") }, { on = select(2, recorder()) })
-  local reply = session:prompt("hi", { stream = false }):wait(1000)
+  local reply = session:prompt({ content = "hi", stream = false }):wait(1000)
 
   eq(reply.text, "Elegant simplicity.")
   eq(reply.usage, { input_tokens = 343, output_tokens = 3, cache_read_input_tokens = 0 })
@@ -93,7 +93,7 @@ end
 T["streamed tool calls are joined by index and answered"] = function()
   local log, on = recorder()
   local session = make({ stub("openai_tools_streaming.txt"), done }, { on = on })
-  local reply = session:prompt("weather?"):wait(1000)
+  local reply = session:prompt({ content = "weather?" }):wait(1000)
 
   eq(count(log, "tool_call"), 2)
   local calls = vim.tbl_map(
@@ -113,7 +113,7 @@ end
 
 T["the next request sends the tool calls back with their results"] = function()
   local session = make({ stub("openai_tools_streaming.txt"), done }, { on = select(2, recorder()) })
-  session:prompt("weather?"):wait(1000)
+  session:prompt({ content = "weather?" }):wait(1000)
 
   local messages = fake.calls[2].body.messages
   eq(messages[1], { role = "user", content = "weather?" })
@@ -135,7 +135,7 @@ T["a mid-stream error ends the prompt in one error"] = function()
     'data: {"choices":[{"index":0,"delta":{"role":"assistant","content":"Hel"}}]}',
     'data: {"error":{"type":"server_error","message":"The server had an error"}}',
   }, "\n")
-  local reply, err = make({ text }, { on = on }):prompt("hi"):wait(1000)
+  local reply, err = make({ text }, { on = on }):prompt({ content = "hi" }):wait(1000)
   vim.wait(50)
 
   eq(reply, nil)
@@ -144,7 +144,9 @@ T["a mid-stream error ends the prompt in one error"] = function()
 end
 
 T["body: the system prompt, the session's model and streaming options"] = function()
-  make({ stub("openai_streaming.txt") }, { model = "gpt-5", system_prompt = "Be brief" }):prompt("hi"):wait(1000)
+  make({ stub("openai_streaming.txt") }, { model = "gpt-5", system_prompt = "Be brief" })
+    :prompt({ content = "hi" })
+    :wait(1000)
 
   local body = fake.calls[1].body
   eq(body.messages[1], { role = "system", content = "Be brief" })
@@ -158,14 +160,14 @@ T["body: the user's reasoning effort goes to a model that can reason"] = functio
       adapter = extend("openai", { parameters = { reasoning_effort = "high" } }),
       model = "gpt-5",
     })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
   eq(fake.calls[1].body.reasoning_effort, "high")
 end
 
 T["body: no reasoning effort for a model that can't reason"] = function()
   make({ stub("openai_streaming.txt") }, { adapter = extend("openai", { parameters = { reasoning_effort = "high" } }) })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
 
   local body = fake.calls[1].body
@@ -174,7 +176,7 @@ T["body: no reasoning effort for a model that can't reason"] = function()
 end
 
 T["headers: the key goes in a bearer token"] = function()
-  make({ stub("openai_streaming.txt") }):prompt("hi"):wait(1000)
+  make({ stub("openai_streaming.txt") }):prompt({ content = "hi" }):wait(1000)
   MiniTest.expect.no_equality(fake.calls[1].headers_text:find("Authorization: Bearer dummy-key", 1, true), nil)
 end
 
@@ -183,7 +185,7 @@ T["parameters: thought_level becomes reasoning_effort and mode is dropped"] = fu
       adapter = extend("openai", { parameters = { mode = "plan", thought_level = "high" } }),
       model = "gpt-5",
     })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
 
   local body = fake.calls[1].body
@@ -212,7 +214,7 @@ T["extending"]["parse_meta turns a provider's extra fields into reasoning"] = fu
     },
   })
   local reply = make({ stub("deepseek_streaming.txt") }, { adapter = adapter, on = select(2, recorder()) })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
 
   eq(fake.calls[1].opts.url, "https://api.deepseek.com/chat/completions")
@@ -224,12 +226,12 @@ end
 T["extending"]["opts.reasoning changes nothing in the request"] = function()
   local params = { reasoning_effort = "high" }
   make({ stub("openai_streaming.txt") }, { adapter = extend("openai", { parameters = params }) })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
   make({ [2] = stub("openai_streaming.txt") }, {
       adapter = extend("openai", { parameters = params, opts = { reasoning = true } }),
     })
-    :prompt("hi")
+    :prompt({ content = "hi" })
     :wait(1000)
   eq(#fake.calls, 2)
   eq(fake.calls[2].body, fake.calls[1].body)
@@ -248,7 +250,7 @@ T["extending"]["an override can call the base adapter's handler"] = function()
       },
     },
   })
-  make({ stub("openai_streaming.txt") }, { adapter = adapter }):prompt("hi"):wait(1000)
+  make({ stub("openai_streaming.txt") }, { adapter = adapter }):prompt({ content = "hi" }):wait(1000)
 
   local body = fake.calls[1].body
   eq(body.session_id, "abc")
@@ -266,7 +268,7 @@ T["the session's tools are sent in Chat Completions' format"] = function()
     { stub("openai_tools_streaming.txt"), done },
     { on = select(2, recorder()), tools = { READ_FILE } }
   )
-  session:prompt("weather?"):wait(1000)
+  session:prompt({ content = "weather?" }):wait(1000)
 
   local expected = {
     {
@@ -284,7 +286,7 @@ end
 
 T["a session without tools sends no tools field"] = function()
   local session = make({ stub("openai_streaming.txt") }, { on = select(2, recorder()) })
-  session:prompt("hi"):wait(1000)
+  session:prompt({ content = "hi" }):wait(1000)
   eq(fake.calls[1].body.tools, nil)
 end
 
@@ -309,14 +311,14 @@ T["models"]["the first prompt replaces the list with the endpoint's models"] = f
   table.sort(static)
   eq(session.adapter.capabilities.models, static)
 
-  session:prompt("hi"):wait(1000)
+  session:prompt({ content = "hi" }):wait(1000)
   settle()
 
   eq(session.adapter.capabilities.models, { "a", "b" })
   eq(session.adapter:has_model("gpt-4.1"), false)
   eq(session.adapter:has_model("a"), true)
 
-  session:prompt("again"):wait(1000)
+  session:prompt({ content = "again" }):wait(1000)
   vim.wait(50)
   eq(#fake.gets, 1)
 end
@@ -325,7 +327,7 @@ T["models"]["the request goes to the base URL's /models with the adapter's auth"
   fake.on_get = function(call)
     fake_http.deliver(call, listed)
   end
-  make({ stub("openai_streaming.txt") }):prompt("hi"):wait(1000)
+  make({ stub("openai_streaming.txt") }):prompt({ content = "hi" }):wait(1000)
   settle()
 
   local call = fake.gets[1]
@@ -343,7 +345,7 @@ T["models"]["an extension at another URL reports that endpoint's models"] = func
     { stub("openai_streaming.txt") },
     { adapter = extend("openai", { url = "https://api.deepseek.com/chat/completions" }) }
   )
-  session:prompt("hi"):wait(1000)
+  session:prompt({ content = "hi" }):wait(1000)
   settle()
 
   eq(fake.gets[1].opts.url, "https://api.deepseek.com/models")
@@ -358,7 +360,7 @@ local function keeps_static(answer)
     local session = make({ stub("openai_streaming.txt") }, { on = on })
     local static = vim.deepcopy(session.adapter.capabilities.models)
 
-    local reply, err = session:prompt("hi"):wait(1000)
+    local reply, err = session:prompt({ content = "hi" }):wait(1000)
     settle()
 
     eq(err, nil)
@@ -389,7 +391,7 @@ T["models"]["setting models turns the fetcher off"] = function()
   local session = make({ stub("openai_streaming.txt") }, { adapter = extend("openai", { models = { x = {} } }) })
   eq(session.adapter.capabilities.models, { "x" })
 
-  session:prompt("hi"):wait(1000)
+  session:prompt({ content = "hi" }):wait(1000)
   vim.wait(50)
 
   eq(#fake.gets, 0)
@@ -409,7 +411,7 @@ T["models"]["setting models with an explicit fetcher keeps the fetcher"] = funct
       },
     }),
   })
-  session:prompt("hi"):wait(1000)
+  session:prompt({ content = "hi" }):wait(1000)
   vim.wait(1000, function()
     return session.adapter.capabilities.models[1] == "y"
   end)

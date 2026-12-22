@@ -17,10 +17,10 @@ function M.flatten(options)
     :totable()
 end
 
----@param config_options table[]
----@param category string
+---@param opts { category: string, config_options: table[] }
 ---@return table|nil
-function M.find(config_options, category)
+function M.find(opts)
+  local category, config_options = opts.category, opts.config_options
   for _, opt in ipairs(config_options or {}) do
     if opt.category == category and opt.type == "select" then
       return opt
@@ -49,11 +49,12 @@ local function resolve(opt, value)
   end
 end
 
----The user's desired option categories, model first as some agents offer different options per model
+---List the desired option categories, with the model first
 ---@param desired table
 ---@return string[]
 function M.categories(desired)
   local categories = vim.tbl_keys(desired)
+  -- Some agents offer different options per model
   table.sort(categories, function(a, b)
     if (a == "model") ~= (b == "model") then
       return a == "model"
@@ -64,12 +65,11 @@ function M.categories(desired)
 end
 
 ---The `session/set_option` change a desired value needs, if any
----@param config_options table[]
----@param category string
----@param value string
+---@param opts { category: string, config_options: table[], value: string }
 ---@return { id: string, value: string }|nil change, string|nil err
-function M.change(config_options, category, value)
-  local opt = M.find(config_options, category)
+function M.change(opts)
+  local category, config_options, value = opts.category, opts.config_options, opts.value
+  local opt = M.find({ category = category, config_options = config_options })
   if not opt then
     return nil, ("the agent has no %s option"):format(category)
   end

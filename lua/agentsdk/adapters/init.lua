@@ -1,10 +1,10 @@
 local M = {}
 
 ---@class agentsdk.Capabilities
+---@field models string[]
+---@field reasoning boolean The adapter can deliver reasoning, whether or not the current model reasons
 ---@field tools boolean
 ---@field vision boolean
----@field reasoning boolean The adapter can deliver reasoning, whether or not the current model reasons
----@field models string[]
 
 ---@class agentsdk.Model
 ---@field formatted_name? string
@@ -12,18 +12,21 @@ local M = {}
 ---@field opts? { can_reason?: boolean, has_vision?: boolean }
 
 ---@class agentsdk.Adapter
+---@field capabilities agentsdk.Capabilities
+---@field connect fun(opts: agentsdk.ConnectOpts): agentsdk.Connection
+---@field has_model fun(self: agentsdk.Adapter, model: string): boolean
+---@field model string?
 ---@field name string
 ---@field type "http"|"acp"
----@field model string?
----@field capabilities agentsdk.Capabilities
----@field connect fun(adapter: agentsdk.Adapter, opts: { model: string?, system_prompt: string? }): agentsdk.Connection
----@field has_model fun(self: agentsdk.Adapter, model: string): boolean
 
 local configured = {}
 
 local Adapter = {}
 Adapter.__index = Adapter
 
+---Whether the adapter serves a model, true when its models aren't known
+---@param model string
+---@return boolean
 function Adapter:has_model(model)
   local models = self.capabilities.models
   return #models == 0 or vim.tbl_contains(models, model)
@@ -94,9 +97,7 @@ function M.resolve(name)
   return setmetatable(adapter, Adapter)
 end
 
----Copy the built-in that `config.base` names and merge the rest of `config` over it
----`base` can also be another config, like an extension the SDK ships, which is resolved first
----A config without `base` is a complete adapter and is copied as it is
+---Copy the adapter `config.base` names and merge the rest of `config` over it
 ---@param config table
 ---@return table|nil adapter, string|nil err
 function M.from_base(config)
@@ -104,11 +105,13 @@ function M.from_base(config)
   local name = overrides.base
   overrides.base = nil
   if name == nil then
+    -- Without a base, the config is a complete adapter
     return overrides
   end
 
   local base, err
   if type(name) == "table" then
+    -- The base is another config, like an extension the SDK ships
     base, err = M.from_base(name)
     if not base then
       return nil, err

@@ -5,7 +5,7 @@ local eq = MiniTest.expect.equality
 
 local fake
 
----Load the OpenRouter block exactly as the docs print it, so the docs and the test can't drift apart
+---Load the OpenRouter block exactly as the docs print it
 ---@return table
 local function documented_config()
   local doc = fake_http.read("doc/configure/providers.mdx")
@@ -38,7 +38,7 @@ local T = MiniTest.new_set({
 
 T["sends the documented request to OpenRouter"] = function()
   local session = make()
-  session:prompt("hi"):wait(1000)
+  session:prompt({ content = "hi" }):wait(1000)
 
   local call = fake.calls[1]
   eq(call.opts.url, "https://openrouter.ai/api/v1/chat/completions")
@@ -52,10 +52,10 @@ end
 
 T["keeps one session_id per session"] = function()
   local first = make()
-  first:prompt("one"):wait(1000)
-  first:prompt("two"):wait(1000)
+  first:prompt({ content = "one" }):wait(1000)
+  first:prompt({ content = "two" }):wait(1000)
   local second = make()
-  second:prompt("three"):wait(1000)
+  second:prompt({ content = "three" }):wait(1000)
 
   eq(#fake.calls, 3)
   eq(fake.calls[1].body.session_id, fake.calls[2].body.session_id)

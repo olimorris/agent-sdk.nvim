@@ -24,7 +24,7 @@ local function decode(data)
   end
 end
 
----The whole response: the body of a non-streamed reply, or the one inside a streamed final event
+---Get the whole response from a non-streamed body or a streamed final event
 ---@param json table
 ---@return table|nil
 local function whole_response(json)
@@ -36,10 +36,10 @@ local function whole_response(json)
   end
 end
 
----Read the reasoning, the function calls and the text from a response's `output` items
+---Read the reasoning, function calls and text from a response's `output`
 ---@param output table[]
 ---@param tools? table
----@return { reasoning: table|nil, content: string|nil }
+---@return { content: string|nil, reasoning: table|nil }
 local function read_output(output, tools)
   local reasoning, content = nil, nil
 
@@ -236,7 +236,7 @@ return {
     request = {
       build_parameters = function(self, args)
         local model = adapter_utils.model_choice(self)
-        local params = parameters.translate("openai_responses", args.params, model)
+        local params = parameters.translate({ model = model, params = args.params, target = "openai_responses" })
 
         if model and model.opts and model.opts.can_reason then
           -- Ref: https://platform.openai.com/docs/guides/reasoning#encrypted-reasoning-items
@@ -324,7 +324,7 @@ return {
         if not self.opts.tools then
           return nil
         end
-        return { tools = tool_formats.translate("openai_responses", args.tools) }
+        return { tools = tool_formats.translate({ format = "openai_responses", tools = args.tools }) }
       end,
 
       build_reasoning = function(self, args)

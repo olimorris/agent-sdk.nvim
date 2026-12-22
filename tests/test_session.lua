@@ -64,7 +64,7 @@ end
 T["streams text then done with the full reply"] = function()
   local _, session = make({ replies = { { text("Hel"), text("lo"), DONE } } })
   local log, on = recorder({ "text", "done" })
-  local reply, err = session:prompt("hi", { on = on }):wait(1000)
+  local reply, err = session:prompt({ content = "hi", on = on }):wait(1000)
 
   eq(kinds(log), { "text", "text", "done" })
   eq(log[1][2].text, "Hel")
@@ -89,7 +89,7 @@ T["accumulates reasoning, usage and tool calls"] = function()
       },
     },
   })
-  local reply = session:prompt("hi"):wait(1000)
+  local reply = session:prompt({ content = "hi" }):wait(1000)
   eq(reply.reasoning, "think more")
   eq(reply.usage, { input = 1, output = 5 })
   eq(reply.tool_calls, { { id = "t1", title = "Read", kind = "read" } })
@@ -97,7 +97,7 @@ end
 
 T["reply fields are nil or empty when absent"] = function()
   local _, session = make({ replies = { { text("x"), DONE } } })
-  local reply = session:prompt("hi"):wait(1000)
+  local reply = session:prompt({ content = "hi" }):wait(1000)
   eq(reply.reasoning, nil)
   eq(reply.usage, nil)
   eq(reply.tool_calls, {})
@@ -111,7 +111,8 @@ T["needs_result is true on http and false on acp"] = function()
     })
     local seen
     session
-      :prompt("hi", {
+      :prompt({
+        content = "hi",
         on = {
           request = {
             tool_call = function(call)
@@ -146,7 +147,7 @@ T["stream = false holds events until the reply is complete"] = function()
     delivered_at_permission = #log
     request.respond("allow")
   end
-  session:prompt("hi", { stream = false, on = on }):wait(1000)
+  session:prompt({ content = "hi", stream = false, on = on }):wait(1000)
 
   eq(delivered_at_permission, 0)
   eq(kinds(log), { "text", "reasoning", "usage", "text", "done" })
@@ -156,7 +157,7 @@ end
 T["stream = false ending in error delivers only error"] = function()
   local _, session = make({ replies = { { text("a"), { type = "error", message = "bad" } } } })
   local log, on = recorder(ALL)
-  local reply, err = session:prompt("hi", { stream = false, on = on }):wait(1000)
+  local reply, err = session:prompt({ content = "hi", stream = false, on = on }):wait(1000)
   eq(kinds(log), { "error" })
   eq(reply, nil)
   eq(err.message, "bad")
@@ -165,7 +166,7 @@ end
 T["a scripted error reaches the handler and leaves history unchanged"] = function()
   local _, session = make({ replies = { { text("a"), { type = "error", message = "bad" } } } })
   local log, on = recorder(ALL)
-  local reply, err = session:prompt("hi", { on = on }):wait(1000)
+  local reply, err = session:prompt({ content = "hi", on = on }):wait(1000)
   eq(kinds(log), { "text", "error" })
   eq(log[2][2].message, "bad")
   eq(reply, nil)
@@ -176,10 +177,10 @@ end
 T["an error carries the prompt so the plugin can send it again"] = function()
   local _, session = make({ replies = { { { type = "error", message = "bad" } }, { text("ok"), DONE } } })
   local blocks = { text("hi"), text("there") }
-  local _, err = session:prompt(blocks):wait(1000)
+  local _, err = session:prompt({ content = blocks }):wait(1000)
   eq(err.prompt, blocks)
 
-  local reply = session:prompt(err.prompt):wait(1000)
+  local reply = session:prompt({ content = err.prompt }):wait(1000)
   eq(reply.text, "ok")
   eq(session.messages[1], { role = "user", content = blocks })
 end
@@ -187,13 +188,11 @@ end
 T["a stopped reply carries the prompt"] = function()
   local _, session = make({ replies = { many_texts() } })
   local stopped
-  local task = session:prompt("hi", {
-    on = {
-      error = function(event)
-        stopped = event
-      end,
-    },
-  })
+  local task = session:prompt({ content = "hi", on = {
+    error = function(event)
+      stopped = event
+    end,
+  } })
   task:close()
   task:pwait(1000)
   vim.wait(50)
@@ -206,20 +205,20 @@ T["prompt handlers replace session handlers for that event only"] = function()
   local _, session = make({ replies = { { text("a"), DONE }, { text("b"), DONE } } }, { on = session_on })
   local prompt_log, prompt_on = recorder({ "text" })
 
-  session:prompt("one", { on = prompt_on }):wait(1000)
+  session:prompt({ content = "one", on = prompt_on }):wait(1000)
   eq(kinds(prompt_log), { "text" })
   eq(kinds(session_log), { "done" })
 
-  session:prompt("two"):wait(1000)
+  session:prompt({ content = "two" }):wait(1000)
   eq(kinds(session_log), { "done", "text", "done" })
   eq(#prompt_log, 1)
 end
 
 T["prompting during a reply raises"] = function()
   local _, session = make({ replies = { { text("a"), DONE } } })
-  local task = session:prompt("one")
+  local task = session:prompt({ content = "one" })
   MiniTest.expect.error(function()
-    session:prompt("two")
+    session:prompt({ content = "two" })
   end, "a reply is already in progress")
   task:wait(1000)
 end
@@ -229,17 +228,26 @@ T["prompting after close raises"] = function()
   session:close()
   session:close()
   MiniTest.expect.error(function()
-    session:prompt("one")
+    session:prompt({ content = "one" })
   end, "closed")
+end
+
+T["a prompt without content raises an error"] = function()
+  local session = sdk.session({ adapter = require("agentsdk.test").adapter({}) })
+  for _, opts in ipairs({ "hi", {} }) do
+    local ok, err = pcall(session.prompt, session, opts)
+    eq({ ok, err:find("a prompt needs content", 1, true) ~= nil }, { false, true })
+  end
 end
 
 T["a done handler can prompt again"] = function()
   local _, session = make({ replies = { { text("a"), DONE }, { text("b"), DONE } } })
   local second
-  local first = session:prompt("one", {
+  local first = session:prompt({
+    content = "one",
     on = {
       done = function()
-        second = session:prompt("two")
+        second = session:prompt({ content = "two" })
       end,
     },
   })
@@ -255,7 +263,7 @@ T["closing the task mid-stream cancels exactly once"] = function()
     log[#log + 1] = { "text", event }
     task:close()
   end
-  task = session:prompt("hi", { on = on })
+  task = session:prompt({ content = "hi", on = on })
   local ok, err = task:pwait(1000)
   vim.wait(50)
 
@@ -265,13 +273,13 @@ T["closing the task mid-stream cancels exactly once"] = function()
   eq(log[2][2].cancelled, true)
   eq(session.messages, {})
   eq(#scripted.requests, 1)
-  session:prompt("again"):close()
+  session:prompt({ content = "again" }):close()
 end
 
 T["closing the task before the request starts sends nothing"] = function()
   local scripted, session = make({ replies = { many_texts() } })
   local log, on = recorder({ "text", "error" })
-  local task = session:prompt("hi", { on = on })
+  local task = session:prompt({ content = "hi", on = on })
   task:close()
   vim.wait(50)
   eq(kinds(log), { "error" })
@@ -286,7 +294,7 @@ T["session:close mid-stream cancels exactly once"] = function()
     log[#log + 1] = { "text", event }
     session:close()
   end
-  local reply, err = session:prompt("hi", { on = on }):wait(1000)
+  local reply, err = session:prompt({ content = "hi", on = on }):wait(1000)
   vim.wait(50)
 
   eq(kinds(log), { "text", "error" })
@@ -311,7 +319,8 @@ T["a throwing handler does not stop the turn"] = function()
 
   local ok, reply = pcall(function()
     return session
-      :prompt("hi", {
+      :prompt({
+        content = "hi",
         on = {
           text = function()
             error("boom", 0)
@@ -330,8 +339,8 @@ end
 
 T["history alternates and the second request holds the first exchange"] = function()
   local scripted, session = make({ replies = { { text("one"), DONE }, { text("two"), DONE } } })
-  session:prompt("first"):wait(1000)
-  session:prompt("second"):wait(1000)
+  session:prompt({ content = "first" }):wait(1000)
+  session:prompt({ content = "second" }):wait(1000)
 
   eq(
     vim.tbl_map(function(m)
@@ -373,7 +382,8 @@ T["answering a tool call sends a tool update on http"] = function()
   local _, session = make({ replies = { { read_file_call("a"), read_file_call("b"), DONE }, { text("ok"), DONE } } })
   local updates = {}
   session
-    :prompt("go", {
+    :prompt({
+      content = "go",
       on = {
         tool_update = function(update)
           updates[#updates + 1] = { update.id, update.status, update.output }
@@ -401,7 +411,7 @@ T["a tool call is answered and the same prompt carries on to one done"] = functi
     },
   })
   local log = {}
-  local reply = session:prompt("why?", { on = answering(log) }):wait(1000)
+  local reply = session:prompt({ content = "why?", on = answering(log) }):wait(1000)
 
   eq(log, { "text:Reading. ", "tool_call:a", "text:It moved.", "done:Reading. It moved." })
   eq(reply.tool_calls, {
@@ -437,7 +447,8 @@ T["nothing is sent until every tool call is answered, and results keep call orde
     replies = { { read_file_call("a"), read_file_call("b"), DONE }, { text("ok"), DONE } },
   })
   local calls = {}
-  local task = session:prompt("go", {
+  local task = session:prompt({
+    content = "go",
     on = {
       request = {
         tool_call = function(call)
@@ -464,7 +475,8 @@ end
 T["a failed tool call is sent as an error result"] = function()
   local _, session = make({ replies = { { read_file_call("a"), DONE }, { text("ok"), DONE } } })
   session
-    :prompt("go", {
+    :prompt({
+      content = "go",
       on = {
         request = {
           tool_call = function(call)
@@ -482,7 +494,7 @@ end
 
 T["without a tool_call handler the session fails the call"] = function()
   local _, session = make({ replies = { { read_file_call("a"), DONE }, { text("ok"), DONE } } })
-  local reply = session:prompt("go"):wait(1000)
+  local reply = session:prompt({ content = "go" }):wait(1000)
   eq(reply.text, "ok")
   eq(session.messages[3].tools.is_error, true)
 end
@@ -494,7 +506,7 @@ T["usage adds up across the requests of one prompt"] = function()
       { { type = "usage", input_tokens = 30 }, { type = "usage", output_tokens = 5 }, text("ok"), DONE },
     },
   })
-  local reply = session:prompt("go", { on = answering({}) }):wait(1000)
+  local reply = session:prompt({ content = "go", on = answering({}) }):wait(1000)
   eq(reply.usage, { input_tokens = 40, output_tokens = 7 })
 end
 
@@ -503,7 +515,7 @@ T["stream = false with a tool call delivers each request's events in order"] = f
     replies = { { text("Reading. "), read_file_call("a"), DONE }, { text("It moved."), DONE } },
   })
   local log = {}
-  session:prompt("why?", { stream = false, on = answering(log) }):wait(1000)
+  session:prompt({ content = "why?", stream = false, on = answering(log) }):wait(1000)
   eq(log, { "text:Reading. ", "tool_call:a", "text:It moved.", "done:Reading. It moved." })
 end
 
@@ -521,12 +533,12 @@ T["an error after a finished tool call keeps the call, and retry carries on from
       { text("ok"), DONE },
     },
   })
-  local _, err = session:prompt("go", { on = answering({}) }):wait(1000)
+  local _, err = session:prompt({ content = "go", on = answering({}) }):wait(1000)
   eq(err.prompt, "go")
   eq(roles(session.messages), { "user", "llm", "tool" })
   eq(session.messages[3].content, "contents of a.lua")
 
-  local reply = session:prompt(err.retry):wait(1000)
+  local reply = session:prompt({ content = err.retry }):wait(1000)
   eq(reply.text, "ok")
   eq(roles(scripted.requests[3].messages), { "user", "llm", "tool", "user" })
   eq(scripted.requests[3].messages[4].content ~= "go", true)
@@ -534,13 +546,14 @@ end
 
 T["retry is the prompt itself when no tool call finished"] = function()
   local _, session = make({ replies = { { text("a"), { type = "error", message = "bad" } } } })
-  local _, err = session:prompt("go"):wait(1000)
+  local _, err = session:prompt({ content = "go" }):wait(1000)
   eq(err.retry, "go")
 end
 
 T["stopping with some tool calls answered pairs the rest with an error"] = function()
   local _, session = make({ replies = { { read_file_call("a"), read_file_call("b"), DONE } } })
-  local task = session:prompt("go", {
+  local task = session:prompt({
+    content = "go",
     on = {
       request = {
         tool_call = function(call)
@@ -563,7 +576,8 @@ end
 
 T["a later round nobody answered is dropped, and the finished one stays"] = function()
   local _, session = make({ replies = { { read_file_call("a"), DONE }, { read_file_call("b"), DONE } } })
-  local task = session:prompt("go", {
+  local task = session:prompt({
+    content = "go",
     on = {
       request = {
         tool_call = function(call)
@@ -593,7 +607,7 @@ T["on acp, a failed prompt records a finished tool call and retry doesn't repeat
         },
       },
     })
-    local _, err = session:prompt("go"):wait(1000)
+    local _, err = session:prompt({ content = "go" }):wait(1000)
     eq(roles(session.messages), kept and { "user", "llm" } or {})
     eq(err.retry == "go", not kept)
   end
@@ -602,7 +616,8 @@ end
 T["stopping while a tool call is unanswered sends nothing more"] = function()
   local scripted, session = make({ replies = { { read_file_call("a"), DONE }, { text("ok"), DONE } } })
   local pending, stopped
-  local task = session:prompt("go", {
+  local task = session:prompt({
+    content = "go",
     on = {
       request = {
         tool_call = function(call)
@@ -630,7 +645,8 @@ T["on acp, respond and fail do nothing"] = function()
   local scripted, session =
     make({ type = "acp", replies = { { { type = "tool_call", id = "t", kind = "read" }, text("ok"), DONE } } })
   local reply = session
-    :prompt("go", {
+    :prompt({
+      content = "go",
       on = {
         request = {
           tool_call = function(call)
@@ -653,13 +669,13 @@ T["set_messages replaces the history on http"] = function()
   history[1].content = "changed"
   eq(session.messages[1].content, "old")
 
-  session:prompt("new"):wait(1000)
+  session:prompt({ content = "new" }):wait(1000)
   eq(scripted.requests[1].messages[1].content, "old")
 end
 
 T["set_messages on acp changes nothing and says why"] = function()
   local _, session = make({ type = "acp", replies = { { text("a"), DONE }, { text("b"), DONE } } })
-  session:prompt("one"):wait(1000)
+  session:prompt({ content = "one" }):wait(1000)
   local before = vim.deepcopy(session.messages)
 
   local ok, err = session:set_messages({})
@@ -667,13 +683,13 @@ T["set_messages on acp changes nothing and says why"] = function()
   eq(err:find("ACP agent owns its history", 1, true) ~= nil, true)
   eq(session.messages, before)
 
-  local reply = session:prompt("two"):wait(1000)
+  local reply = session:prompt({ content = "two" }):wait(1000)
   eq(reply.text, "b")
 end
 
 T["set_messages raises during a reply"] = function()
   local _, http = make({ replies = { { text("a"), DONE } } })
-  local task = http:prompt("hi")
+  local task = http:prompt({ content = "hi" })
   MiniTest.expect.error(function()
     http:set_messages({})
   end, "in progress")
@@ -688,8 +704,8 @@ T["acp sessions record the conversation but send no messages"] = function()
       { text("b"), DONE },
     },
   })
-  session:prompt("one"):wait(1000)
-  session:prompt("two"):wait(1000)
+  session:prompt({ content = "one" }):wait(1000)
+  session:prompt({ content = "two" }):wait(1000)
 
   eq(#session.messages, 4)
   eq(session.messages[1], { role = "user", content = "one" })
@@ -732,7 +748,8 @@ T["a prompt's request handler replaces the session's for that request only"] = f
   })
   local seen
   session
-    :prompt("go", {
+    :prompt({
+      content = "go",
       on = {
         request = {
           tool_call = function(call)
@@ -752,7 +769,8 @@ T["a permission handler's response is recorded and the reply continues"] = funct
   })
   local seen
   local reply = session
-    :prompt("hi", {
+    :prompt({
+      content = "hi",
       on = {
         request = {
           permission = function(request)
@@ -772,7 +790,7 @@ end
 
 T["without a handler the session rejects with the reject_once option"] = function()
   local scripted, session = make({ type = "acp", replies = { { permission(ALLOW_AND_REJECT), DONE } } })
-  session:prompt("hi"):wait(1000)
+  session:prompt({ content = "hi" }):wait(1000)
   eq(scripted.responses, { "reject" })
 end
 
@@ -783,7 +801,7 @@ T["without a handler the session falls back to reject_always"] = function()
       { permission({ { id = "allow", kind = "allow_once" }, { id = "never", kind = "reject_always" } }), DONE },
     },
   })
-  session:prompt("hi"):wait(1000)
+  session:prompt({ content = "hi" }):wait(1000)
   eq(scripted.responses, { "never" })
 end
 
@@ -792,14 +810,15 @@ T["without a reject option the session responds nil"] = function()
     type = "acp",
     replies = { { permission({ { id = "allow", kind = "allow_once" } }), DONE } },
   })
-  session:prompt("hi"):wait(1000)
+  session:prompt({ content = "hi" }):wait(1000)
   eq(scripted.responses, { vim.NIL })
 end
 
 T["respond twice records once"] = function()
   local scripted, session = make({ type = "acp", replies = { { permission(ALLOW_AND_REJECT), DONE } } })
   session
-    :prompt("hi", {
+    :prompt({
+      content = "hi",
       on = {
         request = {
           permission = function(request)
@@ -817,7 +836,8 @@ T["permission requests are not held when stream = false"] = function()
   local scripted, session = make({ type = "acp", replies = { { text("a"), permission(ALLOW_AND_REJECT), DONE } } })
   local order = {}
   session
-    :prompt("hi", {
+    :prompt({
+      content = "hi",
       stream = false,
       on = {
         text = function()
@@ -839,7 +859,8 @@ end
 T["respond does nothing once the turn has finished"] = function()
   local scripted, session = make({ type = "acp", replies = { { permission(ALLOW_AND_REJECT), DONE } } })
   local late
-  session:prompt("hi", {
+  session:prompt({
+    content = "hi",
     on = {
       request = {
         permission = function(request)
@@ -858,7 +879,7 @@ T["ask returns reply and fires session handlers"] = function()
   local log, on = recorder({ "text" })
   local _, session = make({ replies = { { text("a"), text("b"), DONE } } }, { on = on })
   local task = vim.async.run(function()
-    return session:ask("hi")
+    return session:ask({ content = "hi" })
   end)
   local reply, err = task:wait(1000)
   eq(reply.text, "ab")
@@ -869,7 +890,7 @@ end
 T["ask returns nil and the error on error"] = function()
   local _, session = make({ replies = { { { type = "error", message = "bad" } } } })
   local task = vim.async.run(function()
-    return session:ask("hi")
+    return session:ask({ content = "hi" })
   end)
   local reply, err = task:wait(1000)
   eq(reply, nil)
@@ -884,7 +905,7 @@ T["closing the outer task stops the reply"] = function()
   end
   local scripted, session = make({ replies = { many_texts(), { text("next"), DONE } } }, { on = on })
   outer = vim.async.run(function()
-    return session:ask("hi")
+    return session:ask({ content = "hi" })
   end)
   local ok, err = outer:pwait(1000)
   vim.wait(50)
@@ -896,7 +917,7 @@ T["closing the outer task stops the reply"] = function()
   eq(#scripted.requests, 1)
 
   on.text = nil
-  eq(session:prompt("again"):wait(1000).text, "next")
+  eq(session:prompt({ content = "again" }):wait(1000).text, "next")
 end
 
 T["handlers run off the fast context"] = function()
@@ -905,13 +926,13 @@ T["handlers run off the fast context"] = function()
     type = "http",
     connect = function()
       return {
-        request = function(_, _, emit)
+        request = function(_, opts)
           local timer = vim.uv.new_timer()
           timer:start(1, 0, function()
             timer:close()
-            emit({ type = "text", text = "a" })
-            emit({ type = "text", text = "b" })
-            emit({ type = "done" })
+            opts.emit({ type = "text", text = "a" })
+            opts.emit({ type = "text", text = "b" })
+            opts.emit({ type = "done" })
           end)
         end,
         close = function() end,
@@ -922,7 +943,8 @@ T["handlers run off the fast context"] = function()
   local session = sdk.session({ adapter = sdk.adapter("fast") })
   local seen = {}
   local reply = session
-    :prompt("hi", {
+    :prompt({
+      content = "hi",
       on = {
         text = function(event)
           in_fast[#in_fast + 1] = vim.in_fast_event()
@@ -952,12 +974,12 @@ T["a failing connect becomes an error event"] = function()
     },
   })
   local session = sdk.session({ adapter = sdk.adapter("broken") })
-  local reply, err = session:prompt("hi"):wait(1000)
+  local reply, err = session:prompt({ content = "hi" }):wait(1000)
   eq(reply, nil)
   eq(err.message, "no network")
 
   -- The failed turn is over, so the session takes the next prompt
-  local _, again = session:prompt("again"):wait(1000)
+  local _, again = session:prompt({ content = "again" }):wait(1000)
   eq(again.message, "no network")
 end
 
@@ -978,7 +1000,7 @@ T["a failing request becomes an error event"] = function()
     },
   })
   local session = sdk.session({ adapter = sdk.adapter("broken") })
-  local _, err = session:prompt("hi"):wait(1000)
+  local _, err = session:prompt({ content = "hi" }):wait(1000)
   eq(err.message, "refused")
 end
 
@@ -991,9 +1013,9 @@ T["connects once and closes the connection on session close"] = function()
         connect = function()
           connects = connects + 1
           return {
-            request = function(_, _, emit)
+            request = function(_, opts)
               vim.schedule(function()
-                emit({ type = "done" })
+                opts.emit({ type = "done" })
               end)
             end,
             close = function()
@@ -1005,8 +1027,8 @@ T["connects once and closes the connection on session close"] = function()
     },
   })
   local session = sdk.session({ adapter = sdk.adapter("counting") })
-  session:prompt("a"):wait(1000)
-  session:prompt("b"):wait(1000)
+  session:prompt({ content = "a" }):wait(1000)
+  session:prompt({ content = "b" }):wait(1000)
   session:close()
   eq({ connects, closes }, { 1, 1 })
 end
@@ -1019,9 +1041,9 @@ T["VimLeavePre closes every connected session"] = function()
         type = "http",
         connect = function()
           return {
-            request = function(_, _, emit)
+            request = function(_, opts)
               vim.schedule(function()
-                emit({ type = "done" })
+                opts.emit({ type = "done" })
               end)
             end,
             close = function()
@@ -1034,8 +1056,8 @@ T["VimLeavePre closes every connected session"] = function()
   })
   local first = sdk.session({ adapter = sdk.adapter("counting") })
   local second = sdk.session({ adapter = sdk.adapter("counting") })
-  first:prompt("a"):wait(1000)
-  second:prompt("a"):wait(1000)
+  first:prompt({ content = "a" }):wait(1000)
+  second:prompt({ content = "a" }):wait(1000)
 
   vim.api.nvim_exec_autocmds("VimLeavePre", { group = "agentsdk" })
   eq(closes, 2)
@@ -1044,19 +1066,22 @@ end
 
 T["the effective model is the session's or the adapter's"] = function()
   local scripted, session = make({ model = "default", replies = { { DONE }, { DONE } } })
-  session:prompt("a"):wait(1000)
+  session:prompt({ content = "a" }):wait(1000)
   eq(scripted.requests[1].model, "default")
 
   scripted = test.adapter({ model = "default", replies = { { DONE } } })
   sdk.setup({ adapters = { scripted = scripted } })
-  sdk.session({ adapter = sdk.adapter("scripted"), model = "override" }):prompt("a"):wait(1000)
+  sdk.session({ adapter = sdk.adapter("scripted"), model = "override" }):prompt({ content = "a" }):wait(1000)
   eq(scripted.requests[1].model, "override")
 end
 
 T["the session's mode and thought_level reach the adapter"] = function()
   local scripted = test.adapter({ replies = { { DONE } } })
   sdk.setup({ adapters = { scripted = scripted } })
-  sdk.session({ adapter = sdk.adapter("scripted"), mode = "plan", thought_level = "high" }):prompt("a"):wait(1000)
+  sdk
+    .session({ adapter = sdk.adapter("scripted"), mode = "plan", thought_level = "high" })
+    :prompt({ content = "a" })
+    :wait(1000)
   eq(scripted.requests[1].thought_level, "high")
   eq(scripted.requests[1].mode, "plan")
 end
@@ -1082,7 +1107,7 @@ T["the session's tools reach every request of a prompt"] = function()
       },
     },
   })
-  session:prompt("a"):wait(1000)
+  session:prompt({ content = "a" }):wait(1000)
   eq(#scripted.requests, 2)
   eq(scripted.requests[1].tools, TOOLS)
   eq(scripted.requests[2].tools, TOOLS)
@@ -1094,7 +1119,7 @@ T["changing the plugin's tool table after the session starts changes nothing"] =
   sdk.setup({ adapters = { scripted = scripted } })
   local session = sdk.session({ adapter = sdk.adapter("scripted"), tools = tools })
   tools[1].name = "changed"
-  session:prompt("a"):wait(1000)
+  session:prompt({ content = "a" }):wait(1000)
   eq(scripted.requests[1].tools[1].name, "read_file")
 end
 
@@ -1109,7 +1134,7 @@ T["reasoning formed by the adapter is what the history keeps"] = function()
   local formed = { content = "r", _data = { signature = "sig" } }
   local _, session =
     make({ replies = { { { type = "reasoning", text = "r" }, text("hi"), { type = "done", reasoning = formed } } } })
-  local reply = session:prompt("q"):wait(1000)
+  local reply = session:prompt({ content = "q" }):wait(1000)
 
   eq(session.messages[2], { role = "llm", content = "hi", reasoning = formed })
   eq(reply.reasoning, "r")

@@ -10,21 +10,21 @@ local log = require("agentsdk.log")
 local options = require("agentsdk.acp.config_options")
 
 ---@class agentsdk.ACP.Connection
----@field adapter agentsdk.ACPAdapter
----@field resolved agentsdk.ACPAdapter The adapter with its environment variables resolved
----@field system_prompt string|nil
----@field session_id string|nil
----@field options table[] The agent's current session config options
----@field agent_info table|nil The agent's `initialize` result
 ---@field active_prompt agentsdk.ACP.Prompt|nil
----@field _process table|nil
----@field _pending table<number, fun(result: any, err: string|nil)>
----@field _next_id number
----@field _stdout string
----@field _stderr string[]
----@field _waiting fun(ok: boolean, err: string|nil)[]|nil
----@field _idle fun()[] Prompts waiting for a cancelled turn to end
+---@field adapter agentsdk.ACPAdapter
+---@field agent_info table|nil The agent's `initialize` result
+---@field options table[] The agent's current session config options
+---@field resolved agentsdk.ACPAdapter The adapter with its environment variables resolved
+---@field session_id string|nil
+---@field system_prompt string|nil
 ---@field _exited string|nil Why the agent's process exited after its session started
+---@field _idle fun()[] Prompts waiting for a cancelled turn to end
+---@field _next_id number
+---@field _pending table<number, fun(result: any, err: string|nil)>
+---@field _process table|nil
+---@field _stderr string[]
+---@field _stdout string
+---@field _waiting fun(ok: boolean, err: string|nil)[]|nil
 local Connection = {}
 Connection.__index = Connection
 
@@ -63,11 +63,10 @@ function Connection:write(message)
 end
 
 ---Send a request and call back with its result, or its error message
----@param method string
----@param params table
----@param callback fun(result: any, err: string|nil)
+---@param opts { callback: fun(result: any, err: string|nil), method: string, params: table }
 ---@return number id
-function Connection:send(method, params, callback)
+function Connection:send(opts)
+  local callback, method, params = opts.callback, opts.method, opts.params
   local id = self._next_id
   self._next_id = id + 1
   self._pending[id] = callback
@@ -81,14 +80,13 @@ function Connection:send(method, params, callback)
 end
 
 ---Send a request and yield until its response arrives
----@param method string
----@param params table
----@param timeout? number
+---@param opts { method: string, params: table, timeout?: number }
 ---@return any result, string|nil err
-function Connection:request(method, params, timeout)
+function Connection:request(opts)
+  local method, params, timeout = opts.method, opts.params, opts.timeout
   local function send()
     return vim.async.await(function(callback)
-      local id = self:send(method, params, callback)
+      local id = self:send({ callback = callback, method = method, params = params })
       return {
         close = function(_, closed)
           self._pending[id] = nil
@@ -103,22 +101,22 @@ function Connection:request(method, params, timeout)
     return send()
   end
 
-  local ok, result, err = async.timeout(timeout, send)
+  local ok, result, err = async.timeout({ func = send, ms = timeout })
   if not ok then
     return nil, ("%s timed out"):format(method)
   end
   return result, err
 end
 
----@param id number
----@param result table
-function Connection:respond(id, result)
+---@param opts { id: number, result: table }
+function Connection:respond(opts)
+  local id, result = opts.id, opts.result
   self:write({ id = id, result = result })
 end
 
----@param method string
----@param params table
-function Connection:notify(method, params)
+---@param opts { method: string, params: table }
+function Connection:notify(opts)
+  local method, params = opts.method, opts.params
   self:write({ method = method, params = params })
 end
 
@@ -152,9 +150,9 @@ local DISPATCH = {
   end,
   [METHODS.SESSION_REQUEST_PERMISSION] = function(self, message)
     if self.active_prompt then
-      self.active_prompt:on_permission(message.id, message.params)
+      self.active_prompt:on_permission({ id = message.id, params = message.params })
     else
-      self:respond(message.id, { outcome = { outcome = "cancelled" } })
+      self:respond({ id = message.id, result = { outcome = { outcome = "cancelled" } } })
     end
   end,
 }
@@ -168,7 +166,7 @@ local FILE_REQUESTS = {
 for method, file in pairs(FILE_REQUESTS) do
   DISPATCH[method] = function(self, message)
     if self.active_prompt then
-      self.active_prompt:on_file(file.handler, message.id, message.params)
+      self.active_prompt:on_file({ handler = file.handler, id = message.id, params = message.params })
     else
       self:write({ id = message.id, error = { code = -32603, message = "No prompt is in progress" } })
     end
@@ -226,14 +224,15 @@ end
 ---Copy the adapter and resolve its environment variables
 ---@return agentsdk.ACPAdapter|nil adapter, string|nil err
 function Connection:resolve_adapter()
-  local adapter, err = adapter_utils.get_env_vars(vim.deepcopy(self.adapter))
+  local adapter, err = adapter_utils.get_env_vars({ adapter = vim.deepcopy(self.adapter) })
   if not adapter then
     return nil, err
   end
   adapter.defaults = adapter.defaults or {}
-  adapter.initialize = adapter_utils.set_env_vars(adapter, adapter.initialize)
-  adapter.defaults.auth_method = adapter_utils.set_env_vars(adapter, adapter.defaults.auth_method)
-  adapter.defaults.mcpServers = adapter_utils.set_env_vars(adapter, adapter.defaults.mcpServers)
+  adapter.initialize = adapter_utils.set_env_vars({ adapter = adapter, object = adapter.initialize })
+  adapter.defaults.auth_method =
+    adapter_utils.set_env_vars({ adapter = adapter, object = adapter.defaults.auth_method })
+  adapter.defaults.mcpServers = adapter_utils.set_env_vars({ adapter = adapter, object = adapter.defaults.mcpServers })
   local commands = adapter.commands or {}
   local command = commands.selected or commands.default
   if type(command) ~= "table" or #command == 0 then
@@ -242,7 +241,7 @@ function Connection:resolve_adapter()
         tostring(adapter.name)
       )
   end
-  adapter.command = adapter_utils.set_env_vars(adapter, command)
+  adapter.command = adapter_utils.set_env_vars({ adapter = adapter, object = command })
   return adapter
 end
 
@@ -254,7 +253,10 @@ function Connection:spawn()
   end
   self.resolved = adapter
 
-  if acp_adapter.get_handler(adapter, "setup") and not acp_adapter.call_handler(adapter, "setup") then
+  if
+    acp_adapter.get_handler({ adapter = adapter, name = "setup" })
+    and not acp_adapter.call_handler({ adapter = adapter, name = "setup" })
+  then
     return false, "the adapter's setup handler failed"
   end
 
@@ -280,7 +282,7 @@ function Connection:spawn()
       end,
     },
     vim.schedule_wrap(function(obj)
-      self:on_exit(process, obj.code)
+      self:on_exit({ code = obj.code, process = process })
     end)
   )
 
@@ -308,14 +310,14 @@ function Connection:reset(message)
   self:_wake()
 end
 
----@param process table
----@param code number
-function Connection:on_exit(process, code)
+---@param opts { code: number, process: table }
+function Connection:on_exit(opts)
+  local code, process = opts.code, opts.process
   -- A process stopped by close may exit after its replacement has started
   if process ~= self._process then
     return
   end
-  acp_adapter.call_handler(self.resolved, "on_exit", { code = code })
+  acp_adapter.call_handler({ adapter = self.resolved, args = { code = code }, name = "on_exit" })
 
   local last = vim.trim(table.concat(self._stderr)):match("([^\n]*)$")
   local message = ("the agent exited with code %s%s"):format(tostring(code), last ~= "" and (": " .. last) or "")
@@ -387,7 +389,8 @@ function Connection:_handshake()
   end
 
   local info
-  info, err = self:request(METHODS.INITIALIZE, self.resolved.initialize, self:_timeout())
+  info, err =
+    self:request({ method = METHODS.INITIALIZE, params = self.resolved.initialize, timeout = self:_timeout() })
   if type(info) ~= "table" then
     return false, "the agent couldn't start: " .. (err or "no reply to initialize")
   end
@@ -399,11 +402,15 @@ function Connection:_handshake()
   end
 
   local session
-  session, err = self:request(METHODS.SESSION_NEW, {
-    cwd = vim.fn.getcwd(),
-    mcpServers = self.resolved.defaults.mcpServers or {},
-    systemPrompt = self:_system_prompt(),
-  }, self:_timeout())
+  session, err = self:request({
+    method = METHODS.SESSION_NEW,
+    params = {
+      cwd = vim.fn.getcwd(),
+      mcpServers = self.resolved.defaults.mcpServers or {},
+      systemPrompt = self:_system_prompt(),
+    },
+    timeout = self:_timeout(),
+  })
   if type(session) ~= "table" or not session.sessionId then
     return false, "the agent couldn't start a session: " .. (err or "no session id") .. self:_auth_hint()
   end
@@ -420,9 +427,10 @@ function Connection:_auth_method_ids()
   end, self.agent_info.authMethods or {})
 end
 
----Point the user at the agent's auth methods when they haven't picked one, as an unsigned-in agent can't start a session
+---Point the user at the agent's auth methods when they haven't picked one
 ---@return string
 function Connection:_auth_hint()
+  -- An agent that isn't signed in can't start a session
   local ids = self:_auth_method_ids()
   if #ids == 0 or self.resolved.defaults.auth_method then
     return ""
@@ -432,31 +440,32 @@ function Connection:_auth_hint()
   )
 end
 
----Sign in through the adapter's auth handler, or else the auth method the user picked
----Without either, the agent signs in with what it already has, such as a token in env or its own login
+---Sign in with the adapter's auth handler, or the auth method the user picked
 ---@return boolean success, string|nil err
 function Connection:_authenticate()
   local ids = self:_auth_method_ids()
-  if #ids == 0 or acp_adapter.call_handler(self.resolved, "auth") == true then
+  if #ids == 0 or acp_adapter.call_handler({ adapter = self.resolved, name = "auth" }) == true then
     return true
   end
 
   local method_id = self.resolved.defaults.auth_method
   if not method_id then
+    -- The agent signs in with what it already has, such as a token in env or its own login
     return true
   end
   if not vim.tbl_contains(ids, method_id) then
     return false, ("the agent doesn't offer the auth method %s, only %s"):format(method_id, table.concat(ids, ", "))
   end
 
-  local _, err = self:request(METHODS.AUTHENTICATE, { methodId = method_id }, self:_timeout())
+  local _, err =
+    self:request({ method = METHODS.AUTHENTICATE, params = { methodId = method_id }, timeout = self:_timeout() })
   if err then
     return false, ("the agent couldn't sign in with %s: %s"):format(method_id, err)
   end
   return true
 end
 
----The system prompt, appended to the agent's own, or nil when the agent can't take one
+---Build the system prompt, or nil when the agent can't take one
 ---@return table|nil
 function Connection:_system_prompt()
   local capabilities = self.agent_info.agentCapabilities or {}
@@ -478,13 +487,13 @@ function Connection:_apply_options()
       value = value(self.resolved)
     end
     if type(value) == "string" and value ~= "" then
-      local change, err = options.change(self.options, category, value)
+      local change, err = options.change({ category = category, config_options = self.options, value = value })
       if err then
         return false, err
       end
       if change then
         local ok
-        ok, err = self:set_option(change.id, change.value)
+        ok, err = self:set_option({ config_id = change.id, value = change.value })
         if not ok then
           return false, err
         end
@@ -494,15 +503,15 @@ function Connection:_apply_options()
   return true
 end
 
----@param config_id string
----@param value string
+---@param opts { config_id: string, value: string }
 ---@return boolean success, string|nil err
-function Connection:set_option(config_id, value)
-  local result, err = self:request(
-    METHODS.SESSION_SET_CONFIG_OPTION,
-    { sessionId = self.session_id, configId = config_id, value = value },
-    self:_timeout()
-  )
+function Connection:set_option(opts)
+  local config_id, value = opts.config_id, opts.value
+  local result, err = self:request({
+    method = METHODS.SESSION_SET_CONFIG_OPTION,
+    params = { sessionId = self.session_id, configId = config_id, value = value },
+    timeout = self:_timeout(),
+  })
   if err then
     return false, ("the agent couldn't set %s to %s: %s"):format(config_id, value, err)
   end
@@ -514,15 +523,15 @@ end
 
 ---@return string[]
 function Connection:models()
-  local opt = options.find(self.options, "model")
+  local opt = options.find({ category = "model", config_options = self.options })
   return opt and options.values(opt) or {}
 end
 
----@param messages table
----@param handlers agentsdk.ACP.Prompt.Handlers
+---@param opts { handlers: agentsdk.ACP.Prompt.Handlers, messages: table }
 ---@return agentsdk.ACP.Prompt
-function Connection:prompt(messages, handlers)
-  return Prompt.new(self, messages, handlers)
+function Connection:prompt(opts)
+  local handlers, messages = opts.handlers, opts.messages
+  return Prompt.new({ connection = self, handlers = handlers, messages = messages })
 end
 
 function Connection:_wake()
@@ -545,11 +554,14 @@ end
 function Connection:wait_idle()
   while self.active_prompt do
     local prompt = self.active_prompt
-    local released = async.timeout(self:_timeout(), function()
-      vim.async.await(function(callback)
-        table.insert(self._idle, callback)
-      end)
-    end)
+    local released = async.timeout({
+      func = function()
+        vim.async.await(function(callback)
+          table.insert(self._idle, callback)
+        end)
+      end,
+      ms = self:_timeout(),
+    })
     if not released then
       self:release(prompt)
     end
@@ -606,11 +618,11 @@ local function to_usage(usage)
   }
 end
 
----@param adapter agentsdk.ACPAdapter
----@param opts { mode?: string, model?: string, system_prompt?: string, thought_level?: string, file_requests?: { read_file?: boolean, write_file?: boolean } }
+---Connect a session to an ACP agent
+---@param opts agentsdk.ConnectOpts
 ---@return agentsdk.Connection
-function Connection.connect(adapter, opts)
-  opts = opts or {}
+function Connection.connect(opts)
+  local adapter = opts.adapter --[[@as agentsdk.ACPAdapter]]
   local agent = vim.deepcopy(adapter)
   agent.defaults = agent.defaults or {}
   -- The agent learns what the editor can do once, so the session's handlers decide it
@@ -629,13 +641,14 @@ function Connection.connect(adapter, opts)
   agent.defaults.session_config_options = vim.tbl_extend(
     "force",
     agent.defaults.session_config_options or {},
-    require("agentsdk.adapters.parameters").translate("acp", params)
+    require("agentsdk.adapters.parameters").translate({ params = params, target = "acp" })
   )
 
   local connection = Connection.new({ adapter = agent, system_prompt = opts.system_prompt })
   local client = {}
 
-  function client:request(request, emit)
+  function client:request(request_opts)
+    local emit, request = request_opts.emit, request_opts.request
     local state = { cancelled = false }
 
     local function emit_tool_call(kind)
@@ -659,45 +672,48 @@ function Connection.connect(adapter, opts)
         return
       end
 
-      state.prompt = connection:prompt(request.content, {
-        text = function(text)
-          emit({ type = "text", text = text })
-        end,
-        reasoning = function(text)
-          emit({ type = "reasoning", text = text })
-        end,
-        tool_call = emit_tool_call("tool_call"),
-        tool_update = emit_tool_call("tool_update"),
-        permission = function(permission)
-          emit({
-            type = "permission_request",
-            tool_call = to_tool_call(permission.tool_call or {}),
-            options = vim.tbl_map(function(option)
-              return { id = option.optionId, name = option.name, kind = option.kind }
-            end, permission.options),
-            respond = permission.respond,
-          })
-        end,
-        read_file = function(file)
-          emit(vim.tbl_extend("force", file, { type = "read_file" }))
-        end,
-        write_file = function(file)
-          emit(vim.tbl_extend("force", file, { type = "write_file" }))
-        end,
-        done = function(stop_reason, usage)
-          if type(usage) == "table" then
-            emit(to_usage(usage))
-          end
-          if stop_reason == "refusal" then
-            return emit({ type = "error", message = "The agent declined this request" })
-          elseif stop_reason == "cancelled" then
-            return emit({ type = "error", message = "The agent stopped the reply", cancelled = true })
-          end
-          emit({ type = "done" })
-        end,
-        error = function(message)
-          emit({ type = "error", message = message })
-        end,
+      state.prompt = connection:prompt({
+        handlers = {
+          text = function(text)
+            emit({ type = "text", text = text })
+          end,
+          reasoning = function(text)
+            emit({ type = "reasoning", text = text })
+          end,
+          tool_call = emit_tool_call("tool_call"),
+          tool_update = emit_tool_call("tool_update"),
+          permission = function(permission)
+            emit({
+              type = "permission_request",
+              tool_call = to_tool_call(permission.tool_call or {}),
+              options = vim.tbl_map(function(option)
+                return { id = option.optionId, name = option.name, kind = option.kind }
+              end, permission.options),
+              respond = permission.respond,
+            })
+          end,
+          read_file = function(file)
+            emit(vim.tbl_extend("force", file, { type = "read_file" }))
+          end,
+          write_file = function(file)
+            emit(vim.tbl_extend("force", file, { type = "write_file" }))
+          end,
+          done = function(stop_reason, usage)
+            if type(usage) == "table" then
+              emit(to_usage(usage))
+            end
+            if stop_reason == "refusal" then
+              return emit({ type = "error", message = "The agent declined this request" })
+            elseif stop_reason == "cancelled" then
+              return emit({ type = "error", message = "The agent stopped the reply", cancelled = true })
+            end
+            emit({ type = "done" })
+          end,
+          error = function(message)
+            emit({ type = "error", message = message })
+          end,
+        },
+        messages = request.content,
       })
       state.prompt:send()
     end)

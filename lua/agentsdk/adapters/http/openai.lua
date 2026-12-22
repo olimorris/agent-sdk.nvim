@@ -23,7 +23,7 @@ local CONSTANTS = {
   },
 }
 
----Find the fields in a `message` or `delta` that aren't in OpenAI's Chat Completions spec
+---Find the fields in a `message` or `delta` that aren't in OpenAI's spec
 ---@param delta table?
 ---@return table|nil
 local function find_extra_fields(delta)
@@ -41,7 +41,7 @@ local function find_extra_fields(delta)
   end
 end
 
----@param opts { tool: table, index: number, id: string }
+---@param opts { id: string, index: number, tool: table }
 ---@return table
 local function create_tool_data(opts)
   local tool = opts.tool
@@ -216,12 +216,15 @@ return {
         return true
       end,
 
-      ---Ask the endpoint which models it serves, e.g. https://api.openai.com/v1/models
+      ---Ask the endpoint which models it serves
       ---@async
       ---@param self agentsdk.HTTPAdapter
       ---@return string[]|nil ids, string|nil err
       fetch_models = function(self)
-        local base = adapter_utils.set_env_vars(self, self.url):gsub("/+$", ""):gsub("/chat/completions$", "")
+        local base = adapter_utils
+          .set_env_vars({ adapter = self, object = self.url })
+          :gsub("/+$", "")
+          :gsub("/chat/completions$", "")
         local response, err = require("agentsdk.http").Client.new({ adapter = self }):get(base .. "/models")
         if not response then
           return nil, err
@@ -248,7 +251,11 @@ return {
 
     request = {
       build_parameters = function(self, args)
-        return parameters.translate("openai", args.params, adapter_utils.model_choice(self))
+        return parameters.translate({
+          model = adapter_utils.model_choice(self),
+          params = args.params,
+          target = "openai",
+        })
       end,
 
       build_messages = function(self, args)
@@ -299,7 +306,7 @@ return {
         if not self.opts.tools then
           return nil
         end
-        return { tools = tool_formats.translate("openai", args.tools) }
+        return { tools = tool_formats.translate({ format = "openai", tools = args.tools }) }
       end,
     },
 

@@ -112,7 +112,7 @@ An adapter without `base` is used as it is, so it supplies everything itself. It
 | Field | |
 | --- | --- |
 | `type` | `"http"` or `"acp"`. Decides who owns the history and the tools, as in [Transports](/transports#where-they-still-differ) |
-| `connect(adapter, opts)` | Returns a connection. Runs once per session, on the first prompt |
+| `connect(opts)` | Returns a connection. Runs once per session, on the first prompt |
 
 `model`, `models`, `parameters` and `capabilities` are optional, and work as they do on any other adapter.
 
@@ -122,13 +122,13 @@ This one repeats the prompt back:
 return {
   type = "http",
   model = "echo-1",
-  connect = function(adapter, opts)
+  connect = function(opts)
     local connection = {}
 
-    function connection:request(request, emit)
+    function connection:request(opts)
       local timer = vim.defer_fn(function()
-        emit({ type = "text", text = request.content[1].text })
-        emit({ type = "done" })
+        opts.emit({ type = "text", text = opts.request.content[1].text })
+        opts.emit({ type = "done" })
       end, 100)
 
       -- Stops the reply
@@ -150,7 +150,7 @@ With `type = "http"` and no `connect`, the adapter uses the SDK's own HTTP clien
 
 ### What `connect` receives
 
-`adapter` is the resolved adapter. `opts` holds the session's `mode`, `model`, `system_prompt` and `thought_level`. It also holds `file_requests`, whose `read_file` and `write_file` are `true` when the plugin answers those [file requests](/reference/files).
+`opts.adapter` is the resolved adapter. `opts` also holds the session's `mode`, `model`, `system_prompt` and `thought_level`. Its `file_requests` has `read_file` and `write_file`, which are `true` when the plugin answers those [file requests](/reference/files).
 
 An error raised in `connect` or `request` ends the prompt in an `error` with its message.
 
@@ -158,10 +158,10 @@ An error raised in `connect` or `request` ends the prompt in an `error` with its
 
 | Method | |
 | --- | --- |
-| `connection:request(request, emit)` | Sends one request and returns straight away. Call `emit(event)` for each part of the reply. Can return a function that stops the reply |
+| `connection:request(opts)` | Sends one request and returns straight away. Call `opts.emit(event)` for each part of the reply. Can return a function that stops the reply |
 | `connection:close()` | Ends the session. Stop any request still running |
 
-`request` holds:
+`opts.request` holds:
 
 | Field | |
 | --- | --- |
