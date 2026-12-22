@@ -53,8 +53,8 @@ local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
 Every plugin shares one install, so another plugin can move your user to a newer AgentSDK. Naming your version protects yours:
 
 - **While your version is supported**, your plugin keeps working on newer releases
-- **Once it isn't**, your plugin stops with a message the user can act on, like `your_plugin needs AgentSDK 0.1, but 0.4.0 is installed. Update your_plugin`
-- **If the user's AgentSDK is too old**, the message tells them to update AgentSDK
+- **Once it isn't**, your plugin gets the latest API, and the user sees one warning that it was built for a version AgentSDK no longer supports
+- **If the user's AgentSDK is too old**, your plugin stops with a message telling them to update AgentSDK
 
 When a release replaces part of the API, the old way keeps working for a while. See [Versions](/reference/versions) for how long, and what's covered.
 

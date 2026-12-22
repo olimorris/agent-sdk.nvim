@@ -50,4 +50,4 @@ vim.log.set_level(sdk.log, vim.log.levels.TRACE)
 
 Your plugin's own logging is better off in its own file, with `vim.log.new({ name = "your-plugin" })`.
 
-The SDK never shows a message itself. Errors reach your plugin as strings, through `sdk.adapter()`, `setup()` and a prompt's `error` handler, and your plugin decides how to show them.
+The SDK shows one message itself: a warning that a plugin was [built for a version it no longer supports](/reference/versions#if-something-breaks-after-an-update). Errors reach your plugin as strings, through `sdk.adapter()`, `setup()` and a prompt's `error` handler, and your plugin decides how to show them.

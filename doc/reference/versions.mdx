@@ -1,7 +1,7 @@
 ---
 title: "Versions and what won't break"
 sidebarTitle: "Versions"
-description: "What AgentSDK promises not to break between versions, how long an old API keeps working, and what to do when a plugin stops after an update."
+description: "What AgentSDK promises not to break between versions, how long an old API keeps working, and what to do when a plugin breaks after an update."
 keywords: ["version", "breaking changes", "semver", "compatibility", "deprecated", "upgrade", "update", "pin"]
 ---
 
@@ -16,7 +16,7 @@ A plugin that [names its version](/installation#say-which-version-you-built-for)
 | Before 1.0 | At least one minor version. If `0.5` replaces it, it still works in `0.5` |
 | From 1.0 | Until the next major version. If `1.5` replaces it, it works until `2.0` |
 
-After that, support for the versions that had the old API can end. A plugin built for one of them then stops, with a message naming what to update.
+After that, support for the versions that had the old API can end. A plugin built for one of them then gets the latest API. It still works if it never used what was replaced. If it did, that part can fail, so AgentSDK shows the user a warning each time they start Neovim and load the plugin.
 
 ## What each kind of release brings
 
@@ -41,19 +41,17 @@ A user's config, User events and custom adapters don't name a version. For these
 
 ## What isn't covered
 
-- A plugin that names no version, or `"latest"`. It always gets the newest API
+- A plugin that names no version, `"latest"`, or a version that's no longer supported. It always gets the newest API
 - Any module the docs don't mention. Don't `require()` one
 - The wording of error messages and log entries. Check `data.cancelled`, not `data.message`
 - What a provider or agent sends or accepts, such as a model's name, an agent's `data.meta` or its names for tools
 
-## If a plugin stops after an update
+## If something breaks after an update
 
-The message says what to update:
-
-| Message ends with | Fix |
-| --- | --- |
-| `Update your_plugin` | Update the plugin. If it has no newer version, go back to an AgentSDK version it supports, and tell its author |
-| `Update AgentSDK` | Update AgentSDK. If your config pins a version, change the pin first |
+| Message | What it means | Fix |
+| --- | --- | --- |
+| `... was built for AgentSDK ..., which ... no longer supports` | The plugin is running on an API it wasn't built for, so parts of it may fail | Update the plugin. If it has no newer version and something fails, go back to an AgentSDK version it supports, and tell its author |
+| `... needs AgentSDK ..., but ... is installed` | The plugin has stopped, as it needs a newer AgentSDK | Update AgentSDK. If your config pins a version, change the pin first |
 
 When two plugins ask you to pin different versions, pin the newer one. The older plugin keeps working while its version is supported.
 
