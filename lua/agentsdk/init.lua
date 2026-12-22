@@ -1,3 +1,9 @@
+-- Checked before anything else loads, as the SDK is built on vim.async, which older versions don't have.
+-- Level 0 drops the file and line, as the user reads this one
+if vim.fn.has("nvim-0.13") == 0 then
+  error(("AgentSDK needs Neovim 0.13 or later, but %s is installed. Update Neovim"):format(tostring(vim.version())), 0)
+end
+
 local adapters = require("agentsdk.adapters")
 
 ---@class agentsdk.SDK: agentsdk.Plugin

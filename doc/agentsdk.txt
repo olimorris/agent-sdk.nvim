@@ -3617,6 +3617,9 @@ agent stopped the reply` means the agent did. Both have `data.cancelled` set to
 
 RAISED ERRORS                                  *agentsdk-errors-raised-errors*
 
+`require("agentsdk")` raises `AgentSDK needs Neovim 0.13 or later, but ... is
+installed` on an older Neovim. The user fixes it by updating Neovim.
+
 `use()` raises `... needs AgentSDK ..., but ... is installed` when the
 installed AgentSDK is older than the plugin's version. The user fixes it by
 updating AgentSDK.
