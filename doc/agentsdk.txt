@@ -146,9 +146,11 @@ again, once per plugin.
 AgentSDK does that work once. Your plugin decides what to send and what to
 show.
 
+Requires Neovim 0.13 or later.
+
 **Warning:**
 
-Beta, and the API may change. Requires Neovim 0.13 or later.
+AgentSDK is in beta, and the API will change before 1.0.
 
 
 WHAT IT IS                                  *agentsdk-introduction-what-it-is*
