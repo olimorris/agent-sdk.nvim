@@ -43,6 +43,8 @@ Pass `tools` whatever the adapter. An ACP agent can call them [alongside its own
 
 Check `adapter.capabilities.tools` if your plugin needs the model to call them. For an agent, it's `false` until the first prompt has started the agent, so check it in `done`.
 
+An MCP server describes its tools in almost the same way, so your plugin can [offer those too](/walkthroughs/mcp-server).
+
 ### How each API receives them
 
 The format is the one the APIs share: a name, a description and a JSON Schema. Each adapter only moves the fields:

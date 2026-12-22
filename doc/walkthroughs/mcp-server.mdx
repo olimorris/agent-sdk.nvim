@@ -1,0 +1,439 @@
+---
+title: "Give a model an MCP server's tools"
+sidebarTitle: "Use an MCP server"
+description: "Run an MCP server from your Neovim plugin over stdio and offer its tools to any model or agent. Build :Ask on AgentSDK, which can open links."
+keywords: ["walkthrough", "plugin", "mcp", "mcp server", "stdio", "tool", "tool call", "fetch"]
+---
+
+Ask a model about a link and it can only guess, as it can't open the page. Your plugin could download the page and turn it into text, but there's already an MCP server that does.
+
+An **MCP server** is a program that offers tools in a standard format, the [Model Context Protocol](https://modelcontextprotocol.io). Your plugin starts it, offers its tools to the model and passes each tool call on. This page does that in 139 lines of Lua.
+
+The user runs `:Ask` with a link in their question:
+
+```vim
+:Ask What does https://example.com say it's for?
+```
+
+The model calls the server's `fetch` tool, reads the page and answers in a split.
+
+The server here is [Fetch](https://github.com/modelcontextprotocol/servers/tree/main/src/fetch), a reference server from the MCP project. It needs no account or API key. Your user needs [uv](https://docs.astral.sh/uv/), which downloads the server the first time it runs.
+
+New to LLMs and agents? Read [Core concepts](/concepts) first. To try the plugin yourself, you need an adapter in your own config. See [Installation](/installation#set-up-an-adapter-to-develop-with).
+
+## How it fits together
+
+```text
+model or agent  <->  AgentSDK  <->  your plugin  <->  MCP server
+```
+
+AgentSDK carries tool calls between the model and your plugin. It doesn't talk to the MCP server, so your plugin does that part. The model sees the server's tools as your plugin's own, so the same code works over HTTP and with an agent.
+
+## Build the plugin
+
+Everything goes in one file, `lua/your_plugin.lua`.
+
+<Steps>
+  <Step title="Start the server">
+    An MCP server that uses stdio reads requests from its standard input and writes replies to its standard output. Each message is one line of JSON.
+
+    `start()` runs the server and listens for those lines:
+
+    ```lua
+    local sdk = require("agentsdk")
+
+    local M = {}
+
+    local server
+
+    local function start()
+      local buffer = ""
+      server = { last_id = 0, waiting = {} }
+
+      local function on_stdout(_, chunk)
+        buffer = buffer .. (chunk or "")
+        local lines = vim.split(buffer, "\n", { plain = true })
+        buffer = table.remove(lines)
+        for _, line in ipairs(lines) do
+          local message = vim.json.decode(line)
+          local callback = server.waiting[message.id]
+          if callback then
+            server.waiting[message.id] = nil
+            callback(message)
+          end
+        end
+      end
+
+      local function on_exit()
+        local waiting = server.waiting
+        server = nil
+        for _, callback in pairs(waiting) do
+          callback({ error = { message = "The MCP server stopped" } })
+        end
+      end
+
+      server.process = vim.system(
+        { "uvx", "mcp-server-fetch" },
+        { stdin = true, stdout = vim.schedule_wrap(on_stdout) },
+        vim.schedule_wrap(on_exit)
+      )
+    end
+    ```
+
+    - `waiting` holds a callback for each request, by its id. Replies can arrive in any order, and the id says which request each one answers
+    - `buffer` keeps the end of a chunk that stops partway through a line, until the rest arrives
+    - `on_exit` fails every request in progress. Without it, a server that crashes would leave the reply hanging
+    - `vim.schedule_wrap()` lets the callbacks use the whole Neovim API
+
+    There's one server for the whole plugin. It stops when Neovim exits, as that closes its standard input.
+  </Step>
+  <Step title="Send it a request">
+    `request()` sends one message and waits for its reply. The first request starts the server, and so does the next one after a crash:
+
+    ```lua
+    local function request(method, params)
+      if not server then
+        start()
+      end
+      server.last_id = server.last_id + 1
+      local id = server.last_id
+
+      params._meta = {
+        ["io.modelcontextprotocol/protocolVersion"] = "2026-07-28",
+        ["io.modelcontextprotocol/clientInfo"] = { name = "your_plugin", version = "0.1.0" },
+        ["io.modelcontextprotocol/clientCapabilities"] = vim.empty_dict(),
+      }
+
+      local message = vim.async.await(function(callback)
+        server.waiting[id] = callback
+        server.process:write(vim.json.encode({ jsonrpc = "2.0", id = id, method = method, params = params }) .. "\n")
+      end)
+      return message.result, message.error and message.error.message
+    end
+    ```
+
+    Every request says which version of MCP it uses and who's asking. That's what `_meta` is for. There's no handshake first.
+
+    `vim.async.await()` pauses until the reply arrives, without blocking Neovim. This means `request()` has to run inside `vim.async.run()`.
+  </Step>
+  <Step title="List the server's tools">
+    The server describes its own tools, so your plugin doesn't have to. MCP and AgentSDK both use a name, a description and a [JSON Schema](https://json-schema.org/understanding-json-schema). Only the schema's key differs:
+
+    ```lua
+    local function list_tools()
+      local result, err = request("tools/list", {})
+      if not result then
+        return nil, err
+      end
+      return vim.tbl_map(function(tool)
+        return { name = tool.name, description = tool.description, parameters = tool.inputSchema }
+      end, result.tools)
+    end
+    ```
+  </Step>
+  <Step title="Pass on a tool call">
+    When the model calls a tool, your plugin sends the same name and arguments to the server. Then it answers the model with the text that comes back:
+
+    ```lua
+    local function call_tool(data)
+      local result, err = request("tools/call", { name = data.name, arguments = data.arguments })
+      if not result then
+        return data.fail(err)
+      end
+
+      local text = {}
+      for _, block in ipairs(result.content) do
+        text[#text + 1] = block.text
+      end
+      local answer = result.isError and data.fail or data.respond
+      answer(table.concat(text, "\n"))
+    end
+    ```
+
+    A call can fail in two ways, and the model hears about both through `data.fail()`:
+
+    - **The request failed:** there's no `result`, such as when the server crashed
+    - **The tool failed:** `result.isError` is `true`, such as when the page doesn't exist. The text says why, so the model can try something else
+  </Step>
+  <Step title="Create a split for the answer">
+    `:Ask` opens a split, and `append` adds each piece of the answer to it:
+
+    ```lua
+    local function ask(name, question)
+      if vim.fn.executable("uvx") == 0 then
+        return vim.notify("your_plugin: install uv to run the MCP server", vim.log.levels.ERROR)
+      end
+
+      local adapter = assert(sdk.adapter(name))
+      local buf = vim.api.nvim_create_buf(false, true)
+      vim.bo[buf].filetype = "markdown"
+      local win = vim.api.nvim_open_win(buf, false, { split = "right" })
+      vim.wo[win].wrap = true
+
+      local function append(text)
+        vim.api.nvim_buf_set_text(buf, -1, -1, -1, -1, vim.split(text, "\n", { plain = true }))
+      end
+    ```
+
+    The check comes first, so a user without uv finds out what to install.
+  </Step>
+  <Step title="Start a session with the tools">
+    The [session](/reference/sessions) needs its tools when it starts, so the plugin lists them first:
+
+    ```lua
+      vim.async.run(function()
+        local tools, tools_err = list_tools()
+        if not tools then
+          return vim.notify(tools_err, vim.log.levels.ERROR)
+        end
+
+        local session = sdk.session({
+          adapter = adapter,
+          tools = tools,
+          on = {
+            text = function(data)
+              append(data.text)
+            end,
+            request = {
+              tool_call = function(data)
+                if data.needs_result then
+                  append("\n\n_Calling " .. data.name .. "_\n\n")
+                  vim.async.run(call_tool, data)
+                end
+              end,
+            },
+          },
+        })
+    ```
+
+    - `tools` offers the server's tools to the model
+    - `text` runs for each piece of the answer as it [streams](/concepts#streaming)
+    - `tool_call` runs each time the model calls a tool. It shows the tool's name in the split, so the user knows why the answer has paused
+    - `data.needs_result` is `false` when an agent runs one of its own tools. There's nothing to answer, so the handler ignores it
+
+    There's no `permission` handler, so the SDK rejects anything an agent asks permission for.
+  </Step>
+  <Step title="Send the question">
+    `session:ask()` sends the prompt and waits for the whole reply, including every tool call:
+
+    ```lua
+        local _, err = session:ask({ content = question })
+        session:close()
+        if err then
+          vim.notify(err.message, vim.log.levels.ERROR)
+        elseif not adapter.capabilities.tools then
+          vim.notify(name .. " can't use this plugin's tools", vim.log.levels.ERROR)
+        end
+      end)
+    end
+    ```
+
+    Then the plugin closes the session. It shows an error if the prompt failed, or if the adapter [can't use tools](/reference/tool-calls#giving-the-model-your-tools).
+  </Step>
+  <Step title="Add the command">
+    `setup()` takes the name of the user's adapter and creates `:Ask`:
+
+    ```lua
+    function M.setup(opts)
+      vim.api.nvim_create_user_command("Ask", function(args)
+        ask(opts.adapter, args.args)
+      end, { nargs = "+", desc = "Ask a question that can include links" })
+    end
+
+    return M
+    ```
+  </Step>
+</Steps>
+
+## The whole plugin
+
+<Accordion title="lua/your_plugin.lua">
+```lua
+local sdk = require("agentsdk")
+
+local M = {}
+
+local server
+
+local function start()
+  local buffer = ""
+  server = { last_id = 0, waiting = {} }
+
+  local function on_stdout(_, chunk)
+    buffer = buffer .. (chunk or "")
+    local lines = vim.split(buffer, "\n", { plain = true })
+    buffer = table.remove(lines)
+    for _, line in ipairs(lines) do
+      local message = vim.json.decode(line)
+      local callback = server.waiting[message.id]
+      if callback then
+        server.waiting[message.id] = nil
+        callback(message)
+      end
+    end
+  end
+
+  local function on_exit()
+    local waiting = server.waiting
+    server = nil
+    for _, callback in pairs(waiting) do
+      callback({ error = { message = "The MCP server stopped" } })
+    end
+  end
+
+  server.process = vim.system(
+    { "uvx", "mcp-server-fetch" },
+    { stdin = true, stdout = vim.schedule_wrap(on_stdout) },
+    vim.schedule_wrap(on_exit)
+  )
+end
+
+local function request(method, params)
+  if not server then
+    start()
+  end
+  server.last_id = server.last_id + 1
+  local id = server.last_id
+
+  params._meta = {
+    ["io.modelcontextprotocol/protocolVersion"] = "2026-07-28",
+    ["io.modelcontextprotocol/clientInfo"] = { name = "your_plugin", version = "0.1.0" },
+    ["io.modelcontextprotocol/clientCapabilities"] = vim.empty_dict(),
+  }
+
+  local message = vim.async.await(function(callback)
+    server.waiting[id] = callback
+    server.process:write(vim.json.encode({ jsonrpc = "2.0", id = id, method = method, params = params }) .. "\n")
+  end)
+  return message.result, message.error and message.error.message
+end
+
+local function list_tools()
+  local result, err = request("tools/list", {})
+  if not result then
+    return nil, err
+  end
+  return vim.tbl_map(function(tool)
+    return { name = tool.name, description = tool.description, parameters = tool.inputSchema }
+  end, result.tools)
+end
+
+local function call_tool(data)
+  local result, err = request("tools/call", { name = data.name, arguments = data.arguments })
+  if not result then
+    return data.fail(err)
+  end
+
+  local text = {}
+  for _, block in ipairs(result.content) do
+    text[#text + 1] = block.text
+  end
+  local answer = result.isError and data.fail or data.respond
+  answer(table.concat(text, "\n"))
+end
+
+local function ask(name, question)
+  if vim.fn.executable("uvx") == 0 then
+    return vim.notify("your_plugin: install uv to run the MCP server", vim.log.levels.ERROR)
+  end
+
+  local adapter = assert(sdk.adapter(name))
+  local buf = vim.api.nvim_create_buf(false, true)
+  vim.bo[buf].filetype = "markdown"
+  local win = vim.api.nvim_open_win(buf, false, { split = "right" })
+  vim.wo[win].wrap = true
+
+  local function append(text)
+    vim.api.nvim_buf_set_text(buf, -1, -1, -1, -1, vim.split(text, "\n", { plain = true }))
+  end
+
+  vim.async.run(function()
+    local tools, tools_err = list_tools()
+    if not tools then
+      return vim.notify(tools_err, vim.log.levels.ERROR)
+    end
+
+    local session = sdk.session({
+      adapter = adapter,
+      tools = tools,
+      on = {
+        text = function(data)
+          append(data.text)
+        end,
+        request = {
+          tool_call = function(data)
+            if data.needs_result then
+              append("\n\n_Calling " .. data.name .. "_\n\n")
+              vim.async.run(call_tool, data)
+            end
+          end,
+        },
+      },
+    })
+
+    local _, err = session:ask({ content = question })
+    session:close()
+    if err then
+      vim.notify(err.message, vim.log.levels.ERROR)
+    elseif not adapter.capabilities.tools then
+      vim.notify(name .. " can't use this plugin's tools", vim.log.levels.ERROR)
+    end
+  end)
+end
+
+function M.setup(opts)
+  vim.api.nvim_create_user_command("Ask", function(args)
+    ask(opts.adapter, args.args)
+  end, { nargs = "+", desc = "Ask a question that can include links" })
+end
+
+return M
+```
+</Accordion>
+
+## Try it
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then set up your plugin in your config, after `agentsdk.setup()`:
+
+```lua
+require("your_plugin").setup({ adapter = "claude_code" })
+```
+
+1. Run `:Ask What does https://example.com say it's for?`. The first run takes longer, as uv downloads the server
+2. Watch for `_Calling fetch_` in the split, followed by the answer
+
+<Note>
+This works with any HTTP adapter that supports tools, and with recent versions of Claude Code and Codex. Gemini CLI can't call a plugin's tools, so `:Ask` shows an error there.
+</Note>
+
+## Use a different server
+
+Change the command in `start()`, and the rest of the plugin stays the same. Check these first:
+
+- **MCP version:** the server has to support `2026-07-28`. Older servers expect an `initialize` request before any other
+- **Tool names:** MCP allows a `.` in a name, but [AgentSDK doesn't](/reference/tool-calls#giving-the-model-your-tools). Rename the tool in `list_tools()`, and change it back in `call_tool()`
+- **What its tools can do:** this plugin runs every call without asking. That suits a tool that only reads public pages. If a tool can change or delete something, ask the user before you call it
+
+## Your server or the user's
+
+A user can also give an agent MCP servers of their own, in [`defaults.mcpServers`](/configure/providers#other-acp-agents). The agent runs those itself, and they don't reach a model over HTTP. Run the server from your plugin when your plugin depends on it.
+
+## What's left out
+
+To stay short, this plugin leaves out a few things yours may want:
+
+- **Timeouts:** a server that never replies leaves the reply hanging
+- **Long lists of tools:** a server can split its list into pages. This plugin only reads the first
+- **Images:** a tool can return more than text. This plugin ignores the rest
+- **Follow-up questions:** each `:Ask` starts a new session. To keep the conversation, [reuse the session](/walkthroughs/code-review)
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="Tool calls" icon="wrench" href="/reference/tool-calls">
+    Every field of a tool, and how agents differ.
+  </Card>
+  <Card title="Test your plugin" icon="flask-conical" href="/build/testing">
+    Script a tool call, with no network or API keys.
+  </Card>
+</Columns>
