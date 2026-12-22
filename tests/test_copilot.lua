@@ -305,6 +305,13 @@ T["Gemini's reasoning text and opaque data go back on the assistant message"] = 
   eq(assistant.reasoning, nil)
 end
 
+T["the reasoning capability is on, as Copilot delivers Gemini's reasoning"] = function()
+  local session = make({ stub("copilot_gemini_reasoning.txt") }, { model = "gemini-3-pro" })
+  local reply = session:prompt("what is it?"):wait(1000)
+  eq(reply.reasoning, "Thinking about the answer")
+  eq(session.adapter.capabilities.reasoning, true)
+end
+
 T["a tool_calls-only assistant message is merged into the one before it"] = function()
   local session = make({ stub("copilot_streaming.txt") }, { model = "gpt-4.1" })
   local call = { id = "c1", type = "function", ["function"] = { name = "weather", arguments = "{}" } }

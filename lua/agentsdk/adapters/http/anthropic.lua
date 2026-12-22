@@ -18,6 +18,7 @@ return {
     user = "user",
   },
   opts = {
+    reasoning = true,
     stream = true,
     tools = true,
     vision = true,

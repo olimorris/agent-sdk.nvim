@@ -272,6 +272,24 @@ T["history"]["carries no reasoning or opaque data from another adapter"] = funct
   end)
 end
 
+-- The openai reply carries DeepSeek's reasoning_content, which only an extension's parse_meta reads
+T["the reasoning capability matches what the adapter delivers"] = MiniTest.new_set({
+  parametrize = {
+    { "openai", { "deepseek_streaming.txt" }, false },
+    { "openai_responses", { "openai_responses_reasoning_streaming.txt" }, true },
+    { "gemini", { "gemini_reasoning.txt" }, true },
+    { "anthropic", { "anthropic_thinking_tool.txt", "anthropic_text.txt" }, true },
+  },
+})
+
+T["the reasoning capability matches what the adapter delivers"]["on"] = function(name, replies, expected)
+  local session = open(name, replies)
+  local reply, err = session:prompt("go"):wait(1000)
+  eq(err, nil)
+  eq(reply.reasoning ~= nil, expected)
+  eq(session.adapter.capabilities.reasoning, expected)
+end
+
 T["gemini signs each call it didn't write with the placeholder"] = MiniTest.new_set({
   parametrize = { { "openai" }, { "openai_responses" }, { "anthropic" } },
 })
