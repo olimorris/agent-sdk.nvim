@@ -109,8 +109,13 @@ T["past sessions"]["closing the task stops the agent"] = function()
   eq(agent.job.killed, "sigterm")
 end
 
-T["an http adapter has no past sessions, and says so rather than raising"] = function()
-  local http = adapter(require("agentsdk.test").adapter())
+T["an adapter that supports neither call says so rather than raising"] = function()
+  local http = adapter({
+    type = "acp",
+    connect = function()
+      return { close = function() end }
+    end,
+  })
   local sessions, list_err = list(http)
   eq({ sessions, list_err }, { nil, "AgentSDK: the adapter agent doesn't keep past sessions" })
 

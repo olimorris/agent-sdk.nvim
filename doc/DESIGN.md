@@ -65,6 +65,7 @@ Every adapter is used through a session and `session:prompt()`.
 - The plugin sends prompts and tool results. The SDK adds the assistant's reply to the history when the request is done
 - Plugins read `session.messages` and change it only with `session:set_messages(...)`
 - History is stored in CodeCompanion's provider-neutral message format and converted per adapter on every request
+- `save = true` writes the history to disk after each reply, so HTTP sessions can be resumed as an agent's can ([0031](adr/0031-http-and-acp-get-the-same-capabilities-where-its-sensible.md))
 - Reasoning is stored as CodeCompanion stores it, with provider data such as Anthropic's or Gemini's signature in `reasoning._data`, and adapters rebuild the provider's blocks from it
 - A tool call can carry provider data too: an adapter's `format_calls` puts it in the call's `_data`, such as Gemini's tool call signature. The session keeps it on the history's `tools.calls[i]._data` and never shows it to the plugin in the `tool_call` event or the reply
 - Tool call ids must pair up within each request, as some adapters re-mint ids for historical tool calls
@@ -74,7 +75,7 @@ Every adapter is used through a session and `session:prompt()`.
 - The agent owns its history. `session.messages` is a read-only record of what the SDK saw, as in CodeCompanion, and is never sent back to the agent
 - `session:set_messages(...)` changes nothing and returns `false, err`. It doesn't raise, so a plugin that was only tested on HTTP keeps working on an agent
 - One agent process per session, started on the first prompt. The SDK kills it when the session ends and on `VimLeavePre`
-- `sdk.past_sessions(adapter)` lists the sessions the agent kept, and `session:resume({ id })` reopens one, replaying it through the plugin's handlers ([0030](adr/0030-a-past-session-replays-through-the-plugins-handlers.md))
+- `sdk.past_sessions(adapter)` lists the past sessions on either transport, and `session:resume({ id })` reopens one, replaying it through the plugin's handlers ([0030](adr/0030-a-past-session-replays-through-the-plugins-handlers.md))
 - `system_prompt` is added to the agent's own instructions. On HTTP, it is the whole system prompt
 - An agent is never told the editor can run terminals. It's told the editor can read or write text files only when the session's `on` has `on.request.read_file` or `on.request.write_file`, decided once when the agent starts
 - `fs/read_text_file` and `fs/write_text_file` go to those handlers with ACP's fields (`path`, `line`, `limit`, `content`), as HTTP has no counterpart. A request still unanswered when the prompt ends or is stopped gets an error, like an unanswered permission request
@@ -88,7 +89,7 @@ Every adapter emits the same events, so plugins never see provider-specific chun
 
 Events tell the plugin something, and ask nothing of it:
 
-- `on.prompt` (ACP, while a past session resumes)
+- `on.prompt` (while a past session resumes)
 - `on.text`
 - `on.reasoning`
 - `on.usage`

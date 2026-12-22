@@ -51,6 +51,7 @@ local session = sdk.session({
   mode = "plan", -- optional, ACP agents only
   model = "claude-opus-5", -- optional, nil keeps the user's default
   on = { ... }, -- handlers for every prompt in the session
+  save = true, -- optional, saves an HTTP session so it can be resumed. An ACP agent saves its own
   system_prompt = "...", -- optional
   thought_level = "high", -- optional, see /configure/parameters
   tools = { ... }, -- optional, the tools the model can call, see /reference/tool-calls
@@ -81,12 +82,12 @@ local session = sdk.session({
 
 ### Past sessions
 
-`sdk.past_sessions(adapter)` lists the sessions an agent kept for Neovim's current directory, at most 500, in the agent's own order. Call it inside a `vim.async` task. It returns `nil, err` when the adapter or agent has none to offer. It starts the agent to ask it, then stops it.
+`sdk.past_sessions(adapter)` lists the past sessions from Neovim's current directory, at most 500. Call it inside a `vim.async` task. On HTTP, they're the ones saved with `save = true`, newest first. On ACP, they're the ones the agent kept, in its own order. The SDK starts the agent to ask it, then stops it. An agent that can't list them returns `nil, err`.
 
 | Field | |
 | --- | --- |
-| `id` | The agent's own id for the session. Not the same as `session.id` |
-| `title` | The session's title, or `nil` |
+| `id` | Identifies the past session. Not the same as `session.id` |
+| `title` | The agent's title for it, or on HTTP the first line of its first prompt. Can be `nil` |
 | `updated_at` | When it was last used, as an ISO 8601 timestamp, or `nil` |
 
 `session:resume({ id = id, on = { ... } })` reopens one. The old conversation arrives in your handlers and ends in one `done` or one `error`. `on` works as it does in a prompt. See [Resuming a past session](/reference/sessions#resuming-a-past-session).
@@ -203,7 +204,7 @@ The model asks your plugin to run a tool. See [Tool calls](/reference/tool-calls
 | `data.id` | The call's id |
 | `data.name` | The tool's name. On ACP, the agent's own name for it, or `nil` if it sends none |
 | `data.arguments` | The tool's arguments |
-| `data.needs_result` | `true` when your plugin must answer |
+| `data.needs_result` | `true` when your plugin must answer. Always `false` while a session resumes, as the tool has already run |
 | `data.respond(content)` | Answers with the tool's result |
 | `data.fail(message)` | Answers with an error |
 

@@ -13,6 +13,7 @@ local session = sdk.session({
   mode = "plan", -- optional, ACP agents only
   model = "claude-opus-5-5", -- optional, nil keeps the user's default
   on = { ... },
+  save = true, -- optional, so the user can resume it later
   system_prompt = "You review code. Be brief.", -- optional
   thought_level = "high", -- optional
   tools = { ... }, -- optional
@@ -181,15 +182,21 @@ On an ACP agent, the agent keeps its own history. `session.messages` is only a r
 
 ## Resuming a past session
 
-Agents like Claude Code keep their sessions after they end. To let your user go back to one, list the past sessions, let them pick, then resume their choice in a new session.
+To let your user go back to an old conversation, list the past sessions, let them pick, then resume their choice in a new session. It works the same on HTTP and ACP.
 
-`sdk.past_sessions(adapter)` asks the agent for the sessions it kept for Neovim's current directory. Call it inside a `vim.async` task:
+First, ask for your sessions to be saved. Agents like Claude Code keep their own, but an HTTP provider keeps nothing, so the SDK saves those for you when you set `save`:
+
+```lua
+local session = sdk.session({ adapter = adapter, on = handlers, save = true })
+```
+
+Then offer them. `sdk.past_sessions(adapter)` lists the ones from Neovim's current directory. Call it inside a `vim.async` task:
 
 ```lua
 vim.async.run(function()
   local past, err = sdk.past_sessions(adapter)
-  if not past then
-    return vim.notify(err, vim.log.levels.WARN)
+  if not past or #past == 0 then
+    return vim.notify(err or "No past sessions", vim.log.levels.WARN)
   end
 
   vim.ui.select(past, {
@@ -199,7 +206,7 @@ vim.async.run(function()
     end,
   }, function(choice)
     if choice then
-      session = sdk.session({ adapter = adapter, on = handlers })
+      session = sdk.session({ adapter = adapter, on = handlers, save = true })
       session:resume({ id = choice.id })
     end
   end)
@@ -209,20 +216,28 @@ end)
 `handlers` is the same table your plugin gives any other session. The old conversation arrives in it, in order, so your plugin shows it the way it shows a new one:
 
 - `prompt` gets each prompt the user sent, in `data.prompt`. It runs only while a session resumes, so add it to your handlers to show the user's side of the conversation
-- `text`, `reasoning`, `request.tool_call` and `tool_update` get the agent's side
+- `text`, `reasoning`, `request.tool_call` and `tool_update` get the other side
 - `done` runs once, when the whole conversation has arrived. It receives the last reply
 
-The tool calls in it have already run, so the agent asks for no permissions. Resuming fires no [User events](/reference/events).
+The tool calls in it have already run, so `data.needs_result` is `false` on every one, even over HTTP. Check it before your handler runs a tool, or a resume runs the tool again. No permission requests arrive, and resuming fires no [User events](/reference/events).
 
-After `done`, `session.messages` holds the conversation and the next `session:prompt()` carries on from it. Resuming counts as a reply in progress, so wait for `done` before you send a prompt.
+After `done`, `session.messages` holds the conversation and the next `session:prompt()` carries on from it. Resuming counts as a reply in progress, so wait for `done` before you send a prompt. Pass the same `tools` as before, as a provider can refuse a history whose tools are missing.
 
 `session:resume()` returns a task, like `session:prompt()`. Closing it stops the resume. A resume that fails or is stopped ends in an `error`, with no `data.prompt` or `data.retry`. Nothing is added to the history. You can resume again in the same session, or send a prompt to start a new conversation.
 
-### When there's nothing to resume
+Some agents can't list or reopen their sessions. `sdk.past_sessions()` then returns `nil, err`, and `session:resume()` ends in an `error`.
 
-An HTTP provider keeps no sessions, and some agents can't list or reopen theirs. `sdk.past_sessions()` then returns `nil, err`, and `session:resume()` ends in an `error`. Neither raises, so the code above works on any adapter.
+### What the SDK saves
 
-To offer the same on HTTP, save `session.messages` yourself and put it back with `session:set_messages()`.
+With `save = true` on an HTTP adapter, the SDK writes the conversation to `stdpath("data") .. "/agentsdk/sessions"` after each reply. Without it, nothing is written.
+
+- The file holds everything in `session.messages`, including the contents of any file a tool read. Only the user's account can read it, but it isn't encrypted, so tell your users that your plugin saves
+- Every plugin that saves with the same adapter shares one list, as they do with an agent
+- A resumed session is saved over its old copy. Resume without `save` and the old copy stays as it was
+- `session:set_messages({})` starts a new saved session, and keeps the old one
+- The SDK never deletes a saved session. The user can delete the files
+
+An ACP agent ignores `save`, as it decides what it keeps.
 
 ## Closing
 

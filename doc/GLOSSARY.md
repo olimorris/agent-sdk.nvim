@@ -112,7 +112,7 @@ A **reply** that ended early because the **plugin** or the **agent** stopped it.
 _Avoid_: Aborted, killed, interrupted
 
 **Past session**:
-A **session** that an **agent** kept after it ended, which can be resumed.
+A **session** that was kept after it ended and can be resumed. An **agent** keeps its own, and the SDK keeps an HTTP one when the **plugin** asks.
 _Avoid_: Saved chat, old session, thread
 
 **Resume**:
