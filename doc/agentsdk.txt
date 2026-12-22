@@ -1251,9 +1251,9 @@ methods:
 
 `defaults.mcpServers` gives the agent an MCP server in every plugin, in ACP's
 format <https://agentclientprotocol.com/protocol/session-setup#mcp-servers>. To
-choose which plugins get a server, or to use it over HTTP, see MCP servers
-(|agentsdk-mcp-servers|). `defaults.timeout` is how long to wait for the agent
-to answer, in milliseconds, and defaults to `20000`.
+choose which plugins get a server, or to use it with an HTTP adapter, see MCP
+servers (|agentsdk-mcp-servers|). `defaults.timeout` is how long to wait for
+the agent to answer, in milliseconds, and defaults to `20000`.
 
 
 TROUBLESHOOTING                *agentsdk-providers-and-agents-troubleshooting*
@@ -1755,9 +1755,9 @@ OPTIONS                                         *agentsdk-mcp-servers-options*
   env                     {}                      Environment variables for the server, such as
                                                   credentials (|agentsdk-mcp-servers-credentials|)
 
-  timeout                 30000                   Over HTTP, how long to wait for the server to start
-                                                  or list its tools, in milliseconds. An agent has its
-                                                  own limit
+  timeout                 30000                   With an HTTP adapter, how long to wait for the server
+                                                  to start or list its tools, in milliseconds. An agent
+                                                  has its own limit
   -----------------------------------------------------------------------------------------------------
 The key, `database` here, is your name for the server. It can't be `agentsdk`,
 as the SDK uses that name itself.
@@ -1806,7 +1806,7 @@ stop the reply. The model answers without its tools, and the log
 
 - The command runs in a terminal, and is on Neovim's `PATH`
 - The server has had time to download, if it's started with `uvx` or `npx`. Run it once in a terminal first, or raise `timeout`
-- The adapter supports tools (|agentsdk-api-adapters|), over HTTP
+- The adapter supports tools (|agentsdk-api-adapters|), if it's an HTTP adapter
 - The server uses stdio <https://agentsdk.olimorris.dev/reference/mcp>, as remote servers aren't supported yet
 
 Start a new session after you fix it, as a session only looks for its tools
@@ -2320,8 +2320,8 @@ which leaves it out.
 
 TOOL_UPDATE ~
 
-The progress of a tool call (|agentsdk-tool-calls|). On HTTP, sent when your
-plugin answers the call, or an MCP server's tool finishes.
+The progress of a tool call (|agentsdk-tool-calls|). With an HTTP adapter, sent
+when your plugin answers the call, or an MCP server's tool finishes.
 
   Field         
   ------------- --------------------------------------------
@@ -2395,8 +2395,8 @@ For an MCP server's tool (|agentsdk-tool-calls-mcp-server-tools|), also
 REQUEST.PERMISSION ~
 
 An agent asks before it acts, or the SDK asks before it runs an MCP server's
-tool over HTTP. `sdk.permissions.allow(kinds)` returns a handler that allows
-the listed tool kinds and rejects the rest. See Permissions
+tool for an HTTP adapter. `sdk.permissions.allow(kinds)` returns a handler that
+allows the listed tool kinds and rejects the rest. See Permissions
 (|agentsdk-permissions|).
 
   -----------------------------------------------------------------------
@@ -3321,7 +3321,7 @@ MCP SERVER TOOLS                       *agentsdk-permissions-mcp-server-tools*
 
 A user can give your plugin MCP servers (|agentsdk-mcp-servers|). They list the
 tools they trust in `allowed_tools`, and those never reach your handler. A call
-to any other tool does, on HTTP and ACP.
+to any other tool does, with an HTTP adapter or an ACP agent.
 
 OpenCode doesn't say which server a tool belongs to, so when it asks, the
 request reaches your handler even for a tool in `allowed_tools`.

@@ -158,7 +158,7 @@ Something a **handler** must answer before the **reply** carries on, such as a *
 _Avoid_: Question, callback
 
 **Tool call**:
-A model or **agent** using a tool. The **plugin** runs its own tools, and an **agent** runs the ones it came with. An **MCP server's** tools are run by the SDK over HTTP, and by the **agent** over ACP.
+A model or **agent** using a tool. The **plugin** runs its own tools, and an **agent** runs the ones it came with. An **MCP server's** tools are run by the SDK for an **HTTP adapter**, and by the **agent** over ACP.
 _Avoid_: Function call, tool use
 
 **MCP server**:

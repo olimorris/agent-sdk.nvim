@@ -5,32 +5,35 @@ description: "Which parts of the Agent Client Protocol (ACP) AgentSDK supports: 
 keywords: ["acp", "agent client protocol", "support", "sessions", "slash commands", "plans", "terminals", "elicitation"]
 ---
 
-Your plugin can hold a conversation with an agent, like Claude Code, over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP). AgentSDK supports what that needs, but not everything in the protocol. This page lists what's supported, so you know what your plugin can rely on.
+Your plugin can hold a conversation with an agent, like Claude Code, over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP). AgentSDK is the protocol's client. It supports what a conversation needs, but not everything in the protocol. This page lists what's supported, so you know what your plugin can rely on.
 
-AgentSDK uses version 1 of ACP. This page was last checked against version 1.39.0 of its schema, in December 2026. Version 2 is in preview, and isn't supported yet.
+AgentSDK uses version 1 of ACP. This page was last checked against version 1.39.0 of its [schema](https://agentclientprotocol.com/protocol/v1/schema), in December 2026. Version 2 is in preview, and isn't supported yet.
 
-## Features
+## Protocol features
 
-| Feature | Supported | |
+| ACP feature | Supported | |
 | --- | --- | --- |
-| Start an agent and sign in | Yes | Signs in only with the method the user picks in [`defaults.auth_method`](/configure/providers#other-acp-agents) |
-| Send prompts and stop a reply | Yes | See [Sessions](/reference/sessions) |
-| Send images | Partly | Left out of the prompt when the agent can't take them |
-| Stream text and reasoning | Yes | See [Handlers](/reference/api#handlers) |
-| Follow tool calls, including a subagent's | Yes | See [Tool calls](/reference/tool-calls#acp-agents) |
-| Give the agent your plugin's tools | Partly | Only for an agent that can call them, such as Claude Code and Codex. See [Tool calls](/reference/tool-calls#acp-agents) |
-| Answer permission requests | Yes | See [Permissions](/reference/permissions) |
-| Read and write files through the editor | Yes | See [File requests](/reference/files) |
-| Token usage | Yes | The counts for each prompt, in [`usage`](/reference/api#usage) |
-| Connect the agent to MCP servers | Yes | The ones the user [gives your plugin](/configure/mcp-servers), and any in the adapter's [`defaults.mcpServers`](/configure/providers#other-acp-agents) |
-| Add a system prompt | Partly | Only for an agent that accepts one |
-| Set the mode, model, and thinking level | Partly | When the session starts, not during it. See [Parameters](/configure/parameters) |
-| List and reopen past sessions | Yes | See [Resume a past session](/reference/sessions#resume-a-past-session) |
-| List the agent's slash commands | No | The user can still type one in a prompt |
-| Show the agent's plan | No | |
-| Show the context window, cost, or session title | No | |
-| Let the agent ask the user a question | No | Permission requests are the only thing an agent can ask |
-| Run commands in the editor's terminal | No | On purpose. See [Terminals](#terminals) |
+| [Initialization](https://agentclientprotocol.com/protocol/v1/initialization) | Yes | |
+| [Authentication](https://agentclientprotocol.com/protocol/v1/authentication) | Partly | Signs in only with the method the user picks in [`defaults.auth_method`](/configure/providers#other-acp-agents). Can't sign out |
+| [Session setup](https://agentclientprotocol.com/protocol/v1/session-setup) | Partly | Starts and loads sessions. See [Resume a past session](/reference/sessions#resume-a-past-session) |
+| [System prompt](https://agentclientprotocol.com/protocol/v1/session-setup#system-prompt) | Partly | Only for an agent that accepts one |
+| [MCP servers](https://agentclientprotocol.com/protocol/v1/session-setup#mcp-servers) | Yes | The ones the user [gives your plugin](/configure/mcp-servers), and any in the adapter's [`defaults.mcpServers`](/configure/providers#other-acp-agents) |
+| [MCP over ACP](https://agentclientprotocol.com/rfds/mcp-over-acp) | Partly | A draft. Gives your plugin's tools to an agent that can call them, such as Claude Code and Codex. See [Tool calls](/reference/tool-calls#acp-agents) |
+| [Session list](https://agentclientprotocol.com/protocol/v1/session-list) | Yes | See [Resume a past session](/reference/sessions#resume-a-past-session) |
+| [Session delete](https://agentclientprotocol.com/protocol/v1/session-delete) and [titles](https://agentclientprotocol.com/protocol/v1/session-titles) | No | |
+| [Prompt turn](https://agentclientprotocol.com/protocol/v1/prompt-turn) | Yes | Sends a prompt, streams the reply, and stops it. See [Sessions](/reference/sessions) |
+| [Usage](https://agentclientprotocol.com/protocol/v1/prompt-turn#session-usage-updates) | Partly | The counts for each prompt, in [`usage`](/reference/api#usage). Not the context window or cost |
+| [Content](https://agentclientprotocol.com/protocol/v1/content) | Partly | Prompts take text and images. An image is left out when the agent can't take it. Replies are text only |
+| [Tool calls](https://agentclientprotocol.com/protocol/v1/tool-calls) | Yes | See [Tool calls](/reference/tool-calls#acp-agents) |
+| [Permission requests](https://agentclientprotocol.com/protocol/v1/tool-calls#requesting-permission) | Yes | See [Permissions](/reference/permissions) |
+| [File system](https://agentclientprotocol.com/protocol/v1/file-system) | Yes | See [File requests](/reference/files) |
+| [Terminals](https://agentclientprotocol.com/protocol/v1/terminals) | No | On purpose. See [Terminals](#terminals) |
+| [Session config options](https://agentclientprotocol.com/protocol/v1/session-config-options) | Partly | Sets the mode, model, and thinking level when the session starts, not during it. See [Parameters](/configure/parameters) |
+| [Session modes](https://agentclientprotocol.com/protocol/v1/session-modes) | No | The mode is set as a session config option instead |
+| [Slash commands](https://agentclientprotocol.com/protocol/v1/slash-commands) | No | AgentSDK doesn't list them, but the user can still type one in a prompt |
+| [Agent plan](https://agentclientprotocol.com/protocol/v1/agent-plan) | No | |
+| [Elicitation](https://agentclientprotocol.com/protocol/v1/elicitation) | No | The agent can't ask the user a question, other than for permission |
+| [Subagents](https://agentclientprotocol.com/protocol/v1/subagents) | No | Not as sessions of their own. Claude Code's subagents still show up as [tool calls](/reference/tool-calls#acp-agents) |
 
 When an agent sends something AgentSDK doesn't support, the rest of the conversation carries on. An update is ignored, and a request gets a "Method not found" error, so the agent isn't left waiting.
 
@@ -40,9 +43,11 @@ ACP lets an agent ask the editor to run commands for it. AgentSDK tells every ag
 
 ## Methods
 
-The same list by ACP method, for checking against the [specification](https://agentclientprotocol.com/protocol/v1/overview).
+The same support by ACP method, for checking against the [specification](https://agentclientprotocol.com/protocol/v1/overview).
 
-### Methods AgentSDK calls
+### Client to agent
+
+AgentSDK calls these:
 
 | Method | Supported | |
 | --- | --- | --- |
@@ -63,7 +68,9 @@ The same list by ACP method, for checking against the [specification](https://ag
 | `session/set_config_option` | Partly | When the session starts, and only for options with a list of values |
 | `session/set_mode` | No | The mode is set as a [session config option](https://agentclientprotocol.com/protocol/v1/session-config-options) |
 
-### Methods the agent calls
+### Agent to client
+
+The agent calls these:
 
 | Method | Supported | |
 | --- | --- | --- |

@@ -62,7 +62,7 @@ Option kinds are `allow_once`, `allow_always`, `reject_once`, and `reject_always
 
 ## MCP server tools
 
-A user can give your plugin [MCP servers](/configure/mcp-servers). They list the tools they trust in `allowed_tools`, and those never reach your handler. A call to any other tool does, on HTTP and ACP.
+A user can give your plugin [MCP servers](/configure/mcp-servers). They list the tools they trust in `allowed_tools`, and those never reach your handler. A call to any other tool does, with an HTTP adapter or an ACP agent.
 
 OpenCode doesn't say which server a tool belongs to, so when it asks, the request reaches your handler even for a tool in `allowed_tools`.
 

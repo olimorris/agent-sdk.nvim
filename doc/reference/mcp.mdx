@@ -1,11 +1,13 @@
 ---
 title: "MCP support"
 sidebarTitle: "MCP support"
-description: "Which parts of the Model Context Protocol (MCP) AgentSDK supports: tools, stdio servers, and protocol versions, and what differs between HTTP and ACP."
-keywords: ["mcp", "model context protocol", "support", "stdio", "tools", "resources", "prompts", "versions"]
+description: "Which parts of the Model Context Protocol (MCP) AgentSDK supports: transports, tools, protocol versions, and what's left to the agent."
+keywords: ["mcp", "model context protocol", "support", "stdio", "streamable http", "tools", "resources", "prompts", "versions"]
 ---
 
-Your plugin can give a model or agent the tools of the user's [MCP servers](/configure/mcp-servers). AgentSDK covers tools from servers that run on the user's machine, but not everything in the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). This page was last checked against version `2026-07-28` of MCP, in December 2026.
+Your plugin can give a model or agent the tools of the user's [MCP servers](/configure/mcp-servers), over the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). AgentSDK supports the protocol's tools, from servers that run on the user's machine. This page lists what's supported, so you know what your plugin can rely on.
+
+AgentSDK uses version `2026-07-28` of MCP, and [falls back to older ones](#protocol-versions). This page was last checked against its [specification](https://modelcontextprotocol.io/specification/2026-07-28) in December 2026.
 
 ## Pass servers to a session
 
@@ -21,32 +23,56 @@ local session = sdk.session({
 
 A name the user hasn't set up ends the first prompt in an `error`. For how a call reaches your handlers, see [Tool calls](/reference/tool-calls#mcp-server-tools).
 
-## Server lifecycle
+## Who runs the server
 
-| | HTTP | ACP |
+MCP connects a client to a server. The client depends on the user's adapter:
+
+| | HTTP adapter | ACP agent |
 | --- | --- | --- |
-| Runs the server | The SDK. Sessions share one process for each server | The agent. Each agent starts its own |
-| Starts | On a session's first prompt | When the agent starts its session |
+| MCP client | AgentSDK. Sessions share one process for each server | The agent. Each agent starts its own |
+| Server starts | On a session's first prompt | When the agent starts its session |
 | Tools that aren't in `allowed_tools` | Always go to your plugin's [permission handler](/reference/permissions) | Go to it when the agent asks, which depends on its mode |
-| If it crashes | That call fails, and the next one restarts it | Up to the agent |
+| If the server crashes | That call fails, and the next one restarts it | Up to the agent |
 
-On ACP, the agent's own MCP support decides what works. The rest of this page is about HTTP.
+The rest of this page covers AgentSDK's own MCP client. With an ACP agent, the agent's client decides what works, so check its docs.
 
-## HTTP features
+## Transports
 
-| Feature | Supported | |
+| [MCP transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports) | Supported | |
 | --- | --- | --- |
-| Servers that use stdio | Yes | |
-| Remote servers, over Streamable HTTP or SSE | No | |
-| List and call tools | Yes | The list is read once for each session |
-| Text results | Yes | |
-| Structured results | Partly | Sent as JSON when a result has no other content |
-| Images and audio in results | No | The model gets `[image]` or `[audio]` instead |
-| Cancel a call | Yes | When your plugin stops the reply |
-| Tools that ask the user for more input | No | The call fails |
-| Resources and prompts | No | |
-| Sampling and roots | No | |
+| [stdio](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio) | Yes | AgentSDK starts the server on the user's machine |
+| [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) | No | Remote servers use this, so they don't work yet. Nor does [authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization), which only they use |
+| HTTP+SSE | No | Deprecated in MCP |
+
+## Protocol features
+
+| MCP feature | Supported | |
+| --- | --- | --- |
+| [Tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools) | Partly | Lists and calls them. See [Tool results](#tool-results) |
+| [Resources](https://modelcontextprotocol.io/specification/2026-07-28/server/resources) | No | |
+| [Prompts](https://modelcontextprotocol.io/specification/2026-07-28/server/prompts) | No | |
+| [Elicitation](https://modelcontextprotocol.io/specification/2026-07-28/client/elicitation) | No | A tool that asks the user for more input fails |
+| [Cancellation](https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/cancellation) | Yes | When your plugin stops the reply |
+| [Pagination](https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/pagination) | Yes | For the list of tools |
+| [Progress](https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/progress) | No | |
+| [Subscriptions](https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/subscriptions) | No | The list of tools is read once for each session, so later changes are missed |
+| [Completion](https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/completion) | No | |
+| [Sampling](https://modelcontextprotocol.io/specification/2026-07-28/client/sampling), [roots](https://modelcontextprotocol.io/specification/2026-07-28/client/roots), and [logging](https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/logging) | No | Deprecated in MCP |
+| [Extensions](https://modelcontextprotocol.io/extensions/overview), such as tasks | No | |
+
+### Tool results
+
+| Content in a result | Supported | The model gets |
+| --- | --- | --- |
+| Text | Yes | The text |
+| Structured content | Partly | JSON, when the result has no other content |
+| Embedded resources | Partly | The text of a text resource, or `[resource]` for any other |
+| Resource links | Partly | The URI |
+| Images and audio | No | `[image]` or `[audio]` |
 
 ## Protocol versions
 
-AgentSDK tries `2026-07-28` first, which has no handshake. If the server doesn't support that, it falls back to the older handshake, with `2025-11-25`, `2025-06-18`, `2025-03-26`, or `2024-11-05`.
+| MCP version | Supported | |
+| --- | --- | --- |
+| `2026-07-28` | Yes | Tried first. It has no handshake |
+| `2025-11-25`, `2025-06-18`, `2025-03-26`, and `2024-11-05` | Yes | Used when the server doesn't support `2026-07-28`. They start with a handshake |
