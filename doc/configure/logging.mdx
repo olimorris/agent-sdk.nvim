@@ -1,0 +1,55 @@
+---
+title: "Configure logging"
+sidebarTitle: "Logging"
+description: "Turn on AgentSDK's log to see what's sent to providers and agents, and write your plugin's own entries to it, with Neovim's vim.log."
+keywords: ["agentsdk.log", "debug", "log", "log_level", "troubleshooting", "vim.log"]
+---
+
+The log shows what AgentSDK sends to providers and agents, and why a prompt failed. The SDK writes it to `agentsdk.log` in `stdpath("log")`, with Neovim's [`vim.log`](https://neovim.io/doc/user/lua.html#vim.log). By default it holds only warnings and errors.
+
+## Change the log level
+
+Set `log_level` when you set up the SDK:
+
+```lua
+require("agentsdk").setup({
+  adapters = { ... },
+  log_level = "debug",
+})
+```
+
+| Level | What's written |
+| --- | --- |
+| `error` | Every prompt that ends in an error, with the adapter's name |
+| `warn` | The default. Errors, plus lines from an agent that can't be read |
+| `info` | When an agent starts and exits |
+| `debug` | Each ACP message sent and received, the agent's stderr, and each HTTP request's adapter and URL |
+| `trace` | Every streamed ACP update and each HTTP request body |
+| `off` | Nothing |
+
+`log_level` also takes a `vim.log.levels` value. An unknown level makes `setup()` return `false` and the error.
+
+At `debug` and `trace`, the log holds your prompts and the replies. It never holds headers or `env`, so API keys and tokens stay out of it.
+
+## Read the log
+
+Open it in Neovim:
+
+```vim
+:execute "edit" stdpath("log") .. "/agentsdk.log"
+```
+
+## For plugin authors
+
+`sdk.log` is the SDK's logger, a `vim.Log`. Write to it when an entry belongs next to the SDK's own, or change its level while you debug:
+
+```lua
+local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
+
+sdk.log.debug("review started", { buf = bufnr })
+vim.log.set_level(sdk.log, vim.log.levels.TRACE)
+```
+
+Your plugin's own logging is better off in its own file, with `vim.log.new({ name = "your-plugin" })`.
+
+The SDK shows one message itself: a warning that a plugin was [built for a version it no longer supports](/reference/versions#troubleshooting). Errors reach your plugin as strings, through `sdk.adapter()`, `setup()`, and a prompt's `error` handler, and your plugin decides how to show them.

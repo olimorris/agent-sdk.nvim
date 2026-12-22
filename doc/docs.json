@@ -1,0 +1,137 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "AgentSDK",
+  "markdown": {
+    "instructions": "To build a Neovim plugin on AgentSDK, or move an existing one onto it, follow https://agentsdk.olimorris.dev/build/integrating.md step by step."
+  },
+  "colors": {
+    "primary": "#439240",
+    "light": "#88C649",
+    "dark": "#439240"
+  },
+  "appearance": {
+    "default": "system",
+    "strict": false
+  },
+  "favicon": "/favicon.svg",
+  "logo": {
+    "light": "/images/logo-light.png",
+    "dark": "/images/logo-dark.png"
+  },
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/olimorris/agentsdk.nvim"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/olimorris/agentsdk.nvim"
+    }
+  },
+  "navigation": {
+    "groups": [
+      {
+        "group": "Get started",
+        "pages": [
+          "index",
+          "concepts",
+          "transports",
+          "installation"
+        ]
+      },
+      {
+        "group": "Build a plugin",
+        "pages": [
+          "build/quickstart",
+          "build/testing",
+          "build/integrating"
+        ]
+      },
+      {
+        "group": "Walkthroughs",
+        "pages": [
+          "walkthroughs/chat-plugin",
+          "walkthroughs/code-review",
+          "walkthroughs/fix-spelling",
+          "walkthroughs/summarize-page"
+        ]
+      },
+      {
+        "group": "Configure",
+        "pages": [
+          "configure/adapters",
+          "configure/providers",
+          "configure/supported",
+          "configure/custom-adapters",
+          "configure/parameters",
+          "configure/mcp-servers",
+          "configure/credentials",
+          "configure/logging"
+        ]
+      },
+      {
+        "group": "Reference",
+        "pages": [
+          "reference/api",
+          "reference/versions",
+          "reference/sessions",
+          "reference/events",
+          "reference/tool-calls",
+          "reference/permissions",
+          "reference/files",
+          "reference/acp",
+          "reference/mcp",
+          "reference/errors",
+          "reference/test-adapter"
+        ]
+      }
+    ]
+  },
+  "redirects": [
+    { "source": "/reference/adapters", "destination": "/configure/parameters" },
+    { "source": "/reference/credentials", "destination": "/configure/credentials" },
+    { "source": "/reference/logging", "destination": "/configure/logging" },
+    { "source": "/configure/acp", "destination": "/configure/providers#other-acp-agents" },
+    { "source": "/configure/anthropic", "destination": "/configure/providers#anthropic" },
+    { "source": "/configure/claude-code", "destination": "/configure/providers#claude-code" },
+    { "source": "/configure/openai", "destination": "/configure/providers#openai" },
+    {
+      "source": "/build/errors",
+      "destination": "/reference/errors"
+    },
+    {
+      "source": "/build/sessions",
+      "destination": "/reference/sessions"
+    },
+    {
+      "source": "/build/tool-calls",
+      "destination": "/reference/tool-calls"
+    },
+    {
+      "source": "/build/permissions",
+      "destination": "/reference/permissions"
+    },
+    {
+      "source": "/reference/http-and-acp",
+      "destination": "/transports"
+    },
+    {
+      "source": "/walkthroughs/http-reply",
+      "destination": "/reference/sessions"
+    },
+    {
+      "source": "/walkthroughs/agent-reply",
+      "destination": "/reference/sessions"
+    },
+    {
+      "source": "/walkthroughs/reply",
+      "destination": "/reference/sessions"
+    },
+    {
+      "source": "/walkthroughs/handle-a-reply",
+      "destination": "/reference/sessions"
+    }
+  ]
+}

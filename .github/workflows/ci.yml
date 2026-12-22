@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - feat/initial-release
+      - main
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # check_contracts compares with the last release, so it needs the tags
+          fetch-depth: 0
+
+      - name: Install Neovim
+        uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: stable
+
+      - name: Check the ADRs
+        run: python3 doc/adr/adr.py check
+
+      - name: Lint the code
+        run: make lint
+
+      - name: Check the contracts
+        run: make check_contracts
+
+      - name: Run tests
+        run: make test
+
+  docs:
+    runs-on: ubuntu-latest
+    env:
+      VALE_VERSION: 3.32.0
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Vale
+        run: |
+          curl -fsSL "https://github.com/vale-cli/vale/releases/download/v${VALE_VERSION}/vale_${VALE_VERSION}_Linux_64-bit.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin vale
+
+      - name: Lint the docs
+        run: make lint_docs

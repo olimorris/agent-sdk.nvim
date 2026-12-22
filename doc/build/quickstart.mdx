@@ -1,0 +1,56 @@
+---
+title: "Build a plugin with your coding agent"
+sidebarTitle: "Quickstart"
+description: "Start a Neovim plugin on AgentSDK by giving your coding agent one prompt, then describing what you want it to build."
+keywords: ["quickstart", "plugin", "coding agent", "prompt", "claude code"]
+---
+
+Build a plugin by handing the docs to your coding agent and telling it what you want. It's the quickest way to start.
+
+<Steps>
+  <Step title="Set up an adapter">
+    Your plugin uses whichever adapter your user names, so you need one of your own to try it. See [Installation](/installation#set-up-an-adapter).
+  </Step>
+  <Step title="Give your agent this prompt">
+    Paste it into Claude Code, or any coding agent:
+
+    ```text Prompt wrap
+    Build a Neovim plugin with AgentSDK. Follow the guide at https://agentsdk.olimorris.dev/llms.txt
+    ```
+  </Step>
+  <Step title="Describe what you want to build">
+    Tell your agent what the plugin should do. For example:
+
+    - Open a chat buffer, stream each reply into it, and let me stop a reply with `<C-c>`
+    - Explain the visual selection in a floating window
+    - Review my staged diff and list the problems in the quickfix list
+    - Write a commit message from my staged changes
+  </Step>
+  <Step title="Try it">
+    Set up your plugin in your config with the adapter from the first step, then run it:
+
+    ```lua
+    require("your_plugin").setup({ adapter = "claude_code" })
+    ```
+  </Step>
+</Steps>
+
+## Learn how it works
+
+<Columns cols={2}>
+  <Card title="Build a chat plugin" icon="messages-square" href="/walkthroughs/chat-plugin">
+    Build a working chat plugin by hand in about 100 lines, one step at a time.
+  </Card>
+  <Card title="Build a code review plugin" icon="book-open" href="/walkthroughs/code-review">
+    Ask about a file or a selection before you review it, in 70 lines.
+  </Card>
+  <Card title="Build a spelling fixer" icon="spell-check" href="/walkthroughs/fix-spelling">
+    Give a model a tool that edits the buffer, in 72 lines.
+  </Card>
+  <Card title="Build a web page summarizer" icon="link" href="/walkthroughs/summarize-page">
+    Read a web page with an MCP server, in 61 lines.
+  </Card>
+  <Card title="Core concepts" icon="lightbulb" href="/concepts">
+    Adapters, sessions, streaming, reasoning, tool calls, and permissions.
+  </Card>
+</Columns>

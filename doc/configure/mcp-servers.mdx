@@ -1,0 +1,75 @@
+---
+title: "Configure MCP servers"
+sidebarTitle: "MCP servers"
+description: "Set up an MCP server once in AgentSDK, choose which plugins get it, and decide which of its tools run without asking, with HTTP adapters and ACP agents."
+keywords: ["mcp", "mcp server", "model context protocol", "tools", "allowed_tools", "stdio", "permissions"]
+---
+
+An MCP server gives an LLM or agent more tools, such as reading a web page or querying a database. Set each server up once in AgentSDK, then choose which plugins get it. It works with HTTP adapters and ACP agents.
+
+First, define the server in your own config:
+
+```lua
+require("agentsdk").setup({
+  mcp_servers = {
+    database = {
+      command = { "my-database-server" },
+      allowed_tools = { "list_tables", "run_select" }, -- run without asking
+      env = { DATABASE_URL = "cmd:op read op://Private/Database/url --no-newline" },
+    },
+  },
+})
+```
+
+Then name it in the setup of each plugin that should have it:
+
+```lua
+require("your_plugin").setup({ adapter = "anthropic", mcp_servers = { "database" } })
+```
+
+A plugin that can't work without a server may ask for one by default, such as `fetch`. Define a server with that name, or pass your own `mcp_servers` to replace the default. Any other plugin only gets the servers you name. The plugin has to support the option, so check its README.
+
+## Options
+
+| Option | Default | |
+| --- | --- | --- |
+| `command` | | The program and its arguments, as a list. Required |
+| `allowed_tools` | `{}` | The tools that run [without asking](#choose-which-tools-can-run) |
+| `env` | `{}` | Environment variables for the server, such as [credentials](#credentials) |
+| `timeout` | `30000` | With an HTTP adapter, how long to wait for the server to start or list its tools, in milliseconds. An agent has its own limit |
+
+The key, `database` here, is your name for the server. It can't be `agentsdk`, as the SDK uses that name itself.
+
+## Choose which tools can run
+
+One server can offer both a harmless tool and a dangerous one. `allowed_tools` lists the ones you trust to run without asking. In the example above:
+
+- **`list_tables` and `run_select`** run straight away
+- **Any other tool**, such as `delete_rows`, goes to the plugin. It might ask you, or reject it. See [Permissions](/reference/permissions)
+
+Leave `allowed_tools` out and every call goes to the plugin.
+
+The model still sees every tool the server has. `allowed_tools` only decides which ones skip the question.
+
+<Warning>
+An agent decides for itself when to ask. In some modes it runs any tool without asking, even one that isn't in `allowed_tools`. To be asked more often, change the agent's [mode](/configure/parameters).
+</Warning>
+
+## Credentials
+
+`env` takes the same values as an adapter's, so a credential can come from an environment variable, a file, or a password manager. See [Credentials](/configure/credentials#credential-sources). A plugin never sees them.
+
+## Give a server to one agent
+
+To give a server to an agent in every plugin, put it in the adapter's [`defaults.mcpServers`](/configure/providers#other-acp-agents) instead. That takes ACP's format and has no `allowed_tools`. If both have a server with the same name, the one in `mcp_servers` is used.
+
+## Troubleshooting
+
+If a server's tools are missing, the server may not have started. That doesn't stop the reply. The model answers without its tools, and the [log](/configure/logging) says why. Check that:
+
+- The command runs in a terminal, and is on Neovim's `PATH`
+- The server has had time to download, if it's started with `uvx` or `npx`. Run it once in a terminal first, or raise `timeout`
+- The adapter [supports tools](/reference/api#adapters), if it's an HTTP adapter
+- The server uses [stdio](/reference/mcp), as remote servers aren't supported yet
+
+Start a new session after you fix it, as a session only looks for its tools once.

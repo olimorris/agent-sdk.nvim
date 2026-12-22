@@ -1,0 +1,28 @@
+ACP
+AgentSDK
+Anthropic
+[Aa]utocmds?
+Bitwarden
+Claude Code
+Codex
+Copilot
+copilot\.lua
+copilot\.vim
+DeepSeek
+[Ee]xtmarks?
+[Dd]otfiles
+Gemini
+GitHub Copilot
+[Kk]eychain
+[Kk]eymaps?
+Lua
+Neovim
+OpenAI
+OpenAI Responses
+OpenRouter
+[Qq]uickfix
+[Ss]ubagents?
+uv
+copilot\.vim
+copilot\.lua
+GitHub Copilot

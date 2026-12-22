@@ -1,0 +1,21 @@
+# The glossary's "Avoid" terms that are never right in the docs. Leave out any with a valid use, like
+# "callback" for a Neovim autocmd or "response" for HTTP. doc/GLOSSARY.md is the source, so change it first
+extends: substitution
+message: "Use '%s', not '%s'. See doc/GLOSSARY.md."
+level: warning
+ignorecase: true
+swap:
+  'agent[ -]sdk': AgentSDK
+  'child agents?|task agents?': subagent
+  'community adapters?|external adapters?': third-party adapter
+  'compatibility layers?|polyfills?|shims?': translator
+  'customers?|end[ -]users?': user
+  'driver|connector': adapter
+  'fake adapters?|mock adapters?': test adapter
+  'function calls?': tool call
+  'global handlers?': User event
+  'next turn': next prompt
+  'old sessions?|saved chats?|saved sessions?': past session
+  'plugin developers?': plugin author
+  'raw adapters?|standalone adapters?': complete adapter
+  'vendors?(?! adapter)': provider

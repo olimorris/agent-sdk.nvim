@@ -1,0 +1,257 @@
+---
+title: "Build a web page summarizer with an MCP server"
+sidebarTitle: "Build a web page summarizer"
+description: "Build a Neovim plugin on AgentSDK in 61 lines of Lua that fetches a web page with an MCP server, then writes a summary into the user's buffer."
+keywords: ["walkthrough", "plugin", "mcp", "mcp server", "fetch", "summarize", "url", "buffer"]
+---
+
+This page builds a web page summarizer in **61 lines of Lua**. The [Model Context Protocol](https://modelcontextprotocol.io) (MCP) is a standard way to give an LLM or agent tools, so you can use one somebody else has written instead of writing your own.
+
+This plugin uses an [MCP server](/configure/mcp-servers) that fetches a web page as text. The user sets it up in AgentSDK and your plugin asks for it by name, so you write no MCP code.
+
+They run `:Summarize` with a link, and a summary appears below the cursor:
+
+```vim
+:Summarize https://neovim.io/doc/user/repeat/#multicursor
+```
+
+New to LLMs and agents? Read [Core concepts](/concepts) first. To try the plugin yourself, you need an adapter in your own config. See [Installation](/installation#set-up-an-adapter).
+
+## Build the plugin
+
+Everything goes in one file, `lua/your_plugin.lua`.
+
+<Steps>
+  <Step title="Ask for the MCP server">
+    Your plugin doesn't define an MCP server, just as it doesn't define an adapter. The user sets up both once, in their own config:
+
+    ```lua
+    require("agentsdk").setup({
+      adapters = { ... },
+      mcp_servers = {
+        fetch = {
+          command = { "uvx", "mcp-server-fetch" },
+          allowed_tools = { "fetch" },
+        },
+      },
+    })
+    ```
+
+    This is [Fetch](https://github.com/modelcontextprotocol/servers/tree/main/src/fetch), a server from the MCP project. It has one tool, also called `fetch`. `allowed_tools` lets that tool run without asking.
+
+    Your plugin asks for the server by name, in `mcp_servers`. The namespace is for the mark it leaves in the buffer:
+
+    ```lua
+    local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
+
+    local M = {}
+
+    local config = { mcp_servers = { "fetch" } }
+    local ns = vim.api.nvim_create_namespace("your_plugin")
+    ```
+
+    `fetch` is a default, so a user who gave the server another name can pass their own `mcp_servers` to `setup()`.
+
+    Only set a default when your plugin can't work without the server, as the user isn't asked first. Otherwise, leave it empty and let them choose. A chat plugin shouldn't get their database server unless they say so.
+  </Step>
+  <Step title="Mark the cursor">
+    A summary takes a few seconds, and the user can keep typing while they wait. An [extmark](https://neovim.io/doc/user/api.html#extmarks) moves with the text around it, so the plugin still knows where the summary goes:
+
+    ```lua
+    local function mark_cursor()
+      local buf = vim.api.nvim_get_current_buf()
+      local row = vim.api.nvim_win_get_cursor(0)[1] - 1
+      local id = vim.api.nvim_buf_set_extmark(buf, ns, row, 0, {
+        virt_text = { { "Summarizing...", "Comment" } },
+      })
+
+      return function(text)
+        row = vim.api.nvim_buf_get_extmark_by_id(buf, ns, id, {})[1]
+        vim.api.nvim_buf_del_extmark(buf, ns, id)
+        if text then
+          vim.api.nvim_buf_set_lines(buf, row + 1, row + 1, false, vim.split(text, "\n", { plain = true }))
+        end
+      end
+    end
+    ```
+
+    The mark also shows `Summarizing...` at the end of the line, so the user can see that it's working.
+
+    `mark_cursor()` returns a function that removes the mark. Given some text, it adds that below the line.
+  </Step>
+  <Step title="Start a session with the servers">
+    The [session](/reference/sessions) takes the servers' names in `mcp_servers`. That's all it takes to give the model or agent their tools:
+
+    ```lua
+    local function summarize(url)
+      local summary = ""
+      local session = sdk.session({
+        adapter = assert(sdk.adapter(config.adapter)),
+        mcp_servers = config.mcp_servers,
+        system_prompt = "Fetch the page with an MCP tool. Reply with only a summary of it, in one short paragraph.",
+        on = {
+          text = function(data)
+            summary = summary .. data.text
+          end,
+          tool_update = function()
+            summary = ""
+          end,
+        },
+      })
+    ```
+
+    - `text` runs for each piece of the reply as it [streams](/concepts#streaming), and adds it to the summary
+    - `tool_update` runs as a tool call progresses. A model often says "I'll fetch that page" first, so this clears whatever came before the tool finished
+    - `system_prompt` asks for an MCP tool, as an agent may have a web tool of its own
+
+    There's no `tool_call` handler, as your plugin has no tools of its own to run. There's no `permission` handler either, so the SDK rejects any request that isn't in the user's `allowed_tools`.
+  </Step>
+  <Step title="Write the summary">
+    `session:ask()` sends the prompt and waits for the whole reply, including the tool call. It runs inside `vim.async.run()`, so it doesn't block Neovim:
+
+    ```lua
+      local finish = mark_cursor()
+      vim.async.run(function()
+        local reply, err = session:ask({ content = "Summarize " .. url })
+        session:close()
+        if reply then
+          finish(vim.trim(summary))
+        else
+          finish()
+          vim.notify(err.message, vim.log.levels.ERROR)
+        end
+      end)
+    end
+    ```
+
+    If the prompt fails, the plugin removes the mark and shows the error. A server name the user hasn't set up ends the prompt this way too.
+  </Step>
+  <Step title="Add the command">
+    `setup()` stores the user's options and creates `:Summarize`:
+
+    ```lua
+    function M.setup(opts)
+      config = vim.tbl_extend("force", config, opts or {})
+
+      vim.api.nvim_create_user_command("Summarize", function(args)
+        summarize(args.args)
+      end, { nargs = 1, desc = "Summarize a web page below the cursor" })
+    end
+
+    return M
+    ```
+  </Step>
+</Steps>
+
+## The whole plugin
+
+<Accordion title="lua/your_plugin.lua">
+```lua
+local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
+
+local M = {}
+
+local config = { mcp_servers = { "fetch" } }
+local ns = vim.api.nvim_create_namespace("your_plugin")
+
+local function mark_cursor()
+  local buf = vim.api.nvim_get_current_buf()
+  local row = vim.api.nvim_win_get_cursor(0)[1] - 1
+  local id = vim.api.nvim_buf_set_extmark(buf, ns, row, 0, {
+    virt_text = { { "Summarizing...", "Comment" } },
+  })
+
+  return function(text)
+    row = vim.api.nvim_buf_get_extmark_by_id(buf, ns, id, {})[1]
+    vim.api.nvim_buf_del_extmark(buf, ns, id)
+    if text then
+      vim.api.nvim_buf_set_lines(buf, row + 1, row + 1, false, vim.split(text, "\n", { plain = true }))
+    end
+  end
+end
+
+local function summarize(url)
+  local summary = ""
+  local session = sdk.session({
+    adapter = assert(sdk.adapter(config.adapter)),
+    mcp_servers = config.mcp_servers,
+    system_prompt = "Fetch the page with an MCP tool. Reply with only a summary of it, in one short paragraph.",
+    on = {
+      text = function(data)
+        summary = summary .. data.text
+      end,
+      tool_update = function()
+        summary = ""
+      end,
+    },
+  })
+
+  local finish = mark_cursor()
+  vim.async.run(function()
+    local reply, err = session:ask({ content = "Summarize " .. url })
+    session:close()
+    if reply then
+      finish(vim.trim(summary))
+    else
+      finish()
+      vim.notify(err.message, vim.log.levels.ERROR)
+    end
+  end)
+end
+
+function M.setup(opts)
+  config = vim.tbl_extend("force", config, opts or {})
+
+  vim.api.nvim_create_user_command("Summarize", function(args)
+    summarize(args.args)
+  end, { nargs = 1, desc = "Summarize a web page below the cursor" })
+end
+
+return M
+```
+</Accordion>
+
+## Try it
+
+Fetch runs with [uv](https://docs.astral.sh/uv/getting-started/installation/), so install that first. Then set up the server and your plugin in your config:
+
+```lua
+require("agentsdk").setup({
+  adapters = { ... }, -- your adapters, as before
+  mcp_servers = {
+    fetch = {
+      command = { "uvx", "mcp-server-fetch" },
+      allowed_tools = { "fetch" },
+    },
+  },
+})
+
+require("your_plugin").setup({ adapter = "claude_code" })
+```
+
+1. Run `uvx mcp-server-fetch --help` in a terminal, which downloads the server
+2. Open a buffer and run `:Summarize https://neovim.io/doc/user/repeat/#multicursor`
+3. Keep typing above the line, and watch the summary still arrive in the right place
+
+<Note>
+Over HTTP, this needs an adapter that supports tools. Without one, the model never sees the page and may make up a summary.
+</Note>
+
+## What's left out
+
+To stay short, this plugin leaves out a few things yours may want:
+
+- **Pages it can't read:** the model says why, and that goes in the buffer like a summary
+- **Asking the user:** a [permission handler](/reference/permissions#ask-the-user) can offer each tool that isn't in `allowed_tools`
+- **Stopping:** use [`session:prompt()`](/reference/sessions#stop-a-reply), and keep the task it returns
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="MCP servers" icon="plug" href="/configure/mcp-servers">
+    Every option for a server, and how to give it a credential.
+  </Card>
+  <Card title="Build a spelling fixer" icon="spell-check" href="/walkthroughs/fix-spelling">
+    Give a model a tool of your plugin's own.
+  </Card>
+</Columns>

@@ -1,0 +1,70 @@
+---
+title: "Versions and compatibility"
+sidebarTitle: "Versions"
+description: "What AgentSDK promises not to break between versions, how long an old API keeps working, and what to do when a plugin breaks after an update."
+keywords: ["version", "breaking changes", "semver", "compatibility", "deprecated", "upgrade", "update", "pin"]
+---
+
+Name the AgentSDK version you built your plugin for, and updates won't break it while that version is supported. This matters because every plugin shares one install, so updating AgentSDK for one plugin updates it for them all.
+
+## Support policy
+
+A plugin that [names its version](/installation#set-the-version) keeps working while AgentSDK supports that version. When a release replaces part of the API, the old way keeps working, with a warning:
+
+| AgentSDK | An old API works for |
+| --- | --- |
+| Before 1.0 | At least one minor version. If `0.5` replaces it, it still works in `0.5` |
+| From 1.0 | Until the next major version. If `1.5` replaces it, it works until `2.0` |
+
+After that, support for the versions that had the old API can end. A plugin built for one of them then gets the latest API. It still works if it never used what was replaced. If it did, that part can fail, so AgentSDK shows the user a warning each time they start Neovim and load the plugin.
+
+## Release types
+
+| Change | What you do |
+| --- | --- |
+| A fix | Nothing |
+| A new feature | Nothing, until you want it. Then name the version that added it |
+| A replaced API | Move to the new one before the old one goes |
+
+A new feature can add a field to `data` or an event you've never seen. Ignore what you don't know, and don't check that a table has exactly the fields you expect.
+
+## Covered
+
+The support policy covers:
+
+- Everything in the [API reference](/reference/api), on HTTP and ACP
+- The options in `agentsdk.setup()`, so the user's config keeps loading
+- [User events](/reference/events) and their fields
+- [Custom adapters](/configure/custom-adapters): the handlers, the connection, and the events
+- The [test adapter](/reference/test-adapter)
+- Sessions saved on disk, so the user can still resume them
+
+A user's config, User events, and custom adapters don't name a version. For these, the old and new forms work side by side for the same length of time.
+
+## Not covered
+
+The support policy doesn't cover:
+
+- A plugin that skips `use()`, or names no version, `"latest"`, or a version that's no longer supported. It always gets the newest API
+- Any module the docs don't mention. Don't `require()` one
+- The wording of error messages and log entries. Check `data.cancelled`, not `data.message`
+- What a provider or agent sends or accepts, such as a model's name, an agent's `data.meta`, or its names for tools
+
+## Troubleshooting
+
+Your users see one of these when your plugin and AgentSDK don't match:
+
+| Message | What it means | Fix |
+| --- | --- | --- |
+| `... was built for AgentSDK ..., which ... no longer supports` | Your plugin is running on an API it wasn't built for, so parts of it may fail | The user updates your plugin. If there's no newer version, release one built for the latest API. Until then, the user can go back to an AgentSDK version your plugin supports |
+| `... needs AgentSDK ..., but ... is installed` | Your plugin has stopped, as it needs a newer AgentSDK | The user updates AgentSDK. If their config pins a version, they change the pin first |
+
+When two plugins need different versions, the user pins the newer one. The older plugin keeps working while its version is supported.
+
+## Contracts
+
+Each version that adds to the API or changes it has a **contract**: tests that use AgentSDK as a plugin built for that version does. They cover both transports, the user's config, custom adapters, and past sessions.
+
+Once a version is released, its contract is frozen. Every change to AgentSDK is tested against every contract, and fails if it breaks one. A contract is only removed when support for its version ends.
+
+Tests can't catch everything. If an update breaks something this page covers, [open an issue](https://github.com/olimorris/agentsdk.nvim/issues). It's a bug in AgentSDK, not in your plugin.

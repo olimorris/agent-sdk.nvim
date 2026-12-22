@@ -1,0 +1,52 @@
+---
+title: "AgentSDK.nvim"
+sidebarTitle: "Introduction"
+description: "A Lua library that connects your Neovim plugin to LLMs and agents"
+keywords: ["neovim", "llm", "acp", "agent", "sdk", "lua"]
+---
+
+Every Neovim plugin that talks to an LLM writes its own HTTP client, stream parser, history, and credential handling. Its users then set up their API keys again, once per plugin.
+
+AgentSDK does that work once. Your plugin decides what to send and what to show.
+
+<Warning>
+Beta, and the API may change. Requires Neovim 0.13 or later.
+</Warning>
+
+## What it is
+
+A Lua library that connects your plugin to LLMs over HTTP, and to agents like Claude Code over [ACP](https://agentclientprotocol.com). You start a session with the adapter your user picked, send it prompts, and the replies arrive in your handlers.
+
+## Why use it
+
+- The user sets up adapters and API keys once, and your plugin uses them by name
+- One API for HTTP and ACP. Code written against one works on the other
+- Replies stream into the same handlers, whether you stream or wait for the whole reply
+- The SDK keeps the conversation history
+- Tool calls and permission requests arrive as requests for your plugin to answer
+- A scripted test adapter, so your tests need no network or API keys
+
+## What you can build
+
+- A chat buffer that talks to Claude Code
+- An "explain this selection" command
+- A reviewer that comments on your current diff
+- A commit message writer
+
+## What it isn't
+
+The SDK is the connection layer only. Your plugin owns everything else:
+
+- **No UI.** Plugins own every buffer and window
+- **No agent loop.** Plugins decide what every tool call does and when to stop
+
+## Where to start
+
+<Columns cols={2}>
+  <Card title="Set up adapters" icon="sliders">
+    For users of a plugin built on AgentSDK. [Configure](/configure/adapters) your adapters and API keys once, then check what's [supported](/configure/supported).
+  </Card>
+  <Card title="Build a plugin" icon="code">
+    For plugin authors. Learn the [core concepts](/concepts), then give your coding agent one prompt in the [quickstart](/build/quickstart). The [reference](/reference/api) lists every function, handler, and field.
+  </Card>
+</Columns>

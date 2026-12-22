@@ -1,0 +1,63 @@
+---
+title: "Watch any session with User events"
+sidebarTitle: "Events"
+description: "AgentSDK fires Neovim User autocmds as each session runs, so a config or another plugin can watch prompts, tool calls, replies, and errors."
+keywords: ["autocmd", "User", "events", "AgentSDKPrompt", "AgentSDKDone", "AgentSDKError", "AgentSDKToolCall"]
+---
+
+User events let you watch every session, from your config or another plugin. A plugin's own `on` handlers only see its own sessions. The SDK fires each event as a `User` autocmd:
+
+```lua
+vim.api.nvim_create_autocmd("User", {
+  pattern = "AgentSDKDone",
+  callback = function(args)
+    local data = args.data
+    vim.notify(("%s replied with %d characters"):format(data.adapter.name, #data.reply.text))
+  end,
+})
+```
+
+Use `pattern = "AgentSDK*"` to catch them all. `args.match` holds the pattern that fired.
+
+## Patterns
+
+Each name matches the handler it fires beside.
+
+| Pattern | Fires when |
+| --- | --- |
+| `AgentSDKPrompt` | `session:prompt()` or `session:ask()` accepts a prompt |
+| `AgentSDKToolCall` | A tool call reaches the plugin's handlers, or would with no handler |
+| `AgentSDKDone` | The prompt ends in `done` |
+| `AgentSDKError` | The prompt ends in `error`, including a stopped reply |
+
+Each prompt fires one `AgentSDKPrompt`, then exactly one `AgentSDKDone` or `AgentSDKError`. A reply that's stopped by closing its task or calling `session:close()` fires `AgentSDKError` with `cancelled = true`.
+
+[Resume a past session](/reference/sessions#resume-a-past-session) fires none of these, as its prompts and tool calls have already run.
+
+`AgentSDKToolCall` fires in the same order the plugin's handlers see events. Without streaming, it fires when the held events are delivered.
+
+## Data
+
+`args.data` always holds:
+
+| Field | |
+| --- | --- |
+| `session` | A number that identifies the session, the same as `session.id` |
+| `adapter` | `{ name, type, model }`, where `type` is `"http"` or `"acp"` |
+
+Each pattern adds:
+
+| Pattern | Fields |
+| --- | --- |
+| `AgentSDKPrompt` | `prompt`: the content as the plugin passed it |
+| `AgentSDKToolCall` | The tool call's fields: `id`, `name`, `arguments`, `needs_result`, `parent_id`, and the rest |
+| `AgentSDKDone` | `reply`: the same table the `done` handler gets |
+| `AgentSDKError` | `message`, `cancelled` when set, `prompt`, and `retry`, as the `error` handler gets them |
+
+HTTP adapters and ACP agents fire the same patterns with the same fields.
+
+## Limitations
+
+A listener can watch a session, but never change it. `args.data` is a copy, so changing it changes nothing the plugin sees. A tool call's data has no `respond` or `fail`, so only the plugin that started the session answers it.
+
+A listener that throws is reported as an error, and the reply carries on.

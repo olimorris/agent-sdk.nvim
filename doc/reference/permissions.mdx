@@ -1,0 +1,93 @@
+---
+title: "Answer permission requests"
+sidebarTitle: "Permissions"
+description: "Write a permission policy for ACP agents in AgentSDK. Allow or reject each tool call by its kind, and always respond to the request."
+keywords: ["permissions", "acp", "agent", "permission policy", "allow", "reject"]
+---
+
+A permission policy decides which of an agent's tool calls to allow. An ACP agent reads files, writes files, and runs commands itself, and asks your plugin for permission first. The user picks the adapter, so any adapter can be an agent, and every session needs a permission policy.
+
+```lua
+local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
+
+sdk.session({
+  adapter = adapter, -- from sdk.adapter()
+  on = {
+    request = {
+      permission = sdk.permissions.allow({ "read", "search" }),
+    },
+  },
+})
+```
+
+Work out the policy from the conversation's purpose. A reviewer reads and searches, so this one allows `read` and `search` and rejects everything else.
+
+`sdk.permissions.allow(kinds)` returns a handler. For a tool call whose kind is in `kinds`, it picks the agent's `allow_once` option. For any other kind, it picks the `reject_once` option. When the agent offers no option of that kind, it cancels the request. On HTTP adapters, the request only comes for an [MCP server's tool](#mcp-server-tools).
+
+<Warning>
+A policy only answers what the agent asks. [OpenCode](/configure/providers#opencode) edits files and runs commands without asking unless the user tells it to ask, so point your users to its setup.
+</Warning>
+
+## Write a policy
+
+For a policy the helper can't express, write the handler yourself. This one does what the helper does:
+
+```lua
+on = {
+  request = {
+    permission = function(data)
+      local allowed = data.tool_call.kind == "read" or data.tool_call.kind == "search"
+      for _, option in ipairs(data.options) do
+        if option.kind == (allowed and "allow_once" or "reject_once") then
+          return data.respond(option.id)
+        end
+      end
+      data.respond(nil)
+    end,
+  },
+}
+```
+
+## Request fields
+
+| Field | |
+| --- | --- |
+| `data.tool_call` | The tool call the agent wants to make, with `id`, `title`, and `kind` |
+| `data.options` | The answers the agent offers, each with `id`, `name`, and `kind` |
+| `data.respond(option_id)` | Answers with one option's `id`. `data.respond(nil)` cancels |
+
+Tool kinds are ACP's: `read`, `edit`, `delete`, `move`, `search`, `execute`, `think`, `fetch`, and `other`.
+
+Option kinds are `allow_once`, `allow_always`, `reject_once`, and `reject_always`.
+
+## MCP server tools
+
+A user can give your plugin [MCP servers](/configure/mcp-servers). They list the tools they trust in `allowed_tools`, and those never reach your handler. A call to any other tool does, with an HTTP adapter or an ACP agent.
+
+OpenCode doesn't say which server a tool belongs to, so when it asks, the request reaches your handler even for a tool in `allowed_tools`.
+
+`sdk.permissions.allow({ "read", "search" })` rejects these calls, as their kind is `other`, or `execute` on Codex. Don't allow those kinds to let them through, as an agent uses them for its own tools too. [Ask the user](#ask-the-user) instead.
+
+## Rules
+
+- Every path through the handler calls `data.respond()`. The agent waits until it does, so a handler that never responds leaves the reply hanging
+- Without a permission handler, the SDK picks the agent's reject option, or cancels the request when the agent offers none. It does the same when your handler throws before it answers
+
+## Ask the user
+
+The handler doesn't have to answer straight away. It can ask the user and respond later:
+
+```lua
+permission = function(data)
+  vim.ui.select(data.options, {
+    prompt = data.tool_call.title,
+    format_item = function(option)
+      return option.name
+    end,
+  }, function(option)
+    data.respond(option and option.id)
+  end)
+end
+```
+
+Closing the picker without a choice passes `nil`, which cancels.

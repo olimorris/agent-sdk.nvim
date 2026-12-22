@@ -1,0 +1,438 @@
+---
+title: "Set up a provider or agent"
+sidebarTitle: "Providers and agents"
+description: "Copy-ready AgentSDK setups for Anthropic, Claude Code, Codex, Gemini, Gemini CLI, GitHub Copilot, Ollama, OpenAI Chat Completions and Responses, OpenCode, OpenRouter, OpenAI-compatible providers, and any other ACP agent."
+keywords: ["acp", "anthropic", "api key", "claude code", "claude-agent-acp", "codex", "codex-acp", "copilot", "deepseek", "gemini", "gemini cli", "github copilot", "google", "ollama", "openai", "opencode", "openrouter", "responses", "setup"]
+---
+
+Copy the setup for your provider or agent into `require("agentsdk").setup({ adapters = { ... } })`. They all take the same shape:
+
+- **`env`** holds [credentials](/configure/credentials)
+- **`parameters`** holds everything else, like the model, how hard it thinks, or any setting the provider or agent accepts. See [Parameters](/configure/parameters) for how each key reaches each provider
+
+You can hand this page to your coding agent to set it up for you.
+
+## Anthropic
+
+Calls Anthropic's [Messages API](https://platform.claude.com/docs/en/api/messages). Reads your key from `ANTHROPIC_API_KEY`, so if that's set, `anthropic = "anthropic"` is enough:
+
+```lua
+anthropic = {
+  base = "anthropic",
+  env = { api_key = "cmd:op read op://Private/Anthropic_API/credential --no-newline" },
+  parameters = {
+    max_tokens = 32000,
+    model = "claude-opus-5-5",
+    thought_level = "high",
+  },
+},
+```
+
+Without a `model`, it uses `claude-sonnet-5`. Opus 5.5 always thinks, so don't set `thinking = { type = "disabled" }` for it.
+
+## Claude Code
+
+Runs Claude Code through [claude-agent-acp](https://github.com/agentclientprotocol/claude-agent-acp). First install it:
+
+```sh
+npm install -g @agentclientprotocol/claude-agent-acp
+```
+
+Check that Neovim can find it with `:echo exepath("claude-agent-acp")`. An empty result means it isn't on Neovim's `PATH`, so give its full path in `commands.default`.
+
+Then add it, signed in one of three ways:
+
+```lua
+-- 1. Your Claude Code login: if you've run `claude` on this machine and signed in
+claude_code = {
+  base = "acp",
+  commands = { default = { "claude-agent-acp" } },
+},
+
+-- 2. A subscription token, from `claude setup-token`
+claude_code = {
+  base = "acp",
+  commands = { default = { "claude-agent-acp" } },
+  env = { CLAUDE_CODE_OAUTH_TOKEN = "cmd:op read op://Private/Claude_Code/token --no-newline" },
+},
+
+-- 3. An Anthropic API key, billed to the API instead of your subscription
+claude_code = {
+  base = "acp",
+  commands = { default = { "claude-agent-acp" } },
+  env = { ANTHROPIC_API_KEY = "cmd:op read op://Private/Anthropic_API/credential --no-newline" },
+},
+```
+
+Pick Claude Code's options in `parameters`:
+
+```lua
+parameters = {
+  mode = "plan", -- default, acceptEdits, plan, auto or bypassPermissions
+  model = "opus", -- default, opus, sonnet, fable or haiku
+  thought_level = "high", -- default, low, medium, high, xhigh or max
+},
+```
+
+Claude Code decides these values, so they change with its version. A value it doesn't offer ends the prompt in an error that lists the ones it does.
+
+Claude Code reads files, writes files, and runs commands itself, behind permission requests that the plugin answers. It works from disk, so it doesn't see unsaved changes unless the plugin supplies [file handlers](/reference/files).
+
+## Codex
+
+Runs OpenAI's Codex through [codex-acp](https://github.com/agentclientprotocol/codex-acp). First install it:
+
+```sh
+npm install -g @agentclientprotocol/codex-acp
+```
+
+It bundles its own copy of Codex, so you don't need the `codex` CLI too. Check that Neovim can find it with `:echo exepath("codex-acp")`. An empty result means it isn't on Neovim's `PATH`, so give its full path in `commands.default`.
+
+Then add it, signed in one of three ways:
+
+```lua
+-- 1. Your Codex login: if you've signed in to Codex on this machine
+codex = {
+  base = "acp",
+  commands = { default = { "codex-acp" } },
+},
+
+-- 2. An OpenAI API key. Codex also reads OPENAI_API_KEY, but CODEX_API_KEY wins
+codex = {
+  base = "acp",
+  commands = { default = { "codex-acp" } },
+  defaults = { auth_method = "api-key" },
+  env = { CODEX_API_KEY = "cmd:op read op://Private/OpenAI_API/credential --no-newline" },
+},
+
+-- 3. Your ChatGPT plan, signed in through your browser on the first prompt
+codex = {
+  base = "acp",
+  commands = { default = { "codex-acp" } },
+  defaults = { auth_method = "chat-gpt", timeout = 300000 },
+},
+```
+
+The `chat-gpt` sign-in opens a page in your browser and waits until you finish, so give it a longer `timeout`. It needs a browser on the machine running Neovim. Over SSH, sign in to Codex on that machine first, then use option 1.
+
+Pick Codex's options in `parameters`:
+
+```lua
+parameters = {
+  mode = "workspace-write", -- read-only, workspace-write, agent or agent-full-access
+  model = "gpt-5.5", -- the models your account offers
+  thought_level = "high", -- the reasoning efforts the model offers
+  collaboration_mode = "plan", -- default or plan
+  speed = "fast", -- off, fast or ultrafast, where your plan and the model offer them
+},
+```
+
+Codex decides these values, so they change with its version and your account. A value it doesn't offer ends the prompt in an error that lists the ones it does. `mode` sets what Codex may do without asking:
+
+- **`read-only`** asks before editing files or using the network
+- **`workspace-write`** edits the project, and asks before writing outside it or using the network
+- **`agent`** asks only for actions Codex flags as unsafe
+- **`agent-full-access`** never asks
+
+Codex reads files, writes files, and runs commands itself, inside its sandbox and behind permission requests that the plugin answers. It works from disk, so it doesn't see unsaved changes unless the plugin supplies [file handlers](/reference/files).
+
+## Gemini
+
+Calls Google's [Interactions API](https://aistudio.google.com/docs/interactions-overview). Reads your key from `GEMINI_API_KEY`, so if that's set, `gemini = "gemini"` is enough:
+
+```lua
+gemini = {
+  base = "gemini",
+  env = { api_key = "cmd:op read op://Private/Gemini_API/credential --no-newline" },
+  parameters = {
+    model = "gemini-3.5-flash",
+    thought_level = "low",
+  },
+},
+```
+
+Without a `model`, it uses `gemini-3.1-pro-preview`. `thought_level` sets Gemini's thinking level, and each model takes its own set of levels. A model that thinks sends summaries of its thoughts as reasoning. Set `generation_config = { thinking_summaries = "none" }` in `parameters` to turn them off.
+
+To run Gemini as an agent that edits your files, see [Gemini CLI](#gemini-cli).
+
+## Gemini CLI
+
+Runs [Gemini CLI](https://github.com/google-gemini/gemini-cli) in its [ACP mode](https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/acp-mode.md). First install it:
+
+```sh
+npm install -g @google/gemini-cli
+```
+
+Check that Neovim can find it with `:echo exepath("gemini")`. An empty result means it isn't on Neovim's `PATH`, so give its full path in `commands.default`. Versions before `--acp` was added take `--experimental-acp` instead.
+
+Then add it, signed in one of three ways:
+
+```lua
+-- 1. Your Google login: if you've run `gemini` on this machine and signed in with Google
+gemini_cli = {
+  base = "acp",
+  commands = { default = { "gemini", "--acp" } },
+  defaults = { auth_method = "oauth-personal" },
+},
+
+-- 2. A Gemini API key
+gemini_cli = {
+  base = "acp",
+  commands = { default = { "gemini", "--acp" } },
+  defaults = { auth_method = "gemini-api-key" },
+  env = { GEMINI_API_KEY = "cmd:op read op://Private/Gemini_API/credential --no-newline" },
+},
+
+-- 3. Vertex AI, with your gcloud credentials
+gemini_cli = {
+  base = "acp",
+  commands = { default = { "gemini", "--acp" } },
+  defaults = { auth_method = "vertex-ai" },
+  env = { GOOGLE_CLOUD_PROJECT = "my-project", GOOGLE_CLOUD_LOCATION = "us-central1" },
+},
+```
+
+For Vertex AI with an API key, set `GOOGLE_API_KEY` in `env` instead of the project and location.
+
+Always set `defaults.auth_method`. Without it, Gemini CLI uses the method saved in its `settings.json`, or an API key if none is saved, so a Google login can fail with `Gemini API key is missing or not configured`. Gemini CLI saves the method you pick to its `settings.json`, so the `gemini` command uses it too. Switching from a Google login to another method signs you out of Google.
+
+Gemini CLI doesn't offer its options in a form `parameters` can set, so leave `parameters` out. Setting it ends the prompt in an error. Pass Gemini CLI's own flags in `commands.default` instead:
+
+```lua
+commands = { default = { "gemini", "--acp", "--model", "gemini-2.5-pro", "--approval-mode", "auto_edit" } },
+```
+
+`--approval-mode` takes `default`, `auto_edit`, or `yolo`. Gemini CLI also reads both from its `settings.json`.
+
+Gemini CLI reads files, writes files, and runs commands itself, behind permission requests that the plugin answers. It works from disk, so it doesn't see unsaved changes unless the plugin supplies [file handlers](/reference/files).
+
+## GitHub Copilot
+
+Chats through your [GitHub Copilot](https://github.com/features/copilot) subscription, with no API key in your config. First sign in to Copilot with [copilot.vim](https://github.com/github/copilot.vim) (`:Copilot setup`) or [copilot.lua](https://github.com/zbirenbaum/copilot.lua) (`:Copilot auth`). It reads the token they save under `~/.config/github-copilot`, or `$XDG_CONFIG_HOME/github-copilot` if that's set. In a GitHub Codespace it uses `GITHUB_TOKEN` instead.
+
+Copilot needs more than config, like exchanging your GitHub token for a Copilot one, so the SDK ships it as an extension of `openai`. Add it:
+
+```lua
+copilot = require("agentsdk.extensions.copilot"),
+```
+
+Without a `model`, it uses `auto`, which lets GitHub pick the model for each request. To choose one yourself, extend it and set the model's ID:
+
+```lua
+copilot = {
+  base = require("agentsdk.extensions.copilot"),
+  parameters = { model = "gpt-4.1" },
+},
+```
+
+On a session's first prompt it asks Copilot which models your plan offers, and lists those with `auto`. A model's entry says whether it takes Chat Completions or Responses, and whether it can stream, call tools, and take images. Each request goes in the model's format, and leaves out what the model can't do.
+
+If you aren't signed in, the first prompt ends in an error that says no Copilot token was found. If you've used up your plan's quota, the prompt ends in the error `Your Copilot quota has been exceeded for this conversation`.
+
+## Ollama
+
+Calls [Ollama](https://ollama.com), which runs models on your own machine. It accepts OpenAI's Chat Completions format, so it extends `openai`:
+
+```lua
+ollama = {
+  base = "openai",
+  url = "http://localhost:11434/v1/chat/completions",
+  env = { api_key = "ollama" },
+  models = {},
+  parameters = { model = "llama3.2" },
+},
+```
+
+- **`url`** points at Ollama on this machine. For Ollama on another machine, put its host in place of `localhost`, like `http://gpu-box:11434/v1/chat/completions`. The adapter doesn't read `OLLAMA_HOST`
+- **`env.api_key`** is a placeholder. Ollama ignores it, and it stops the adapter sending your `OPENAI_API_KEY` to Ollama
+- **`models = {}`** starts with no models. On a session's first prompt the adapter asks Ollama for the models you've pulled, and lists those
+- **`parameters.model`** is the model to chat with. Use one you've pulled, as `ollama list` shows it
+
+## OpenAI
+
+Calls OpenAI's [Chat Completions API](https://platform.openai.com/docs/api-reference/chat). Reads your key from `OPENAI_API_KEY`, so if that's set, `openai = "openai"` is enough:
+
+```lua
+openai = {
+  base = "openai",
+  env = { api_key = "cmd:op read op://Private/OpenAI_API/credential --no-newline" },
+  parameters = {
+    model = "gpt-5.5",
+    thought_level = "high",
+  },
+},
+```
+
+Without a `model`, it uses `gpt-4.1`. On a session's first prompt it asks OpenAI which models your key can use, and lists those. Until then, or if that fails, it lists the models it ships with.
+
+## OpenAI Responses
+
+Calls OpenAI's [Responses API](https://platform.openai.com/docs/api-reference/responses) instead of Chat Completions. Reads your key from `OPENAI_API_KEY` too, so `openai_responses = "openai_responses"` is enough:
+
+```lua
+openai_responses = {
+  base = "openai_responses",
+  env = { api_key = "cmd:op read op://Private/OpenAI_API/credential --no-newline" },
+  parameters = {
+    model = "gpt-5.5",
+    thought_level = "high",
+  },
+},
+```
+
+Without a `model`, it uses `gpt-5.6-luna`. It sends `store = false`, so OpenAI keeps nothing between requests. For a model that can reason, it asks for a reasoning summary, which arrives as `reasoning` events, and for the encrypted reasoning, which it sends back with the next request.
+
+## OpenCode
+
+Runs [OpenCode](https://opencode.ai) in its [ACP mode](https://opencode.ai/docs/acp/). First install it:
+
+```sh
+npm install -g opencode-ai
+```
+
+Check that Neovim can find it with `:echo exepath("opencode")`. An empty result means it isn't on Neovim's `PATH`, so give its full path in `commands.default`.
+
+Then add it, signed in one of two ways:
+
+```lua
+-- 1. Your OpenCode logins: every provider you've added with `opencode auth login`
+opencode = {
+  base = "acp",
+  commands = { default = { "opencode", "acp" } },
+  env = { OPENCODE_PERMISSION = '{"edit":"ask","bash":"ask"}' },
+},
+
+-- 2. A provider's API key, in the variable that provider uses
+opencode = {
+  base = "acp",
+  commands = { default = { "opencode", "acp" } },
+  env = {
+    ANTHROPIC_API_KEY = "cmd:op read op://Private/Anthropic_API/credential --no-newline",
+    OPENCODE_PERMISSION = '{"edit":"ask","bash":"ask"}',
+  },
+},
+```
+
+With neither, OpenCode still starts, and offers its free models.
+
+<Warning>
+OpenCode edits your project's files and runs commands without asking unless you tell it to ask. Without `OPENCODE_PERMISSION`, or the same `permission` settings in your `opencode.json`, a plugin that only allows reading can't stop it. See [OpenCode's permissions](https://opencode.ai/v1/docs/permissions/).
+</Warning>
+
+Pick OpenCode's options in `parameters`:
+
+```lua
+parameters = {
+  mode = "plan", -- build or plan
+  model = "anthropic/claude-opus-5-5", -- as `opencode models` lists it
+  thought_level = "high", -- the levels the model offers, or default
+},
+```
+
+OpenCode decides these values, so they change with its version and the providers you've signed in to. A value it doesn't offer ends the prompt in an error that lists the ones it does. `build` can edit files. `plan` can't, but it can still run commands that your permissions allow.
+
+OpenCode reads files, writes files, and runs commands itself. It works from disk and doesn't use a plugin's `read_file` handler, so it never sees unsaved changes.
+
+## OpenRouter
+
+Calls [OpenRouter](https://openrouter.ai), which serves models from many providers. It accepts OpenAI's Chat Completions format, so it extends `openai`:
+
+```lua
+openrouter = {
+  base = "openai",
+  url = "https://openrouter.ai/api/v1/chat/completions",
+  env = { api_key = "OPENROUTER_API_KEY" },
+  models = {
+    ["openai/gpt-5.4-mini"] = {},
+    ["anthropic/claude-sonnet-5"] = {},
+    ["google/gemini-3.5-flash"] = {},
+  },
+  parameters = {
+    model = "openai/gpt-5.4-mini",
+    models = { "anthropic/claude-sonnet-5", "google/gemini-3.5-flash" },
+    provider = { sort = "throughput", allow_fallbacks = true },
+  },
+  handlers = {
+    request = {
+      build_body = function(self, args)
+        return { session_id = args.payload.session_id }
+      end,
+    },
+  },
+},
+```
+
+- **`models`** lists the [model IDs](https://openrouter.ai/models) to offer, as `vendor/model`. OpenRouter serves hundreds, so list the ones you use
+- **`parameters.models`** are [fallback models](https://openrouter.ai/docs/guides/routing/model-fallbacks). If `model` is down, rate-limited, or refuses the request, OpenRouter tries these in order
+- **`parameters.provider`** sets [provider routing](https://openrouter.ai/docs/features/provider-routing): which providers serve the model, and in what order. `sort = "throughput"` picks the fastest. Leave it out to let OpenRouter balance on price and uptime
+- **`build_body`** sends a [session ID](https://openrouter.ai/docs/guides/best-practices/prompt-caching). OpenRouter keeps a session's requests on the same provider, which helps its prompt cache, and groups them in the Sessions view of its logs. The ID is the same for every prompt in one session and different for each new session
+
+Every key in `parameters` that the adapter doesn't translate reaches OpenRouter as it is, so any other [request field](https://openrouter.ai/docs/api-reference/parameters) goes there too.
+
+## Other providers
+
+A provider that accepts OpenAI's Chat Completions format extends `openai` with its URL, key, and models:
+
+```lua
+deepseek = {
+  base = "openai",
+  url = "https://api.deepseek.com/chat/completions",
+  env = { api_key = "DEEPSEEK_API_KEY" },
+  models = {
+    ["deepseek-v4-flash"] = {},
+    ["deepseek-v4-pro"] = { opts = { can_reason = true } },
+  },
+  parameters = { model = "deepseek-v4-flash" },
+},
+```
+
+Setting `models` gives the adapter exactly that list. Leave it out and the adapter asks the provider instead, at its `/models` endpoint, here `https://api.deepseek.com/models`. See [Models](/configure/adapters#models).
+
+When a provider's format differs from OpenAI's, override a handler. See [Write an adapter](/configure/custom-adapters#override-a-handler).
+
+## Other ACP agents
+
+Any agent that speaks [ACP](https://agentclientprotocol.com) extends `acp` with the command that starts it:
+
+```lua
+codex = {
+  base = "acp",
+  commands = { default = { "codex-acp" } },
+  defaults = {
+    auth_method = "api-key",
+    mcpServers = {
+      { name = "github", command = "github-mcp-server", args = { "stdio" }, env = {} },
+    },
+    timeout = 30000,
+  },
+  env = { OPENAI_API_KEY = "cmd:op read op://Private/OpenAI_API/credential --no-newline" },
+},
+```
+
+An agent signs in one of three ways:
+
+- **It's already signed in on this machine.** Leave `env` and `defaults.auth_method` out
+- **It reads a credential from its environment.** Put it in `env`. A variable that isn't set isn't passed on
+- **It asks the editor to pick a sign-in method.** Set `defaults.auth_method` to one the agent offers
+
+If it can't sign in, the first prompt ends in an error that lists the agent's methods:
+
+```text
+AgentSDK: the agent couldn't start a session: Authentication required. If the agent needs signing in, give it a credential in env or set defaults.auth_method to one of: api-key, chat-gpt
+```
+
+`defaults.mcpServers` gives the agent an MCP server in every plugin, in [ACP's format](https://agentclientprotocol.com/protocol/session-setup#mcp-servers). To choose which plugins get a server, or to use it with an HTTP adapter, see [MCP servers](/configure/mcp-servers). `defaults.timeout` is how long to wait for the agent to answer, in milliseconds, and defaults to `20000`.
+
+## Troubleshooting
+
+If an agent doesn't start, the first prompt ends in one of these errors:
+
+| Error | Fix |
+| --- | --- |
+| `has no command to start its agent` | Set `commands.default` |
+| `couldn't start claude-agent-acp: ENOENT` | The command isn't installed or isn't on Neovim's `PATH`. Install it, or give its full path |
+| `the agent couldn't start a session` | Usually the agent isn't signed in. See the sign-in options above |
+| `the agent doesn't offer the auth method ...` | Set `defaults.auth_method` to a method from the error's list |
+| `isn't one of the agent's ... options` | Use a value from the error's list in `parameters` |
+
+See [Errors](/reference/errors#acp-agents) for the rest.

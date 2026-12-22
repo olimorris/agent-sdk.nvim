@@ -1,0 +1,257 @@
+local agentsdk = require("agentsdk")
+local sdk = agentsdk.use({ plugin = "tests" })
+local fake_http = dofile("tests/fake_http.lua")
+
+local eq = MiniTest.expect.equality
+
+local fake
+
+local function stub(name)
+  return fake_http.read("tests/stubs/" .. name)
+end
+
+local function anthropic(overrides)
+  return vim.tbl_deep_extend(
+    "force",
+    { base = "anthropic", env = { api_key = "cmd:printf dummy-key" } },
+    overrides or {}
+  )
+end
+
+local function make(on, adapter)
+  agentsdk.setup({ adapters = { anthropic = adapter or anthropic() } })
+  return sdk.session({ adapter = sdk.adapter("anthropic"), on = on })
+end
+
+local function errors()
+  local seen = {}
+  return seen, {
+    error = function(event)
+      seen[#seen + 1] = event
+    end,
+  }
+end
+
+local T = MiniTest.new_set({
+  hooks = {
+    pre_case = function()
+      fake = fake_http.install()
+    end,
+    post_case = function()
+      fake.restore()
+    end,
+  },
+})
+
+T["the key from the user's cmd: reaches the headers, not the command line"] = function()
+  fake.on_call = function(call)
+    fake_http.deliver(call, stub("anthropic_text.txt"))
+  end
+  make():prompt({ content = "hi" }):wait(1000)
+
+  local call = fake.calls[1]
+  eq(call.headers_text:find("x-api-key: dummy-key", 1, true) ~= nil, true)
+  eq(vim.tbl_contains(call.opts.raw, "dummy-key"), false)
+  eq(call.opts.url, "https://api.anthropic.com/v1/messages")
+end
+
+T["the body and headers files are deleted once the request ends"] = function()
+  fake.on_call = function(call)
+    fake_http.deliver(call, stub("anthropic_text.txt"))
+  end
+  make():prompt({ content = "hi" }):wait(1000)
+  vim.wait(50)
+
+  eq(vim.uv.fs_stat(fake.calls[1].body_path), nil)
+  eq(vim.uv.fs_stat(fake.calls[1].headers_file), nil)
+end
+
+T["an HTTP error body becomes one error with the provider's message"] = function()
+  fake.on_call = function(call)
+    fake_http.deliver(
+      call,
+      '{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}',
+      401
+    )
+  end
+  local seen, on = errors()
+  local _, err = make(on):prompt({ content = "hi" }):wait(1000)
+  vim.wait(50)
+
+  eq(err.message, "authentication_error: invalid x-api-key")
+  eq(#seen, 1)
+end
+
+T["a curl failure becomes one error with stderr"] = function()
+  fake.on_call = function(call)
+    fake_http.fail(call, "Could not resolve host: api.anthropic.com")
+  end
+  local seen, on = errors()
+  local _, err = make(on):prompt({ content = "hi" }):wait(1000)
+  vim.wait(50)
+
+  eq(err.message, "Could not resolve host: api.anthropic.com")
+  eq(#seen, 1)
+end
+
+T["a failing cmd: ends the prompt in an error naming the command"] = function()
+  local session = make(nil, anthropic({ env = { api_key = "cmd:echo locked >&2; exit 1" } }))
+  local _, err = session:prompt({ content = "hi" }):wait(1000)
+
+  eq(err.message, "AgentSDK: the command `echo locked >&2; exit 1` failed: locked")
+  eq(#fake.calls, 0)
+end
+
+T["stopping a reply shuts the request down and ignores later output"] = function()
+  local texts = {}
+  local task
+  fake.on_call = function(call)
+    call.opts.stream('data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"a"}}')
+    task:close()
+    call.opts.stream('data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"b"}}')
+  end
+  task = make({
+    text = function(event)
+      texts[#texts + 1] = event.text
+    end,
+  }):prompt({ content = "hi" })
+  task:pwait(1000)
+  vim.wait(50)
+
+  eq(texts, { "a" })
+  eq(fake.calls[1].job.killed, true)
+end
+
+T["closing the session stops a running request"] = function()
+  local session = make()
+  local task = session:prompt({ content = "hi" })
+  vim.wait(1000, function()
+    return #fake.calls == 1
+  end)
+  session:close()
+  task:pwait(1000)
+
+  eq(fake.calls[1].job.killed, true)
+end
+
+T["stream = false sends one request and reads the whole body"] = function()
+  fake.on_call = function(call)
+    fake_http.deliver(
+      call,
+      '{"type":"message","role":"assistant","content":[{"type":"text","text":"Hi"}],"usage":{"input_tokens":3,"output_tokens":1}}'
+    )
+  end
+  local reply = make():prompt({ content = "hi", stream = false }):wait(1000)
+
+  eq(fake.calls[1].body.stream, nil)
+  eq(fake.calls[1].opts.stream, nil)
+  eq(reply.text, "Hi")
+  eq(reply.usage, { input_tokens = 3, output_tokens = 1 })
+end
+
+---Run the real curl module, with `output` arriving in small, uneven chunks
+local function curl_prints(output)
+  fake.on_call = function(call)
+    local system = vim.system
+    vim.system = function(_, opts, on_exit)
+      vim.schedule(function()
+        for i = 1, #output, 7 do
+          opts.stdout(nil, output:sub(i, i + 6))
+        end
+        opts.stdout(nil, nil)
+        on_exit({ code = 0, signal = 0, stderr = "" })
+      end)
+      return { kill = function() end }
+    end
+    local ok, err = pcall(require("agentsdk.utils.curl").post, call.opts)
+    vim.system = system
+    assert(ok, err)
+  end
+end
+
+local OK = "HTTP/2 200 \r\ncontent-type: text/event-stream\r\n\r\n"
+-- With no final newline, so the next attempt's status line follows on the same line
+local RATE_LIMITED =
+  'HTTP/2 429 \r\nretry-after: 1\r\n\r\n{"type":"error","error":{"type":"rate_limit_error","message":"slow down"}}'
+local TEXT_REPLY =
+  '{"type":"message","role":"assistant","content":[{"type":"text","text":"Hi"}],"usage":{"input_tokens":3,"output_tokens":1}}'
+
+T["a streamed line split across curl's output chunks is read whole"] = function()
+  curl_prints(OK .. stub("anthropic_text.txt"))
+  local texts = {}
+  local reply = make({
+      text = function(event)
+        texts[#texts + 1] = event.text
+      end,
+    })
+    :prompt({ content = "hi" })
+    :wait(1000)
+
+  eq(texts, { "Hello", ", world" })
+  eq(reply.text, "Hello, world")
+end
+
+T["a retry that succeeds gives only its own reply"] = MiniTest.new_set({
+  parametrize = { { true, stub("anthropic_text.txt"), "Hello, world" }, { false, TEXT_REPLY, "Hi" } },
+}, {
+  function(stream, body, text)
+    curl_prints(RATE_LIMITED .. RATE_LIMITED .. "\n" .. OK .. body)
+    local seen, on = errors()
+    local reply = make(on):prompt({ content = "hi", stream = stream }):wait(1000)
+
+    eq(seen, {})
+    eq(reply.text, text)
+  end,
+})
+
+T["a request that fails every retry ends in the last attempt's error"] = MiniTest.new_set({
+  parametrize = { { true }, { false } },
+}, {
+  function(stream)
+    -- With a final newline, as OpenAI sends
+    curl_prints(RATE_LIMITED .. "\n" .. RATE_LIMITED:gsub("slow down", "still too fast") .. "\n")
+    local seen, on = errors()
+    local _, err = make(on):prompt({ content = "hi", stream = stream }):wait(1000)
+    vim.wait(50)
+
+    eq(err.message, "rate_limit_error: still too fast")
+    eq(#seen, 1)
+  end,
+})
+
+-- Hands the request the client built to the real curl module, with vim.system stubbed, and returns curl's args
+local function curl_args(http)
+  agentsdk.setup({ http = http, adapters = { anthropic = anthropic() } })
+  local args
+  fake.on_call = function(call)
+    local system = vim.system
+    vim.system = function()
+      error("stubbed")
+    end
+    local ok, job = pcall(require("agentsdk.utils.curl").post, call.opts)
+    vim.system = system
+    args = ok and job.args or job
+  end
+  sdk.session({ adapter = sdk.adapter("anthropic") }):prompt({ content = "hi" }):wait(1000)
+  return args
+end
+
+local function flag_value(args, flag)
+  for i, arg in ipairs(args) do
+    if arg == flag then
+      return args[i + 1]
+    end
+  end
+end
+
+T["http.proxy sends every request through the proxy"] = function()
+  eq(flag_value(curl_args({ proxy = "http://host:8080" }), "--proxy"), "http://host:8080")
+  eq(vim.tbl_contains(curl_args(), "--proxy"), false)
+end
+
+T["http.allow_insecure skips certificate checks, and is off by default"] = function()
+  eq(vim.tbl_contains(curl_args({ allow_insecure = true }), "--insecure"), true)
+  eq(vim.tbl_contains(curl_args(), "--insecure"), false)
+end
+
+return T

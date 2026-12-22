@@ -1,0 +1,257 @@
+---
+title: "Build a spelling fixer with a tool"
+sidebarTitle: "Build a spelling fixer"
+description: "Build a Neovim spelling fixer on AgentSDK in 72 lines of Lua: define a tool that edits the user's buffer, answer each tool call, and wait for the reply."
+keywords: ["walkthrough", "plugin", "tool", "tool call", "spelling", "edit", "buffer", "ask"]
+---
+
+This page builds a spelling fixer in **72 lines of Lua**.
+
+A spellchecker knows that `recieve` is wrong. It doesn't know that "over their" should be "over there", as both are real words. A model does, but it can't change the user's buffer by itself.
+
+A [tool](/concepts#tool-calls) lets it. Your plugin describes something it can do, and the model asks for it when it needs to. This plugin gives it one tool, `fix_spelling`.
+
+The user runs `:FixSpell`, and the mistakes in the current buffer are corrected in place:
+
+```diff
+- I recieve letters over their.
++ I receive letters over there.
+```
+
+New to LLMs and agents? Read [Core concepts](/concepts) first. To try the plugin yourself, you need an adapter in your own config. See [Installation](/installation#set-up-an-adapter).
+
+## Build the plugin
+
+Everything goes in one file, `lua/your_plugin.lua`.
+
+<Steps>
+  <Step title="Describe the tool">
+    A model only knows about a tool from its description, so say what it does and what each argument means:
+
+    ```lua
+    local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
+
+    local M = {}
+
+    local fix_spelling = {
+      name = "fix_spelling",
+      description = "Replace a misspelled word in the user's buffer",
+      parameters = {
+        type = "object",
+        properties = {
+          line = { type = "integer", description = "The number of the line the word is on" },
+          wrong = { type = "string", description = "The word as it's spelled now" },
+          right = { type = "string", description = "The correct spelling" },
+        },
+        required = { "line", "wrong", "right" },
+      },
+    }
+    ```
+
+    `parameters` is a [JSON Schema](https://json-schema.org/understanding-json-schema). This one asks for a line number, the wrong word, and the right one. Small arguments like these are quicker to write than the whole corrected text, and the tool can't change anything but that word.
+  </Step>
+  <Step title="Fix a word in the buffer">
+    This is the work behind the tool. It finds the word on the line and replaces it:
+
+    ```lua
+    local function fix(buf, args)
+      local word = vim.regex([[\C\V\<]] .. vim.fn.escape(args.wrong, "\\") .. [[\>]])
+      local from, to = word:match_line(buf, args.line - 1)
+      if from then
+        vim.api.nvim_buf_set_text(buf, args.line - 1, from, args.line - 1, to, { args.right })
+      end
+      return from ~= nil
+    end
+    ```
+
+    The pattern matches whole words only, so fixing `teh` leaves "Tehran" alone. `fix` returns `false` when the word isn't there, as a model can get a line number wrong.
+  </Step>
+  <Step title="Answer the tool calls">
+    `:FixSpell` starts a [session](/reference/sessions) with the tool in `tools`. Each time the model calls it, the `tool_call` handler runs:
+
+    ```lua
+    local function fix_spell(name)
+      local buf = vim.api.nvim_get_current_buf()
+      local adapter = assert(sdk.adapter(name))
+      local session = sdk.session({
+        adapter = adapter,
+        system_prompt = "Fix every spelling mistake in the user's text. Call fix_spelling once for each one.",
+        tools = { fix_spelling },
+        on = {
+          request = {
+            tool_call = function(data)
+              if not data.needs_result then
+                return
+              elseif fix(buf, data.arguments) then
+                data.respond("Fixed")
+              else
+                data.fail("That word isn't on that line")
+              end
+            end,
+          },
+        },
+      })
+    ```
+
+    - `data.arguments` holds the `line`, `wrong`, and `right` the model chose
+    - `data.respond()` tells the model that the tool worked
+    - `data.fail()` tells it what went wrong, so it can try again
+    - `data.needs_result` is `false` when an agent runs one of its own tools. There's nothing to answer, so the handler ignores it
+
+    The model waits for every answer before it carries on.
+
+    There's no `permission` handler, so the SDK rejects anything an agent asks permission for. This plugin only needs its own tool.
+  </Step>
+  <Step title="Send the buffer">
+    The model needs line numbers to call the tool, so the plugin adds one to each line before it sends the text:
+
+    ```lua
+      local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+      for number, line in ipairs(lines) do
+        lines[number] = number .. ": " .. line
+      end
+
+      vim.async.run(function()
+        local _, err = session:ask({ content = table.concat(lines, "\n") })
+        session:close()
+        if err then
+          vim.notify(err.message, vim.log.levels.ERROR)
+        elseif not adapter.capabilities.tools then
+          vim.notify(name .. " can't use this plugin's tools", vim.log.levels.ERROR)
+        end
+      end)
+    end
+    ```
+
+    `session:ask()` sends the prompt and waits for the whole reply, including every tool call. It runs inside `vim.async.run()`, so the user can keep working while it waits.
+
+    The buffer is already fixed by then, so the plugin ignores the reply's text. It closes the session, then shows an error if the prompt failed or if the adapter [can't use tools](/reference/tool-calls#define-tools).
+  </Step>
+  <Step title="Add the command">
+    `setup()` takes the name of the user's adapter and creates `:FixSpell`:
+
+    ```lua
+    function M.setup(opts)
+      vim.api.nvim_create_user_command("FixSpell", function()
+        fix_spell(opts.adapter)
+      end, { desc = "Fix the spelling in the current buffer" })
+    end
+
+    return M
+    ```
+  </Step>
+</Steps>
+
+## The whole plugin
+
+<Accordion title="lua/your_plugin.lua">
+```lua
+local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
+
+local M = {}
+
+local fix_spelling = {
+  name = "fix_spelling",
+  description = "Replace a misspelled word in the user's buffer",
+  parameters = {
+    type = "object",
+    properties = {
+      line = { type = "integer", description = "The number of the line the word is on" },
+      wrong = { type = "string", description = "The word as it's spelled now" },
+      right = { type = "string", description = "The correct spelling" },
+    },
+    required = { "line", "wrong", "right" },
+  },
+}
+
+local function fix(buf, args)
+  local word = vim.regex([[\C\V\<]] .. vim.fn.escape(args.wrong, "\\") .. [[\>]])
+  local from, to = word:match_line(buf, args.line - 1)
+  if from then
+    vim.api.nvim_buf_set_text(buf, args.line - 1, from, args.line - 1, to, { args.right })
+  end
+  return from ~= nil
+end
+
+local function fix_spell(name)
+  local buf = vim.api.nvim_get_current_buf()
+  local adapter = assert(sdk.adapter(name))
+  local session = sdk.session({
+    adapter = adapter,
+    system_prompt = "Fix every spelling mistake in the user's text. Call fix_spelling once for each one.",
+    tools = { fix_spelling },
+    on = {
+      request = {
+        tool_call = function(data)
+          if not data.needs_result then
+            return
+          elseif fix(buf, data.arguments) then
+            data.respond("Fixed")
+          else
+            data.fail("That word isn't on that line")
+          end
+        end,
+      },
+    },
+  })
+
+  local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+  for number, line in ipairs(lines) do
+    lines[number] = number .. ": " .. line
+  end
+
+  vim.async.run(function()
+    local _, err = session:ask({ content = table.concat(lines, "\n") })
+    session:close()
+    if err then
+      vim.notify(err.message, vim.log.levels.ERROR)
+    elseif not adapter.capabilities.tools then
+      vim.notify(name .. " can't use this plugin's tools", vim.log.levels.ERROR)
+    end
+  end)
+end
+
+function M.setup(opts)
+  vim.api.nvim_create_user_command("FixSpell", function()
+    fix_spell(opts.adapter)
+  end, { desc = "Fix the spelling in the current buffer" })
+end
+
+return M
+```
+</Accordion>
+
+## Try it
+
+Set up your plugin in your config, after `agentsdk.setup()`:
+
+```lua
+require("your_plugin").setup({ adapter = "claude_code" })
+```
+
+1. Type `I recieve letters over their.` in a buffer
+2. Run `:FixSpell`, and watch both words change
+3. Press `u` to undo the fixes
+
+<Note>
+This works with any HTTP adapter that supports tools, and with Claude Code and Codex. Gemini CLI and OpenCode can't call a plugin's tools, so `:FixSpell` shows an error there.
+</Note>
+
+## What's left out
+
+To stay short, this plugin leaves out a few things yours may want:
+
+- **Editing during a fix:** if the user adds or removes lines while the model is working, its line numbers are out of date
+- **Progress:** nothing on screen shows that the model is working
+- **Large files:** the whole buffer goes in one prompt
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="Tool calls" icon="wrench" href="/reference/tool-calls">
+    Every field of a tool, and how agents differ.
+  </Card>
+  <Card title="Test your plugin" icon="flask-conical" href="/build/testing">
+    Script a tool call, with no network or API keys.
+  </Card>
+</Columns>

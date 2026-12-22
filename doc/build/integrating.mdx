@@ -1,0 +1,90 @@
+---
+title: "Integrate AgentSDK into a plugin"
+sidebarTitle: "Integration checklist"
+description: "A step-by-step checklist for building a Neovim plugin on AgentSDK, or moving an existing one onto it, written so you can hand it to your coding agent."
+keywords: ["integrate", "migrate", "checklist", "coding agent", "plugin"]
+---
+
+Build a new plugin on AgentSDK, or move an existing one onto it, one step at a time. Each step ends with a "done when" check. It's written so you can hand the page to your coding agent.
+
+Use only the API in the [reference](/reference/api). When the plugin needs something the reference doesn't cover, stop and say what's missing, rather than reaching into the SDK's internals. For a list of every docs page, see [`llms.txt`](https://agentsdk.olimorris.dev/llms.txt).
+
+<Steps>
+  <Step title="Map the conversations">
+    A **conversation** is one session's worth of back-and-forth with a model. It covers what starts it, where the reply is shown, what the user can do next, and what ends it. One float answering questions about a hunk is a conversation. A one-shot pass that parses a reply into data is another.
+
+    List every feature of the plugin that talks, or will talk, to a model. For each, write down its conversation:
+
+    - What starts it
+    - Where the reply goes, and whether it streams or must arrive whole (because the plugin parses it)
+    - Whether the user can ask a follow-up, or stop a reply
+    - What ends it
+    - Whether the user can [come back to it later](/reference/sessions#resume-a-past-session)
+
+    **Done when** every feature that talks to a model maps to a conversation with all five answered.
+  </Step>
+  <Step title="Set the version">
+    Get the SDK from `use()`, with the plugin's name and the AgentSDK version you're building it for:
+
+    ```lua
+    local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
+    ```
+
+    Never use `require("agentsdk")` without `use()`, or leave `version` out. Both work, but [an update can then break the plugin for its users](/installation#set-the-version).
+
+    **Done when** every file that uses the SDK gets it from `use()`, with the same version.
+  </Step>
+  <Step title="Add the user's config">
+    Add one `adapter` option to the plugin's setup. It takes the adapter's name as a string, or a table with a name and a model. Give it no default, as the user always picks the adapter:
+
+    ```lua
+    require("your_plugin").setup({ adapter = "claude" })
+    require("your_plugin").setup({ adapter = { name = "claude", model = "claude-opus-5" } })
+    ```
+
+    The name is the one the user gave the adapter in `agentsdk.setup()`. API keys, URLs, and adapter definitions live there, so your plugin's config holds only the name and the model. If conversations need different adapters, give each its own option with the same shape. In the plugin's README, show the user both forms and link to [Configure adapters](/configure/adapters).
+
+    `sdk.adapter()` takes only the name, so [unpack the table](/configure/adapters#let-the-user-pick-a-model) in your plugin.
+
+    If the model could use tools from the user's [MCP servers](/configure/mcp-servers), add an `mcp_servers` option too. It takes a list of names, which you pass to `sdk.session()` as `mcp_servers`. Leave it empty by default, unless the plugin can't work without a server.
+
+    **Done when** setup accepts both forms, and the plugin's config holds nothing about credentials or providers.
+  </Step>
+  <Step title="Start each conversation">
+    When a conversation starts:
+
+    1. Resolve the adapter with `sdk.adapter(name)`. If it returns `nil, err`, show `err` with `vim.notify` at `ERROR` and stop
+    2. If the user set a model, check it with `adapter:has_model(model)` and warn if it returns `false`. Pass it to `sdk.session()` as `model`
+    3. Turn off features the adapter can't support, using `adapter.capabilities`. `capabilities.reasoning` says whether the adapter can deliver reasoning, not whether the current model reasons. Leave tools on for an agent, as `capabilities.tools` is `false` until its first prompt
+    4. Start a session with `sdk.session()`, with the session's handlers in `on`, and the conversation's [tools](/reference/tool-calls) in `tools` if the model needs to call any
+
+    Resolve the adapter when the conversation starts, not in the plugin's setup. The user may call `agentsdk.setup()` after the plugin's.
+
+    Every session needs `text`, `done`, and `error` handlers. The `error` handler returns early when `data.cancelled` is `true`. Every session also needs a [permission policy](/reference/permissions), as any adapter the user picks can be an ACP agent.
+
+    **Done when** every conversation from step 1 starts this way, and every session has `text`, `done`, `error`, and `request.permission` handlers.
+  </Step>
+  <Step title="Send prompts">
+    - Send prompts with `session:prompt()`, or `session:ask()` inside a `vim.async` task when the code reads better top to bottom
+    - Use `stream = false` for conversations that parse the reply
+    - Keep the task `session:prompt()` returns, and close it from the conversation's stop action
+    - Send one prompt at a time per session. Disable the plugin's "send" action until `done` or `error` arrives
+
+    **Done when** every conversation from step 1 sends its prompts this way, and every one the user can stop is wired to close the task.
+  </Step>
+  <Step title="Close each conversation">
+    Call `session:close()` wherever a conversation ends: its window closes, its command finishes, or the plugin tears down.
+
+    **Done when** every `sdk.session()` call has a matching `session:close()` on every path that ends the conversation.
+  </Step>
+  <Step title="Test">
+    Write tests with the [test adapter](/reference/test-adapter), added through `agentsdk.setup()` as a user would. For each conversation, cover:
+
+    - A reply that streams and ends in `done`
+    - A reply that ends in `error`
+    - For each permission policy, one permission request the policy allows and one it rejects, checked through `scripted.responses`
+    - For each conversation with tools, that `scripted.requests[1].tools` holds them, and a scripted `tool_call` the plugin answers
+
+    **Done when** the tests pass with no network access and no API keys set.
+  </Step>
+</Steps>

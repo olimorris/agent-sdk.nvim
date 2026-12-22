@@ -1,0 +1,7 @@
+{"data":[
+{"id":"gpt-4.1","name":"GPT-4.1","vendor":"Azure OpenAI","model_picker_enabled":true,"capabilities":{"type":"chat","limits":{"max_context_window_tokens":128000,"max_output_tokens":16384},"supports":{"streaming":true,"tool_calls":true,"vision":true}},"supported_endpoints":["/chat/completions"]},
+{"id":"gpt-5-codex","name":"GPT-5 Codex","vendor":"OpenAI","model_picker_enabled":true,"capabilities":{"type":"chat","limits":{"max_context_window_tokens":400000},"supports":{"streaming":true,"tool_calls":true,"vision":true}},"supported_endpoints":["/responses"]},
+{"id":"gemini-3-pro","name":"Gemini 3 Pro","vendor":"Google","model_picker_enabled":true,"capabilities":{"type":"chat","supports":{"streaming":true,"tool_calls":true,"vision":true}},"supported_endpoints":["/chat/completions"]},
+{"id":"o1-mini","name":"o1 mini","vendor":"Azure OpenAI","model_picker_enabled":true,"capabilities":{"type":"chat","supports":{"streaming":true}},"supported_endpoints":["/chat/completions"]},
+{"id":"text-embedding-3-small","name":"Embedding V3 small","vendor":"Azure OpenAI","model_picker_enabled":false,"capabilities":{"type":"embeddings"}}
+]}
