@@ -30,7 +30,7 @@ Use only the API in the [reference](/reference/api). When the plugin needs somet
     local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
     ```
 
-    Never leave `version` out of a published plugin, as [an update can then break it](/installation#say-which-version-you-built-for).
+    Never use `require("agentsdk")` without `use()`, or leave `version` out. Both work, but [an update can then break the plugin for its users](/installation#say-which-version-you-built-for).
 
     **Done when** every file that uses the SDK gets it from `use()`, with the same version.
   </Step>

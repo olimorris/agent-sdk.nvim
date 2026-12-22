@@ -15,7 +15,7 @@ The SDK can't tell which version a plugin was written for unless the plugin says
 ## Decision
 
 - A plugin names its version with `require("agentsdk").use({ plugin = "name", version = "0.1" })`, which returns the API for that version
-- `require("agentsdk")` has the same functions, always at the latest version, for a plugin that skips `use()`. The docs show `use()` with a version in every example
+- `require("agentsdk")` has the same functions, always at the latest version, for a plugin that skips `use()`. The docs give `use()` with a version as best practice, in every example and in the prompt for coding agents
 - `version` is optional, and leaving it out means `"latest"`: the current API, with no check
 - `use()` raises when the declared version is newer than the installed SDK, and the message says to update it
 - A declared version older than `oldest` in `version.lua` gets the latest API. The user sees one warning per Neovim session that names the plugin
