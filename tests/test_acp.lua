@@ -125,21 +125,12 @@ T["streams text and reasoning, then done with usage"] = function()
   eq(reply.usage, { input_tokens = 10, output_tokens = 4 })
 end
 
--- What each agent sends for a prompt of 930 tokens, 900 of them read from the cache and 20 written to it
-T["usage counts cached tokens in input_tokens, as HTTP adapters do"] = MiniTest.new_set({
-  parametrize = {
-    -- Claude Code and Codex leave them out of inputTokens, but not out of totalTokens
-    { { inputTokens = 10, outputTokens = 4, cachedReadTokens = 900, cachedWriteTokens = 20, totalTokens = 934 } },
-    -- ACP's draft says to include them
-    { { inputTokens = 930, outputTokens = 4, cachedReadTokens = 900, cachedWriteTokens = 20, totalTokens = 934 } },
-    -- With no total, more cached tokens than input can only mean they were left out
-    { { inputTokens = 10, outputTokens = 4, cachedReadTokens = 900, cachedWriteTokens = 20 } },
-  },
-})
-
-T["usage counts cached tokens in input_tokens, as HTTP adapters do"]["whether or not the agent did"] = function(usage)
+T["usage uses the same field names as HTTP adapters"] = function()
   agent.on_prompt = function(message)
-    finish(message, { stopReason = "end_turn", usage = usage })
+    finish(message, {
+      stopReason = "end_turn",
+      usage = { inputTokens = 930, outputTokens = 4, cachedReadTokens = 900, cachedWriteTokens = 20, totalTokens = 934 },
+    })
   end
   local reply = make():prompt("hi"):wait(1000)
   eq(reply.usage, {
@@ -148,6 +139,27 @@ T["usage counts cached tokens in input_tokens, as HTTP adapters do"]["whether or
     cache_read_input_tokens = 900,
     cache_creation_input_tokens = 20,
   })
+end
+
+T["cached tokens an agent leaves out of its input count are added back"] = MiniTest.new_set({
+  parametrize = {
+    -- Claude Code and Codex leave them out of inputTokens, but not out of totalTokens
+    {
+      { inputTokens = 1000, outputTokens = 4, cachedReadTokens = 900, cachedWriteTokens = 20, totalTokens = 1924 },
+      1920,
+    },
+    -- With no total, more cached tokens than input can only mean they were left out
+    { { inputTokens = 10, outputTokens = 4, cachedReadTokens = 900, cachedWriteTokens = 20 }, 930 },
+  },
+})
+
+T["cached tokens an agent leaves out of its input count are added back"]["to input_tokens"] = function(usage, input)
+  agent.on_prompt = function(message)
+    finish(message, { stopReason = "end_turn", usage = usage })
+  end
+  local reply = make():prompt("hi"):wait(1000)
+  eq(reply.usage.input_tokens, input)
+  eq(reply.usage.output_tokens, 4)
 end
 
 T["null cached counts in usage are left out"] = function()
