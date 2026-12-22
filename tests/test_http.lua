@@ -55,7 +55,8 @@ T["the key from the user's cmd: reaches the headers, not the command line"] = fu
   eq(call.opts.url, "https://api.anthropic.com/v1/messages")
 end
 
-T["a key in the URL reaches the request, not the debug log"] = function()
+---Collect the log's entries until the test ends
+local function capture_log()
   local log = require("agentsdk.log")
   local format_func, level = log.format_func, vim.log.get_level(log)
   local entries = {}
@@ -68,7 +69,17 @@ T["a key in the URL reaches the request, not the debug log"] = function()
     vim.log.set_format_func(log, format_func)
     vim.log.set_level(log, level)
   end)
+  return entries
+end
 
+local function logged(entries, message)
+  return vim.tbl_filter(function(entry)
+    return entry[1] == message
+  end, entries)
+end
+
+T["a key in the URL reaches the request, not the debug log"] = function()
+  local entries = capture_log()
   local url = "https://example.com/v1/messages?key=${api_key}"
   agentsdk.setup({ adapters = { anthropic = anthropic({ url = url }) }, log_level = "debug" })
   fake.on_call = function(call)
@@ -78,12 +89,31 @@ T["a key in the URL reaches the request, not the debug log"] = function()
 
   eq(fake.calls[1].opts.url, "https://example.com/v1/messages?key=dummy-key")
   eq(vim.inspect(entries):find("dummy-key", 1, true), nil)
-  eq(
-    vim.tbl_filter(function(entry)
-      return entry[1] == "http request"
-    end, entries),
-    { { "http request", "anthropic", url } }
-  )
+  eq(logged(entries, "http request"), { { "http request", "anthropic", url } })
+end
+
+T["a key in the URL stays out of the debug log when the models are fetched"] = function()
+  local entries = capture_log()
+  local url = "https://example.com/${api_key}/v1/chat/completions"
+  agentsdk.setup({
+    adapters = { openai = { base = "openai", env = { api_key = "cmd:printf dummy-key" }, url = url } },
+    log_level = "debug",
+  })
+  fake.on_get = function(call)
+    call.opts.callback({ status = 200, headers = {}, body = '{"data":[]}', exit = 0 })
+  end
+  local session = sdk.session({ adapter = sdk.adapter("openai") })
+  session:prompt({ content = "hi" })
+  -- The fetch's last entry, so everything it logs is checked
+  vim.wait(1000, function()
+    return #logged(entries, "models fetch failed") > 0
+  end)
+  session:close()
+
+  eq(fake.gets[1].opts.url, "https://example.com/dummy-key/v1/models")
+  eq(#logged(entries, "models fetch failed"), 1)
+  eq(vim.inspect(entries):find("dummy-key", 1, true), nil)
+  eq(logged(entries, "http get"), { { "http get", "openai", url } })
 end
 
 T["the body and headers files are deleted once the request ends"] = function()

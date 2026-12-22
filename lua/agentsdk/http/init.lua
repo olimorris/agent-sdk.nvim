@@ -260,7 +260,8 @@ end
 function Client:get(url)
   local adapter = self.adapter
   local raw, headers_file = Client.build_curl_args({ adapter = adapter })
-  log.debug("http get", adapter.name, url)
+  -- The caller may have filled in `url`, so log the adapter's own. One without a `url` has nothing to fill in
+  log.debug("http get", adapter.name, adapter.url or url)
 
   return vim.async.await(function(finished)
     local job = self.methods.get({
