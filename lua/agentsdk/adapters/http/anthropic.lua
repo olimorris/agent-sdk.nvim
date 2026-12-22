@@ -8,6 +8,15 @@ local tool_formats = require("agentsdk.adapters.tools")
 ---Opaque `_data` is tagged with the API format that wrote it, so another adapter's is never sent
 local FORMAT = "anthropic"
 
+---Keep the cached token counts. They are running totals, so a later event's replace an earlier one's
+---@param self agentsdk.HTTPAdapter
+---@param usage table
+local function keep_cached_tokens(self, usage)
+  for _, field in ipairs({ "cache_read_input_tokens", "cache_creation_input_tokens" }) do
+    self.temp[field] = usage[field] or self.temp[field]
+  end
+end
+
 ---@type agentsdk.HTTPAdapter
 return {
   name = "anthropic",
@@ -293,18 +302,21 @@ return {
         else
           data = data.body
         end
-        local ok, json = pcall(vim.json.decode, data)
+        local ok, json = pcall(vim.json.decode, data, { luanil = { object = true } })
 
         if ok and type(json) == "table" then
           if json.type == "message_start" then
+            keep_cached_tokens(self, json.message.usage)
             self.temp.input_tokens = (json.message.usage.input_tokens or 0)
               + (json.message.usage.cache_creation_input_tokens or 0)
               + (json.message.usage.cache_read_input_tokens or 0)
 
             self.temp.output_tokens = json.message.usage.output_tokens or 0
           elseif json.type == "message_delta" then
+            keep_cached_tokens(self, json.usage)
             return (self.temp.input_tokens + self.temp.output_tokens + json.usage.output_tokens)
           elseif json.type == "message" then
+            keep_cached_tokens(self, json.usage)
             self.temp.input_tokens = json.usage.input_tokens
             return (json.usage.input_tokens + json.usage.output_tokens)
           end

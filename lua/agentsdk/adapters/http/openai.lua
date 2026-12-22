@@ -310,6 +310,9 @@ return {
           if ok and type(json) == "table" and json.usage then
             -- The session reports output tokens as the total minus this
             self.temp.input_tokens = json.usage.prompt_tokens or 0
+            local details = json.usage.prompt_tokens_details or {}
+            self.temp.cache_read_input_tokens = details.cached_tokens
+            self.temp.cache_creation_input_tokens = details.cache_write_tokens
             return json.usage.total_tokens
           end
         end

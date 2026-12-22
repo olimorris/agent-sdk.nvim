@@ -137,7 +137,7 @@ T["streams text, usage and done through Chat Completions with Copilot's auth"] =
 
   eq(err, nil)
   eq(reply.text, "Hello from Copilot")
-  eq(reply.usage, { input_tokens = 20, output_tokens = 4 })
+  eq(reply.usage, { input_tokens = 20, output_tokens = 4, cache_read_input_tokens = 0 })
   eq(kinds(log), { "text", "text", "usage", "done" })
 
   local exchanges = gets_to(token.TOKEN_URL)
@@ -369,6 +369,38 @@ T["usage comes from copilot_usage when it's there"] = function()
   }, "\n")
   local reply = make({ text }):prompt("hi"):wait(1000)
   eq(reply.usage, { input_tokens = 30, output_tokens = 5 })
+end
+
+T["cached tokens come from copilot_usage, and from the base adapter's usage without it"] = function()
+  local sidecar = {
+    token_details = {
+      { token_type = "input", token_count = 30 },
+      { token_type = "cache_read", token_count = 900 },
+      { token_type = "cache_write", token_count = 20 },
+      { token_type = "output", token_count = 5 },
+    },
+  }
+  local reply = make({ "data: " .. vim.json.encode({ choices = {}, copilot_usage = sidecar }) }):prompt("hi"):wait(1000)
+  eq(reply.usage.cache_read_input_tokens, 900)
+  eq(reply.usage.cache_creation_input_tokens, 20)
+
+  local usage = { prompt_tokens = 20, total_tokens = 24, prompt_tokens_details = { cached_tokens = 12 } }
+  fake.calls = {}
+  reply = make({ "data: " .. vim.json.encode({ choices = {}, usage = usage }) }):prompt("hi"):wait(1000)
+  eq(reply.usage, { input_tokens = 20, output_tokens = 4, cache_read_input_tokens = 12 })
+end
+
+T["cached tokens in usage survive a copilot_usage that leaves them out"] = function()
+  local text = "data: "
+    .. vim.json.encode({
+      choices = {},
+      usage = { prompt_tokens = 30, total_tokens = 35, prompt_tokens_details = { cached_tokens = 12 } },
+      copilot_usage = {
+        token_details = { { token_type = "input", token_count = 30 }, { token_type = "output", token_count = 5 } },
+      },
+    })
+  local reply = make({ text }):prompt("hi"):wait(1000)
+  eq(reply.usage, { input_tokens = 30, output_tokens = 5, cache_read_input_tokens = 12 })
 end
 
 T["with no GitHub token the prompt ends in one error"] = function()

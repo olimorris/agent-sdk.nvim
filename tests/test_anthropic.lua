@@ -80,7 +80,10 @@ T["streams text, then usage and done"] = function()
   eq(kinds(log), { "text", "text", "usage", "done" })
   eq(reply.text, "Hello, world")
   -- CodeCompanion's parse_tokens adds message_start's output token to message_delta's running total
-  eq(reply.usage, { input_tokens = 25, output_tokens = 13 })
+  eq(
+    reply.usage,
+    { input_tokens = 25, output_tokens = 13, cache_read_input_tokens = 0, cache_creation_input_tokens = 0 }
+  )
   eq(session.messages[2], { role = "llm", content = "Hello, world" })
 end
 
