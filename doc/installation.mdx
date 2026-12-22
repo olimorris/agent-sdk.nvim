@@ -1,7 +1,7 @@
 ---
 title: "Add Agent SDK to your plugin"
 sidebarTitle: "Installation"
-description: "Add Agent SDK as a dependency of your Neovim plugin, and set up an adapter in your own config to try it. Needs Neovim nightly and curl."
+description: "Add Agent SDK as a dependency of your Neovim plugin, and set up an adapter in your own config to try it. Needs Neovim 0.13 or later and curl."
 keywords: ["install", "lazy.nvim", "vim.pack", "requirements"]
 ---
 
@@ -9,7 +9,7 @@ Agent SDK is a Lua library with no plugin dependencies. Your plugin lists it as 
 
 ## Requirements
 
-- Neovim nightly (0.13-dev), as the SDK is built on `vim.async`
+- Neovim 0.13 or later, as the SDK is built on `vim.async`
 - `curl`, for HTTP adapters
 - For ACP adapters, the agent itself. See [Claude Code](/configure/providers#claude-code)
 
@@ -37,6 +37,8 @@ Tell your users to install Agent SDK with your plugin:
     ```
   </Tab>
 </Tabs>
+
+Agent SDK has no tagged releases yet, so an update installs the latest commit. To avoid a surprise change while the API settles, pin a commit you've tested.
 
 ## Set up an adapter to develop with
 

@@ -38,6 +38,7 @@ Some differences can't be hidden, because one side can't do what the other does.
 | `tools` | Sent to the model with every request | Ignored. The agent has its own tools |
 | Tool calls | `needs_result = true`. Your plugin runs the tool and answers | `needs_result = false`. The agent runs the tool, and `data.respond()` and `data.fail()` do nothing |
 | `data.name` | The tool's name | `nil`. Use `data.title` and `data.kind` |
+| `usage` | `input_tokens` and `output_tokens` | Also `cache_read_input_tokens` and `cache_creation_input_tokens`, when the agent reports them |
 | Files and commands | Only through your plugin's tools | The agent reads, writes and runs commands itself, behind [permission requests](/reference/permissions). It reads and writes through your plugin only with [file handlers](/reference/files) |
 | First reply | Sent straight away | Slower, as the SDK starts the agent's process on the first prompt |
 

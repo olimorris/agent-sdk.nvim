@@ -44,6 +44,7 @@
           "configure/adapters",
           "configure/providers",
           "configure/supported",
+          "configure/custom-adapters",
           "configure/parameters",
           "configure/credentials",
           "configure/logging"
@@ -73,6 +74,7 @@
           "reference/tool-calls",
           "reference/permissions",
           "reference/files",
+          "reference/errors",
           "reference/test-adapter"
         ]
       }
@@ -88,7 +90,7 @@
     { "source": "/configure/openai", "destination": "/configure/providers#openai" },
     {
       "source": "/build/errors",
-      "destination": "/reference/sessions#failed-prompts"
+      "destination": "/reference/errors"
     },
     {
       "source": "/build/sessions",

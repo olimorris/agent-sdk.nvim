@@ -1,11 +1,11 @@
 ---
 title: "Build a chat plugin"
 sidebarTitle: "Build a chat plugin"
-description: "Build a working Neovim chat plugin on Agent SDK in under 100 lines: let the user pick an adapter, stream replies into a buffer, stop a reply and close the session."
+description: "Build a working Neovim chat plugin on Agent SDK in about 100 lines: let the user pick an adapter, stream replies into a buffer, stop a reply and close the session."
 keywords: ["walkthrough", "plugin", "chat", "session", "prompt", "streaming"]
 ---
 
-This page builds a chat plugin in 97 lines of Lua. `:AgentChat` opens a chat buffer. The user writes under `## You` and presses `<CR>`, and the reasoning and answer stream in. `<C-c>` stops a reply, and closing the window ends the chat.
+This page builds a chat plugin in 104 lines of Lua. `:AgentChat` opens a chat buffer. The user writes under `## You` and presses `<CR>`, and the reasoning and answer stream in. `<C-c>` stops a reply, and closing the window ends the chat.
 
 Agent SDK handles the adapter, credentials, history and transport. Your plugin owns the buffer, the keymaps and what it does with each reply.
 
@@ -72,15 +72,18 @@ Everything goes in one file, `lua/your_plugin.lua`.
     Link to [Configure adapters](/configure/adapters) from your README so users know where to set them up.
   </Step>
   <Step title="Resolve the adapter">
-    Your plugin holds a name, if the user gave one. `sdk.adapter()` turns it into the adapter itself: it looks the name up in the user's config and returns a copy your plugin can use. If the user hasn't set up an adapter by that name, it returns an error to show them:
+    Your plugin holds the user's choice, if they made one: a name, or a table like `{ name = "claude_code", model = "opus" }` to [pick a model](/configure/adapters#choosing-a-model-in-a-plugin) for your plugin alone. `sdk.adapter()` takes the name and turns it into the adapter itself: it looks the name up in the user's config and returns a copy your plugin can use. If the user hasn't set up an adapter by that name, it returns an error to show them:
 
     ```lua
-    local function chat(name)
-      if not name then
+    local function chat(choice)
+      if not choice then
         return vim.notify("your_plugin: set an adapter in setup(), or run :AgentChat {adapter}", vim.log.levels.ERROR)
       end
 
-      local adapter, err = sdk.adapter(name)
+      if type(choice) == "string" then
+        choice = { name = choice }
+      end
+      local adapter, err = sdk.adapter(choice.name)
       if not adapter then
         return vim.notify(err, vim.log.levels.ERROR)
       end
@@ -122,6 +125,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
     ```lua
     local session = sdk.session({
       adapter = adapter,
+      model = choice.model,
       on = {
         reasoning = function(data)
           heading("### Reasoning")
@@ -140,6 +144,9 @@ Everything goes in one file, `lua/your_plugin.lua`.
           heading(data.cancelled and "_Stopped_" or ("**Error:** " .. data.message))
           heading("## You")
         end,
+        request = {
+          permission = sdk.permissions.allow({ "read", "search" }),
+        },
       },
     })
     ```
@@ -148,8 +155,9 @@ Everything goes in one file, `lua/your_plugin.lua`.
     - `text` runs for each piece of the answer as it [streams](/concepts#streaming)
     - `done` runs once when the reply is complete
     - `error` runs instead of `done` when the prompt fails or is stopped
+    - `request.permission` answers an agent that asks before it acts. This [permission policy](/reference/permissions) allows it to read and search, and rejects the rest. An HTTP adapter never asks
 
-    Every prompt ends in exactly one `done` or one `error`, so both clear `task` and add a new `## You` for the next prompt. Other handlers give you [tool calls](/reference/tool-calls), [permission requests](/reference/permissions) and token usage. See [every handler](/reference/api#handlers).
+    Every prompt ends in exactly one `done` or one `error`, so both clear `task` and add a new `## You` for the next prompt. Other handlers give you [tool calls](/reference/tool-calls) and token usage. See [every handler](/reference/api#handlers).
 
     `sdk.session()` returns straight away. Nothing is sent until the first prompt.
   </Step>
@@ -219,12 +227,15 @@ local M = {}
 
 local config = {}
 
-local function chat(name)
-  if not name then
+local function chat(choice)
+  if not choice then
     return vim.notify("your_plugin: set an adapter in setup(), or run :AgentChat {adapter}", vim.log.levels.ERROR)
   end
 
-  local adapter, err = sdk.adapter(name)
+  if type(choice) == "string" then
+    choice = { name = choice }
+  end
+  local adapter, err = sdk.adapter(choice.name)
   if not adapter then
     return vim.notify(err, vim.log.levels.ERROR)
   end
@@ -250,6 +261,7 @@ local function chat(name)
 
   local session = sdk.session({
     adapter = adapter,
+    model = choice.model,
     on = {
       reasoning = function(data)
         heading("### Reasoning")
@@ -268,6 +280,9 @@ local function chat(name)
         heading(data.cancelled and "_Stopped_" or ("**Error:** " .. data.message))
         heading("## You")
       end,
+      request = {
+        permission = sdk.permissions.allow({ "read", "search" }),
+      },
     },
   })
 
@@ -324,14 +339,14 @@ require("your_plugin").setup({ adapter = "claude_code" })
 Run `:AgentChat`, write a question under `## You`, then press `<Esc>` and `<CR>` to send it.
 
 <Note>
-This chat has no permission handler, so the SDK rejects every request the agent makes to read files or run commands. To let it, add a [permission policy](/reference/permissions).
+This chat rejects every request the agent makes to edit files or run commands. To allow more, change its [permission policy](/reference/permissions).
 </Note>
 
 ## Next steps
 
 <Columns cols={2}>
   <Card title="Permissions" icon="shield-check" href="/reference/permissions">
-    Let the agent read files, and decide what else it's allowed to do.
+    Let the agent edit files, or ask the user each time.
   </Card>
   <Card title="Sessions and prompts" icon="messages-square" href="/reference/sessions">
     Wait for a reply in a task, pick a model and read the history.

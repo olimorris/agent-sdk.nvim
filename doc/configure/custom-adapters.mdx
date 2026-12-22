@@ -1,0 +1,190 @@
+---
+title: "Write an adapter"
+sidebarTitle: "Write an adapter"
+description: "Change how a built-in Agent SDK adapter talks to a provider or agent, or write a complete adapter with its own connection."
+keywords: ["adapter", "custom adapter", "third-party", "handlers", "connect", "capabilities", "extension"]
+---
+
+Most providers need no code. A URL, a key and a list of models are enough to [extend a built-in adapter](/configure/adapters#extending-an-adapter). This page covers the rest:
+
+- **The provider's format differs a little.** Override a handler
+- **The provider speaks its own format or protocol.** Write a complete adapter
+
+Either way, the adapter is a Lua table. You can keep it in your config, or publish it as a plugin that returns the table. The user then adds it in their own setup, as `vertex = require("vertex-adapter")`.
+
+## Override a handler
+
+Handlers turn the session's messages into the provider's request, and its response into text, reasoning and tool calls. Override one when a provider's format differs from the base. Require the base adapter to call its own handler from yours:
+
+```lua
+local openai = require("agent_sdk.adapters.http.openai")
+
+require("agent_sdk").setup({
+  adapters = {
+    my_server = {
+      base = "openai",
+      url = "https://llm.example.com/v1/chat/completions",
+      env = { api_key = "MY_SERVER_API_KEY" },
+      handlers = {
+        request = {
+          build_parameters = function(self, args)
+            local params = openai.handlers.request.build_parameters(self, args)
+            params.stream_options = nil -- this server rejects it
+            return params
+          end,
+        },
+      },
+    },
+  },
+})
+```
+
+A handler can also add fields no base sets. [OpenRouter](/configure/providers#openrouter) overrides `build_body` to send the session's ID with every request.
+
+`openai`'s `parse_chat` keeps any field outside OpenAI's spec in `extra`. A `parse_meta` handler reads it, for example to show DeepSeek's `reasoning_content` as reasoning:
+
+```lua
+handlers = {
+  response = {
+    parse_meta = function(self, args)
+      local reasoning = args.data.extra.reasoning_content
+      if reasoning then
+        args.data.output.reasoning = { content = reasoning }
+      end
+      return args.data
+    end,
+  },
+},
+```
+
+| Handler | Runs | Returns |
+| --- | --- | --- |
+| `lifecycle.setup` | Before each request | `false` to stop the request, and optionally a message for the `error` event |
+| `request.build_parameters` | Building the body | The request's parameters |
+| `request.build_messages` | Building the body | `{ messages = ... }`, plus any other body fields |
+| `request.build_tools` | Building the body, when the session has tools | `{ tools = ... }`, in the provider's format |
+| `request.build_body` | Building the body. `args.payload` holds `messages`, `tools` and `session_id`, an ID that stays the same for every request in one session | Extra body fields |
+| `response.parse_tokens` | For each chunk | The total token count, or `nil` |
+| `response.parse_chat` | For each chunk, and for an error response's body | `{ status = "success", output = { content, reasoning } }`. Adds tool calls to `args.tools`. `{ status = "error", output = message }` ends the prompt with that message |
+| `response.parse_meta` | After `parse_chat`, when it returned `extra` | The same table, changed |
+| `tools.format_calls` | When the reply ends | The tool calls, as `{ id, function = { name, arguments } }` |
+| `request.build_reasoning` | When the reply ends | The reasoning to send back next turn |
+| `lifecycle.on_exit` | When the request ends | Nothing |
+
+## Handlers on an ACP adapter
+
+An adapter that extends `acp` has its own, smaller set:
+
+| Handler | Runs | Returns |
+| --- | --- | --- |
+| `lifecycle.setup` | Before the agent starts, with `env` resolved in `self.env_replaced` | `true`. Anything else ends the prompt in an error |
+| `lifecycle.auth` | After the agent starts, when it offers sign-in methods | `true` when your handler signed in, which skips `defaults.auth_method` |
+| `request.build_messages` | Before each prompt. `args` holds `messages`, the prompt's content blocks, and `capabilities`, what the agent supports | The content blocks to send |
+| `lifecycle.on_exit` | When the agent's process exits by itself. `args.code` is its exit code | Nothing |
+
+The built-in `setup` drops every `env` variable that isn't set. The built-in `build_messages` drops images when the agent can't take them. Your handler replaces the built-in one, so do the same in yours if you need it.
+
+## Say what the adapter supports
+
+Plugins read `adapter.capabilities` to decide which features to show. Two options in the adapter's `opts` feed it:
+
+| Option | |
+| --- | --- |
+| `opts.tools` | `false` when the provider can't call tools. The adapter then sends none |
+| `opts.vision` | `false` when the provider can't read images. Set `opts.has_vision` on each [model](/configure/adapters#models) too, as that decides whether the images are sent |
+
+```lua
+my_server = {
+  base = "openai",
+  url = "https://llm.example.com/v1/chat/completions",
+  opts = { tools = false, vision = false },
+},
+```
+
+`capabilities` in the adapter's table overrides any of them. No built-in adapter sets `reasoning`, so set it here if yours reasons: `capabilities = { reasoning = true }`.
+
+## Write a complete adapter
+
+An adapter without `base` is used as it is, so it supplies everything itself. It needs two fields:
+
+| Field | |
+| --- | --- |
+| `type` | `"http"` or `"acp"`. Decides who owns the history and the tools, as in [Transports](/transports#where-they-still-differ) |
+| `connect(adapter, opts)` | Returns a connection. Runs once per session, on the first prompt |
+
+`model`, `models`, `parameters` and `capabilities` are optional, and work as they do on any other adapter.
+
+This one repeats the prompt back:
+
+```lua
+return {
+  type = "http",
+  model = "echo-1",
+  connect = function(adapter, opts)
+    local connection = {}
+
+    function connection:request(request, emit)
+      local timer = vim.defer_fn(function()
+        emit({ type = "text", text = request.content[1].text })
+        emit({ type = "done" })
+      end, 100)
+
+      -- Stops the reply
+      return function()
+        if not timer:is_closing() then
+          timer:close()
+        end
+      end
+    end
+
+    function connection:close() end
+
+    return connection
+  end,
+}
+```
+
+With `type = "http"` and no `connect`, the adapter uses the SDK's own HTTP client. It then needs a `url`, `headers`, `opts`, `roles` and the [handlers](#override-a-handler) that build the request and read the response. Extending the nearest built-in adapter is less work.
+
+### What `connect` receives
+
+`adapter` is the resolved adapter. `opts` holds the session's `mode`, `model`, `system_prompt` and `thought_level`. It also holds `file_requests`, whose `read_file` and `write_file` are `true` when the plugin answers those [file requests](/reference/files).
+
+An error raised in `connect` or `request` ends the prompt in an `error` with its message.
+
+### The connection
+
+| Method | |
+| --- | --- |
+| `connection:request(request, emit)` | Sends one request and returns straight away. Call `emit(event)` for each part of the reply. Can return a function that stops the reply |
+| `connection:close()` | Ends the session. Stop any request still running |
+
+`request` holds:
+
+| Field | |
+| --- | --- |
+| `content` | The new content blocks: the prompt, or the results of the last reply's tool calls |
+| `messages` | The whole history, including the new prompt. Only with `type = "http"` |
+| `mode`, `model`, `thought_level` | The session's settings, or `nil` |
+| `stream` | `false` when the plugin wants the reply whole. The SDK holds your events until then, so you can stream anyway |
+| `system_prompt` | The session's system prompt, or `nil` |
+| `tools` | The session's tools, or `nil` |
+
+### Events
+
+Every request ends in one `done` or one `error`. Before it, emit any of these:
+
+| `type` | Fields |
+| --- | --- |
+| `text` | `text` |
+| `reasoning` | `text` |
+| `usage` | `input_tokens`, `output_tokens` |
+| `tool_call` | `id`, `name`, `arguments` as a table. With `type = "acp"`, `title`, `kind` and `status` in place of `name` |
+| `tool_update` | `id`, `status`, `output`. Only with `type = "acp"`, as the SDK sends it on HTTP |
+| `permission_request` | `tool_call`, `options`, and a `respond(option_id)` function that takes the plugin's answer |
+| `read_file` | `path`, `line`, `limit`, and `respond(text)` and `fail(err)` functions |
+| `write_file` | `path`, `content`, and `respond()` and `fail(err)` functions |
+| `done` | None |
+| `error` | `message` |
+
+With `type = "http"`, emit `done` after the reply's tool calls. Once the plugin answers them, the SDK calls `request` again with the results.

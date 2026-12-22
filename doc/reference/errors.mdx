@@ -1,0 +1,86 @@
+---
+title: "Errors and how to fix them"
+sidebarTitle: "Errors"
+description: "Every error Agent SDK gives a plugin or its user, where it arrives, what causes it and how to fix it."
+keywords: ["errors", "troubleshooting", "timed out", "curl", "agent exited", "error handler"]
+---
+
+An error reaches your plugin in one of three ways:
+
+- **Returned**, as `nil, err` from `sdk.adapter()` or `false, err` from `setup()` and `session:set_messages()`
+- **In the `error` handler**, as `data.message`, when a prompt fails
+- **Raised**, when your plugin breaks one of the API's rules
+
+Many start with `agent-sdk.nvim:`, left out below. A `...` stands for text that varies. To see what was sent before a failure, turn up the [log](/configure/logging).
+
+## Setting up an adapter
+
+Returned by `sdk.adapter()`. The user fixes these in their `agent_sdk.setup()`:
+
+| Error | Fix |
+| --- | --- |
+| `no adapter named "..."` | Add an adapter by that name, or correct the name given to the plugin. A name like `table: 0x...` means the plugin passed on a [`{ name, model }` table](/configure/adapters#choosing-a-model-in-a-plugin) without unpacking it |
+| `adapter "..." has the base "...", which isn't a built-in adapter` | Set `base` to one of the [built-in adapters](/configure/adapters#built-in-adapters) |
+| `adapter "..." must be a table or the name of a built-in adapter` | Give the adapter a table or a string |
+
+`setup()` returns `log_level ... isn't one of trace, debug, info, warn, error or off` for an unknown level.
+
+## Credentials
+
+These end the first prompt that needs the credential. See [Credentials](/configure/credentials#when-it-fails).
+
+## HTTP adapters
+
+| Error | Cause and fix |
+| --- | --- |
+| `could not start curl: ...` | `curl` isn't installed, or isn't on Neovim's `PATH` |
+| `curl: (6) Could not resolve host: ...`, or another `curl:` message | The request never got a reply. Check the network, the adapter's `url` and the [proxy](/configure/adapters#proxy) |
+| `curl exited with code ...` | The same, when curl gave no message. Look the code up in [curl's manual](https://curl.se/docs/manpage.html#EXIT) |
+| `invalid_request_error: ...`, or another type and message | The provider refused the request, in its own words |
+| `404 error: ...`, or another status | The provider refused the request without a message the SDK can read. The response's body follows. Often the `url` is wrong |
+| `Request failed...` | The provider reported an error partway through the stream, in a form the SDK can't read |
+| `Could not read the arguments of the tool call ...` | The model wrote a tool call that isn't valid JSON. Send the prompt again |
+| `the adapter's setup handler failed` | The adapter's own `lifecycle.setup` returned `false` |
+
+## ACP agents
+
+| Error | Cause and fix |
+| --- | --- |
+| `the adapter ... has no command to start its agent` | Set `commands.default` |
+| `couldn't start ...` | The command isn't installed, or isn't on Neovim's `PATH`. Install it, or give its full path |
+| `the agent couldn't start: ...` | The agent started, then failed before it was ready. The agent's own message follows |
+| `the agent couldn't start a session: ...` | Usually the agent isn't signed in. See [how an agent signs in](/configure/providers#other-acp-agents) |
+| `the agent doesn't offer the auth method ...` | Set `defaults.auth_method` to a method from the error's list |
+| `the agent couldn't sign in with ...` | The agent refused the sign-in. Its own message follows |
+| `... timed out` | The agent didn't answer in time. `defaults.timeout` sets the limit, in milliseconds, and defaults to `20000` |
+| `the agent has no ... option` | The agent can't change that setting, such as `model`, through ACP. Remove it from `parameters` or the session. [Gemini CLI](/configure/providers#gemini-cli) offers none |
+| `... isn't one of the agent's ... options: ...` | Use a value from the error's list |
+| `the agent couldn't set ... to ...` | The agent refused the value. Its own message follows |
+| `the agent exited with code ...` | The agent's process stopped. The last line it wrote to stderr follows, if any. Start a new session, as every later prompt in this one gets the same error |
+| `The agent declined this request` | The agent refused to answer. Change the prompt |
+| `the agent ended its turn without a stop reason` | The agent broke ACP. Update the agent |
+
+## Stopped replies
+
+`The reply was stopped` means your plugin closed the task or the session. `The agent stopped the reply` means the agent did. Both have `data.cancelled` set to `true`, so your handler can skip them.
+
+## Raised errors
+
+These are bugs in the plugin, so they're raised where the call was made:
+
+| Error | Fix |
+| --- | --- |
+| `sdk.session() needs an adapter from sdk.adapter()` | Pass the adapter itself, not its name |
+| `adapter has no connect function` | The adapter has no `base`, and no `type` or `connect`. See [Write an adapter](/configure/custom-adapters#write-a-complete-adapter) |
+| `tool "..." needs a description`, or another message about `tools` | Fix the [tool's definition](/reference/tool-calls#giving-the-model-your-tools) |
+| `a reply is already in progress` | Wait for `done` or `error` before the next `prompt()`, `ask()` or `set_messages()` |
+| `the session is closed` | Start a new session |
+
+`session:set_messages()` doesn't raise on an ACP agent. It returns `false` and `an ACP agent owns its history, so the messages were not changed`.
+
+## In tests
+
+| Error | Fix |
+| --- | --- |
+| `agent_sdk.test: reply ... must end with a done or error event` | End each list in `replies` with one |
+| `agent_sdk.test: no scripted reply for request ...` | Script another reply. A tool call on HTTP makes a second request once it's answered |

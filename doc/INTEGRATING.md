@@ -28,7 +28,7 @@ require("your_plugin").setup({ adapter = "claude" })
 require("your_plugin").setup({ adapter = { name = "claude", model = "claude-opus-5" } })
 ```
 
-The name is the one the user gave the adapter in `agent_sdk.setup()`. API keys, URLs and adapter definitions live there, so the plugin's own config holds only the name and the model. If conversations need different adapters, give each its own option with the same shape.
+The name is the one the user gave the adapter in `agent_sdk.setup()`. API keys, URLs and adapter definitions live there, so the plugin's own config holds only the name and the model. `sdk.adapter()` takes only the name, so the plugin unpacks the table itself. If conversations need different adapters, give each its own option with the same shape.
 
 In the plugin's README, show the user both forms and link to agent-sdk.nvim for setting up adapters.
 
@@ -39,8 +39,8 @@ Done when setup accepts both forms, and the plugin's config holds nothing about 
 When a conversation starts:
 
 1. Resolve the adapter with `sdk.adapter(name)`. If it returns `nil, err`, show `err` with `vim.notify` at `ERROR` and stop
-2. If the user set a model, check it with `adapter:has_model(model)` and warn if it returns `false`
-3. Turn off features the adapter can't support, using `adapter.capabilities`
+2. If the user set a model, check it with `adapter:has_model(model)` and warn if it returns `false`. Pass it to `sdk.session()` as `model`
+3. Turn off features the adapter can't support, using `adapter.capabilities`. Leave reasoning on, as `capabilities.reasoning` is `false` even when the model reasons
 4. Start a session with `sdk.session()`, with the session's handlers in `on`, and the conversation's tools in `tools` if the model needs to call any
 
 Resolve the adapter when the conversation starts rather than in the plugin's setup, as the user may call `agent_sdk.setup()` after the plugin's.
@@ -92,6 +92,8 @@ Tests should follow CodeCompanion's implementation, where actual output is captu
 | `adapter.capabilities` | Read-only. `tools`, `vision`, `reasoning` (booleans) and `models` (a list) |
 | `adapter:has_model(model)` | `false` only when the adapter knows its models and `model` isn't one of them |
 
+`capabilities.reasoning` is `false` on every built-in adapter unless the user's adapter config sets it, so don't hide reasoning because of it. `capabilities.tools` is `false` on an ACP agent, which runs its own tools.
+
 `capabilities.models` is empty until the SDK knows the models: for an ACP agent, until a session has started. An HTTP adapter lists the models in its config. `openai`, and adapters extending it without their own `models`, replace that list with the endpoint's models on a session's first prompt, and keep it if the request fails. The new list lands on the adapter object passed to `sdk.session()`.
 
 ### Sessions
@@ -115,6 +117,7 @@ local session = sdk.session({
 | `session:prompt(content, opts)` | Sends a prompt and returns a `vim.async` task. Closing the task stops the reply |
 | `session:ask(content, opts)` | The same, inside a `vim.async` task. Returns `reply, err` |
 | `session:close()` | Stops any reply in progress and ends the session. For ACP, stops the agent's process |
+| `session.id`, `session.adapter`, `session.model`, `session.closed` | Read-only. The same `id` that User events carry, the adapter, the model asked for (or `nil`), and whether the session is closed |
 | `session.messages` | The history, read-only. On ACP, a record of what the SDK saw |
 | `session.tools` | The session's tools, read-only |
 | `session:set_messages(messages)` | Replaces the history and returns `true`. On ACP, changes nothing and returns `false, err` |
@@ -158,7 +161,7 @@ Events tell the plugin something and ask nothing of it.
 | --- | --- |
 | `on.text` | `data.text`, a piece of the answer |
 | `on.reasoning` | `data.text`, a piece of the reasoning |
-| `on.usage` | Token counts |
+| `on.usage` | `data.input_tokens`, `data.output_tokens`. On ACP, also `cache_read_input_tokens` and `cache_creation_input_tokens` when the agent reports them |
 | `on.tool_update` | `data.id`, `data.status` (`pending`, `in_progress`, `completed`, `failed`), `data.output`. On ACP, also `title`, `kind`, `content`, `locations`, `arguments`, `meta` and `parent_id`. On HTTP, sent when the plugin answers the call |
 | `on.done` | The reply: `reply.text`, `reply.reasoning`, `reply.tool_calls`, `reply.usage` |
 | `on.error` | `data.message`, `data.cancelled`, `data.prompt` |
@@ -193,10 +196,11 @@ on = {
 ### Rules
 
 - Handlers run on the main loop, so they can write to buffers and windows directly
+- A handler that throws is reported as a Neovim error, and the reply carries on. An `on.request` handler that throws before it answers leaves the reply hanging
 - Every prompt ends with exactly one `done` or one `error`
 - Stopping a reply ends the prompt with an `error` whose `cancelled` is `true`. On HTTP, nothing from the stopped reply is added to the history
 - A prompt that ends in `error` adds nothing to the history, not even the prompt itself. `data.prompt` holds what was passed to `session:prompt()`, so the plugin can send it again or return it to the user
-- Calling `session:prompt()` or `session:ask()` while a reply is in progress raises an error
+- Calling `session:prompt()`, `session:ask()` or `session:set_messages()` while a reply is in progress raises an error
 - An `on.request.permission` handler must call `data.respond()`. The agent waits until it does. `data.respond(nil)` cancels
 - Without an `on.request.permission` handler, the SDK picks the agent's reject option, or cancels the request when the agent offers none
 - An `on.request.tool_call` handler must call `data.respond()` or `data.fail()` when `data.needs_result` is `true`. The prompt carries on once every call is answered, and ends in one `done`. Without one, the SDK fails every call
@@ -213,6 +217,7 @@ The plugin's code is the same for both, except:
 - On ACP, `tools` is ignored and tool calls have `needs_result = false`: the agent runs its own tools, and `data.respond()` and `data.fail()` do nothing. On HTTP, the model calls the session's `tools`, `needs_result` is `true` and the plugin owes a result
 - An ACP agent reads files, writes files and runs commands itself, behind permission requests. It sees unsaved changes only when the plugin supplies `on.request.read_file`, and writes through Neovim only when it supplies `on.request.write_file`. It never runs commands through Neovim
 - Only an ACP agent sets a tool call's `parent_id`, the `id` of the call that started the subagent making it. It is `nil` on HTTP, which has no subagents, and on agents that don't report them
+- Only an ACP agent's `usage` has `cache_read_input_tokens` and `cache_creation_input_tokens`
 - The SDK starts an ACP agent's process on the first prompt, so the first reply is slower
 - If an ACP agent's process exits, the agent's history goes with it. The prompt in progress ends in an `error`, and so does every later prompt in that session. Start a new session to carry on
 
@@ -234,4 +239,4 @@ local scripted = require("agent_sdk.test").adapter({
 require("agent_sdk").setup({ adapters = { scripted = scripted } })
 ```
 
-A `permission_request` event in a script reaches the plugin's `on.request.permission` handler. It takes `tool_call` and `options` as in [Requests](#requests). `scripted.responses` lists the option ids the plugin's handlers responded with, in order.
+A `permission_request` event in a script reaches the plugin's `on.request.permission` handler. It takes `tool_call` and `options` as in [Requests](#requests). `scripted.responses` lists the option ids the plugin's handlers responded with, in order, with `vim.NIL` for a cancel. A script can also hold `reasoning`, `usage`, `tool_call`, `tool_update`, `read_file` and `write_file` events. The two file events need their own `respond` and `fail` functions in the script.

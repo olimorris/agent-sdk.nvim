@@ -1,0 +1,55 @@
+# Contributing
+
+## Set up
+
+You need Neovim 0.13 or later, plus a tool for each kind of change:
+
+| Tool | For |
+| --- | --- |
+| `git` and `make` | Running the tests. The first run clones [mini.nvim](https://github.com/echasnovski/mini.nvim) into `deps/` |
+| [StyLua](https://github.com/JohnnyMorganz/StyLua) | Formatting Lua |
+| [Vale](https://vale.sh) | Linting the docs. The first run downloads its Microsoft style |
+| [Mintlify's `mint`](https://www.npmjs.com/package/mint) | Previewing the docs site |
+
+| Command | What it does |
+| --- | --- |
+| `make test` | Runs every test |
+| `make test_file FILE=tests/test_session.lua` | Runs one test file |
+| `make format` | Formats `lua/` and `tests/` |
+| `make lint_docs` | Lints `README.md` and the docs site's pages |
+| `make docs` | Serves the docs site locally |
+
+The tests need no API keys or agents.
+
+## Where things live
+
+| Path | What's there |
+| --- | --- |
+| `lua/agent_sdk/init.lua` | The public API |
+| `lua/agent_sdk/session.lua` | Sessions, prompts, handlers, and history |
+| `lua/agent_sdk/http/` | The HTTP transport |
+| `lua/agent_sdk/acp/` | The ACP transport |
+| `lua/agent_sdk/adapters/` | The built-in adapters, and how a user's config resolves to one |
+| `lua/agent_sdk/extensions/` | Vendor extensions of the built-in adapters |
+| `lua/agent_sdk/test.lua` | The scripted test adapter that plugin authors use |
+| `tests/` | The tests. `fake_http.lua` and `fake_acp.lua` stand in for curl and an agent |
+| `doc/**/*.mdx` | The docs site |
+| `doc/INTEGRATING.md` | The API and the HTTP and ACP differences on one page, for coding agents |
+| `doc/DESIGN.md` | How the SDK is designed |
+| `doc/adr/` | Why it's designed that way |
+| `docs/ROADMAP.md` | Planned and finished work |
+
+## Before you change something
+
+[AGENTS.md](AGENTS.md) holds the rules for people and coding agents alike. The two that decide most reviews:
+
+- **HTTP and ACP are interchangeable.** A plugin's code must work unchanged on either ([ADR 0003](doc/adr/0003-one-session-api-for-http-and-acp.md))
+- **No vendor adapters.** The SDK ships one adapter per API format, and a vendor extends one of them ([ADR 0015](doc/adr/0015-one-adapter-per-api-format.md))
+
+## Open a pull request
+
+1. Add a test for new behaviour
+2. Update the docs in the same pull request when the public API changes, in both `doc/reference/` and `doc/INTEGRATING.md`
+3. Run `make format` and `make test`. GitHub Actions checks both
+4. Run `make lint_docs` if you edited the docs, until it reports 0 errors and 0 warnings
+5. Title it like the existing commits: `feat: ...`, `fix: ...`, `docs: ...` or `test: ...`

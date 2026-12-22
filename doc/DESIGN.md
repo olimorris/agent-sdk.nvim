@@ -8,9 +8,9 @@ agent-sdk.nvim is a headless library that does this once. Users configure their 
 
 - Beta. Liable to break, and the README says so
 - Built for Oli's plugins first, starting with [bottleneck.nvim](../bottleneck.nvim), then for other plugin authors
-- Requires Neovim nightly (0.13-dev) because it is built on `vim.async`
+- Requires Neovim 0.13 or later because it is built on `vim.async`
 - The Lua module is `agent_sdk`
-- `README.md` holds a sketch of the API. `INTEGRATING.md` is the full reference, written for a plugin author to hand to their coding agent
+- `README.md` introduces the SDK and links to the docs site. `INTEGRATING.md` is the full reference, written for a plugin author to hand to their coding agent
 - The reasons behind the decisions in this document are recorded in [adr/](adr/README.md)
 
 ## Relationship to CodeCompanion
@@ -181,4 +181,4 @@ Ideas only. Not designed yet.
 Built: the adapter registry, sessions, events, requests, the test adapter, the HTTP transport, the Anthropic, OpenAI and Gemini adapters, the ACP transport and the Claude Code preset. A demo plugin lives in [agent-sdk-demo.nvim](../../agent-sdk-demo.nvim).
 
 1. Try the demo plugin against Claude Code, and change what feels wrong
-2. Build bottleneck.nvim on it. Rewrite the README's examples from that experience, as the current ones are a sketch
+2. Build bottleneck.nvim on it

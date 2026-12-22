@@ -54,7 +54,7 @@ require("agent_sdk").setup({
 })
 ```
 
-A third-party adapter is a table like any other, so it can set `base` too, and build on `openai` for example.
+A third-party adapter is a table like any other, so it can set `base` too, and build on `openai` for example. To publish one, see [Write an adapter](/configure/custom-adapters).
 
 ## Built-in adapters
 
@@ -128,64 +128,9 @@ The `openai` adapter, and any adapter that extends it with no `models` or an emp
 
 Setting `models` turns the fetching off, unless it's empty. `models = {}` lists no models until the fetch fills the list. That suits a provider whose models depend on the machine, like [Ollama](/configure/providers#ollama). To fetch with your own models listed, set your own fetcher in `handlers.lifecycle.fetch_models`. It's an async function that takes the adapter and returns a list of model IDs, or `nil` on failure.
 
-### Overriding a handler
+### Going further
 
-Handlers turn the session's messages into the provider's request, and its response into text, reasoning and tool calls. Override one when a provider's format differs from the base. Require the base adapter to call its own handler from yours:
-
-```lua
-local openai = require("agent_sdk.adapters.http.openai")
-
-require("agent_sdk").setup({
-  adapters = {
-    my_server = {
-      base = "openai",
-      url = "https://llm.example.com/v1/chat/completions",
-      env = { api_key = "MY_SERVER_API_KEY" },
-      handlers = {
-        request = {
-          build_parameters = function(self, args)
-            local params = openai.handlers.request.build_parameters(self, args)
-            params.stream_options = nil -- this server rejects it
-            return params
-          end,
-        },
-      },
-    },
-  },
-})
-```
-
-A handler can also add fields no base sets. [OpenRouter](/configure/providers#openrouter) overrides `build_body` to send the session's ID with every request.
-
-`openai`'s `parse_chat` keeps any field outside OpenAI's spec in `extra`. A `parse_meta` handler reads it, for example to show DeepSeek's `reasoning_content` as reasoning:
-
-```lua
-handlers = {
-  response = {
-    parse_meta = function(self, args)
-      local reasoning = args.data.extra.reasoning_content
-      if reasoning then
-        args.data.output.reasoning = { content = reasoning }
-      end
-      return args.data
-    end,
-  },
-},
-```
-
-| Handler | Runs | Returns |
-| --- | --- | --- |
-| `lifecycle.setup` | Before each request | `false` to stop the request, and optionally a message for the `error` event |
-| `request.build_parameters` | Building the body | The request's parameters |
-| `request.build_messages` | Building the body | `{ messages = ... }`, plus any other body fields |
-| `request.build_tools` | Building the body, when the session has tools | `{ tools = ... }`, in the provider's format |
-| `request.build_body` | Building the body. `args.payload` holds `messages`, `tools` and `session_id`, an ID that stays the same for every request in one session | Extra body fields |
-| `response.parse_tokens` | For each chunk | The total token count, or `nil` |
-| `response.parse_chat` | For each chunk, and for an error response's body | `{ status = "success", output = { content, reasoning } }`. Adds tool calls to `args.tools`. `{ status = "error", output = message }` ends the prompt with that message |
-| `response.parse_meta` | After `parse_chat`, when it returned `extra` | The same table, changed |
-| `tools.format_calls` | When the reply ends | The tool calls, as `{ id, function = { name, arguments } }` |
-| `request.build_reasoning` | When the reply ends | The reasoning to send back next turn |
-| `lifecycle.on_exit` | When the request ends | Nothing |
+When a provider's format differs from the base, override the handlers that differ. When nothing the SDK ships is close, write the whole adapter. See [Write an adapter](/configure/custom-adapters).
 
 ## Credentials
 
@@ -215,13 +160,32 @@ These become curl's `--proxy` and `--insecure` flags. They apply only to HTTP ad
 
 ## Choosing a model in a plugin
 
-Your plugin's `adapter` option can also take a table, so the user can pick a model for your plugin alone:
+Your plugin's `adapter` option can also take a table, so the user can pick a model for your plugin alone. Your plugin supports this itself, as `sdk.adapter()` only takes a name:
 
 ```lua
 -- The user picks their anthropic adapter, with a model other than its default
 require("your_plugin").setup({
   adapter = { name = "anthropic", model = "claude-opus-5-5" },
 })
+```
+
+Unpack the table before you resolve the adapter, and pass the model to the session:
+
+```lua
+local choice = config.adapter
+if type(choice) == "string" then
+  choice = { name = choice }
+end
+
+local adapter, err = sdk.adapter(choice.name)
+if not adapter then
+  return vim.notify(err, vim.log.levels.ERROR)
+end
+if choice.model and not adapter:has_model(choice.model) then
+  vim.notify(("%s doesn't list the model %s"):format(choice.name, choice.model), vim.log.levels.WARN)
+end
+
+local session = sdk.session({ adapter = adapter, model = choice.model, on = { ... } })
 ```
 
 The `model` replaces the adapter's default model for your plugin's sessions. The user's adapter config stays as they set it.
