@@ -41,6 +41,23 @@ local function find_extra_fields(delta)
   end
 end
 
+---Get the text of a `message` or `delta`, whose content can be a list of parts
+---@param content string|table|nil
+---@return string|nil
+local function content_text(content)
+  if type(content) ~= "table" then
+    return content
+  end
+  -- Mistral's thinking models send a list. Its other parts, like `thinking`, aren't the reply's text
+  local text = {}
+  for _, part in ipairs(content) do
+    if type(part) == "table" and part.type == "text" and type(part.text) == "string" then
+      text[#text + 1] = part.text
+    end
+  end
+  return table.concat(text)
+end
+
 ---@param opts { id: string, index: number, tool: table }
 ---@return table
 local function create_tool_data(opts)
@@ -389,7 +406,7 @@ return {
           status = "success",
           output = {
             role = delta.role,
-            content = delta.content,
+            content = content_text(delta.content),
           },
           extra = find_extra_fields(delta),
         }
