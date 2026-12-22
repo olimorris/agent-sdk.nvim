@@ -29,7 +29,7 @@ Past sessions are the first case. `sdk.session({ save = true })` saves an HTTP s
 ## Alternatives rejected
 
 - **Leave the gap to plugins:** each would build its own store, and a plugin tested on one transport would lack the feature on the other
-- **Match everything:** some gaps shouldn't close. Giving an HTTP model an agent's built-in tools would make the SDK an agent loop, and giving an agent the plugin's `tools` isn't possible
+- **Match everything:** some gaps shouldn't close. Giving an HTTP model an agent's built-in tools would make the SDK an agent loop with tools of its own (ADR 0001)
 - **Save every HTTP session:** agents do, but a user who sends one question from a plugin doesn't expect a copy on disk
 - **One list per plugin:** an agent can't tell which plugin started a session, so the two transports would differ again
 

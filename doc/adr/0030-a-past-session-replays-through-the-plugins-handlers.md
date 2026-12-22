@@ -10,7 +10,7 @@ paths: ["lua/agentsdk/session.lua", "lua/agentsdk/acp/init.lua", "lua/agentsdk/i
 
 Agents keep their sessions after they end. A plugin that wants a `/resume` command needs to list them, reopen one and show the user the old conversation. ACP's `session/load` sends that conversation back as the same updates a live reply uses, plus the user's own prompts, which a live reply never carries.
 
-HTTP providers keep nothing. How HTTP gets the same calls is in [0031](0031-http-and-acp-get-the-same-capabilities-where-its-sensible.md).
+HTTP providers keep nothing. How HTTP gets the same calls is in [0032](0032-http-and-acp-get-the-same-capabilities-where-its-sensible.md).
 
 ## Decision
 

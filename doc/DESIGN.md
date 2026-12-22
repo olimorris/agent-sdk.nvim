@@ -65,7 +65,7 @@ Every adapter is used through a session and `session:prompt()`.
 - The plugin sends prompts and tool results. The SDK adds the assistant's reply to the history when the request is done
 - Plugins read `session.messages` and change it only with `session:set_messages(...)`
 - History is stored in CodeCompanion's provider-neutral message format and converted per adapter on every request
-- `save = true` writes the history to disk after each reply, so HTTP sessions can be resumed as an agent's can ([0031](adr/0031-http-and-acp-get-the-same-capabilities-where-its-sensible.md))
+- `save = true` writes the history to disk after each reply, so HTTP sessions can be resumed as an agent's can ([0032](adr/0032-http-and-acp-get-the-same-capabilities-where-its-sensible.md))
 - Reasoning is stored as CodeCompanion stores it, with provider data such as Anthropic's or Gemini's signature in `reasoning._data`, and adapters rebuild the provider's blocks from it
 - A tool call can carry provider data too: an adapter's `format_calls` puts it in the call's `_data`, such as Gemini's tool call signature. The session keeps it on the history's `tools.calls[i]._data` and never shows it to the plugin in the `tool_call` event or the reply
 - Tool call ids must pair up within each request, as some adapters re-mint ids for historical tool calls
