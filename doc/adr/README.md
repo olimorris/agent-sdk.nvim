@@ -7,7 +7,7 @@ To add one, copy the next number and write a title and a short paragraph. Add "C
 - [0001](0001-connection-layer-only.md) - The SDK is the connection layer only
 - [0002](0002-users-configure-adapters-once.md) - Users configure adapters once, and plugins use them by name
 - [0003](0003-one-session-api-for-http-and-acp.md) - One session API for HTTP adapters and ACP agents
-- [0004](0004-built-on-vim-async.md) - Built on vim.async, which requires Neovim nightly
+- [0004](0004-built-on-vim-async.md) - Built on vim.async, which requires Neovim 0.13
 - [0005](0005-the-sdk-owns-the-history.md) - The SDK owns the history
 - [0006](0006-events-and-requests.md) - Handlers are split into events and requests
 - [0007](0007-a-prompt-is-not-done-while-a-tool-call-is-unanswered.md) - A prompt isn't done while a tool call is unanswered

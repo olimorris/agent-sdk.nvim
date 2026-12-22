@@ -33,9 +33,25 @@ replies = {
 }
 ```
 
-A reply with a tool call is followed by a second request once the call is answered, so script both replies.
+Each request takes the next reply in the list, whichever session sends it. When none are left, the prompt ends in the error `agent_sdk.test: no scripted reply for request N`.
 
-`scripted.requests` lists every request the adapter received, in order. Check `scripted.requests[1].tools` to test that your plugin gave the model its tools.
+### Events
+
+| `type` | Fields |
+| --- | --- |
+| `text` | `text` |
+| `reasoning` | `text` |
+| `usage` | `input_tokens`, `output_tokens` |
+| `tool_call` | `id`, `name`, `arguments`. For an agent, `title` and `kind` in place of `name` |
+| `tool_update` | `id`, `status`, `output`. Only for an agent, as the SDK sends it on HTTP |
+| `permission_request` | `tool_call`, `options`. See [Testing a permission policy](#testing-a-permission-policy) |
+| `read_file`, `write_file` | As in [File requests](/reference/files), with your own `respond` and `fail`. See [Testing file handlers](#testing-file-handlers) |
+| `done` | None |
+| `error` | `message` |
+
+## Checking what your plugin sent
+
+`scripted.requests` lists every request the adapter received, in order. Check `scripted.requests[1].tools` to test that your plugin gave the model its tools. The other fields are `content`, `messages`, `mode`, `model`, `stream`, `system_prompt` and `thought_level`.
 
 ## Options
 
@@ -46,9 +62,41 @@ A reply with a tool call is followed by a second request once the call is answer
 | `model` | The adapter's model |
 | `capabilities` | Overrides for `tools`, `vision`, `reasoning` and `models` |
 
+## Testing a tool call
+
+On HTTP, a reply with a tool call is followed by a second request once your plugin answers, so script both replies:
+
+```lua
+local scripted = require("agent_sdk.test").adapter({
+  capabilities = { tools = true },
+  replies = {
+    {
+      { type = "tool_call", id = "1", name = "read_file", arguments = { path = "init.lua" } },
+      { type = "done" },
+    },
+    {
+      { type = "text", text = "It sets the leader key" },
+      { type = "done" },
+    },
+  },
+})
+```
+
+The second request's `content` holds your plugin's answers:
+
+```lua
+local result = scripted.requests[2].content[1]
+MiniTest.expect.equality(result.tool_call_id, "1")
+MiniTest.expect.equality(result.content, "vim.g.mapleader = ' '")
+```
+
+`result.is_error` is `true` when your plugin called `data.fail()`.
+
+With `type = "acp"`, the call and the rest of the answer go in one reply, as the agent runs the tool itself.
+
 ## Testing a permission policy
 
-With `type = "acp"`, a `permission_request` event reaches your plugin's `on.request.permission` handler. It takes `tool_call` and `options` as in [Permissions](/reference/permissions). `scripted.responses` lists the option ids your handlers responded with, in order.
+With `type = "acp"`, a `permission_request` event reaches your plugin's `on.request.permission` handler. It takes `tool_call` and `options` as in [Permissions](/reference/permissions). `scripted.responses` lists the option ids your handlers responded with, in order. A cancel, `data.respond(nil)`, is recorded as `vim.NIL`.
 
 ```lua
 local scripted = require("agent_sdk.test").adapter({
@@ -73,6 +121,36 @@ require("agent_sdk").setup({ adapters = { scripted = scripted } })
 MiniTest.expect.equality(scripted.responses, { "reject" })
 ```
 
+## Testing file handlers
+
+The test adapter doesn't answer file requests, so script your own `respond` and `fail` and record what they're given:
+
+```lua
+local answer
+local scripted = require("agent_sdk.test").adapter({
+  type = "acp",
+  replies = {
+    {
+      {
+        type = "read_file",
+        path = "/tmp/notes.md",
+        respond = function(text)
+          answer = text
+        end,
+        fail = function(err)
+          answer = "failed: " .. err
+        end,
+      },
+      { type = "done" },
+    },
+  },
+})
+```
+
+Without them, your handler throws when it answers. The script doesn't wait for the answer, so this only tests a handler that answers straight away.
+
+## Testing the history
+
 An ACP test adapter also behaves like an agent's history: `session:set_messages()` returns `false, err`.
 
 ## What to cover
@@ -82,3 +160,4 @@ For each conversation in your plugin:
 - A reply that streams and ends in `done`
 - A reply that ends in `error`
 - For each permission policy, one request the policy allows and one it rejects, checked through `scripted.responses`
+- For a conversation with tools, that `scripted.requests[1].tools` holds them, and a scripted `tool_call` your plugin answers

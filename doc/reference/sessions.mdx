@@ -44,7 +44,7 @@ on = {
 }
 ```
 
-Handlers run on the main loop, so they can write to buffers and windows directly. Every prompt ends with exactly one `done` or one `error`. A handler you don't define is skipped.
+Handlers run on the main loop, so they can write to buffers and windows directly. Every prompt ends with exactly one `done` or one `error`. A handler you don't define is skipped. A handler that throws is reported as a Neovim error, and the reply carries on.
 
 `done` receives the whole reply:
 
@@ -150,8 +150,10 @@ session:prompt(last_failed_prompt)
 | Field | |
 | --- | --- |
 | `data.message` | What went wrong |
-| `data.cancelled` | `true` when your plugin stopped the reply |
+| `data.cancelled` | `true` when your plugin or the agent stopped the reply |
 | `data.prompt` | What was passed to `session:prompt()` |
+
+See [Errors](/reference/errors) for what each message means.
 
 ### When an agent's process exits
 
