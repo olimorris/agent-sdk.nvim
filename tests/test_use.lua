@@ -56,6 +56,21 @@ T["tells the user to update AgentSDK when the plugin needs a newer one"] = funct
   end
 end
 
+T["tells the user to update Neovim when it's too old"] = function()
+  local has, installed = vim.fn.has, vim.version
+  MiniTest.finally(function()
+    vim.fn.has, vim.version = has, installed
+  end)
+  vim.fn.has = function(feature)
+    return feature == "nvim-0.13" and 0 or has(feature)
+  end
+  vim.version = function()
+    return "0.12.7"
+  end
+  local ok, err = pcall(dofile, "lua/agentsdk/init.lua")
+  eq({ ok, err }, { false, "AgentSDK needs Neovim 0.13 or later, but 0.12.7 is installed. Update Neovim" })
+end
+
 T["compares versions as numbers"] = function()
   version.current = "0.10.0"
   eq(use("0.9"), true)

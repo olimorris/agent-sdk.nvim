@@ -91,6 +91,8 @@ Returned by `sdk.past_sessions()`, or in the `error` handler from `session:resum
 
 ## Raised errors
 
+`require("agentsdk")` raises `AgentSDK needs Neovim 0.13 or later, but ... is installed` on an older Neovim. The user fixes it by updating Neovim.
+
 `use()` raises `... needs AgentSDK ..., but ... is installed` when the installed AgentSDK is older than the plugin's version. The user fixes it by updating AgentSDK.
 
 It doesn't raise when the plugin's version is too old. It warns the user with `... was built for AgentSDK ..., which ... no longer supports`, and gives the plugin the latest API. To stop the warning, update the plugin.
