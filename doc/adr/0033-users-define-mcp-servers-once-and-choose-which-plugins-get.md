@@ -1,6 +1,5 @@
 ---
 date: 2026-12-22
-status: proposed
 topics: ["tools", "scope", "acp"]
 paths: ["lua/agentsdk/mcp/**", "lua/agentsdk/session.lua", "lua/agentsdk/acp/**"]
 amends: [1, 7]
