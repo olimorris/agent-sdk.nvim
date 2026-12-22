@@ -5,13 +5,13 @@
   topics                 every topic, with how many decisions it has
   history <number>       what a decision replaced, was replaced by and was changed by
   new "<title>" ...      record a decision (see: new --help)
-  sync                   archive superseded files, fix links, rebuild index.json
+  sync                   archive superseded files and fix links
   check                  exit 1 if anything is out of date or invalid
   renumber <file>        give a file the next free number, after a clash
 
 Each decision is NNNN-name.md in this folder. Its frontmatter holds date, topics
 and paths, plus supersedes (replaces all of) or amends (replaces part of).
-"sync" derives superseded_by, amended_by, superseded/ and index.json from those.
+"sync" derives superseded_by, amended_by and superseded/ from those.
 "status: proposed" marks a decision that isn't in force yet. Delete it on acceptance.
 """
 
@@ -30,7 +30,6 @@ from typing import NoReturn
 
 ADR_DIR = Path(__file__).resolve().parent
 ARCHIVE = ADR_DIR / "superseded"
-INDEX = ADR_DIR / "index.json"
 FILENAME = re.compile(r"^(?:adr[-_]?)?(\d+)[-_].+\.md$", re.IGNORECASE)
 FRONTMATTER = re.compile(r"\A---\n(.*?)^---\n", re.DOTALL | re.MULTILINE)
 LINK = re.compile(r"(\]\()([^)#\s]+)((?:#[^)\s]*)?\))")
@@ -323,33 +322,6 @@ def fix_links(text: str, old: Path, new: Path, moves: dict[Path, Path], homes: d
     return LINK.sub(replace, text)
 
 
-def build_index(decisions: list[Decision], homes: dict[str, Path]) -> str:
-    topics: dict[str, list[str]] = {topic: [] for topic in topic_counts(decisions)}
-    entries = {}
-    for decision in decisions:
-        entry: dict[str, object] = {
-            "title": decision.title,
-            "file": homes[decision.path.name].relative_to(ADR_DIR).as_posix(),
-        }
-        if decision.superseded_by:
-            entry["superseded_by"] = [f"{number:04d}" for number in decision.superseded_by]
-        else:
-            entry["paths"] = decision.paths
-            if decision.proposed:
-                entry["status"] = "proposed"
-            for topic in decision.topics:
-                topics[topic].append(decision.label)
-        if decision.amended_by:
-            entry["amended_by"] = [f"{number:04d}" for number in decision.amended_by]
-        entries[decision.label] = entry
-    # One line per topic and decision, so parallel branches rarely conflict
-    topic_lines = ",\n".join(f"    {json.dumps(k)}: {json.dumps(v)}" for k, v in topics.items())
-    entry_lines = ",\n".join(
-        f"    {json.dumps(k)}: {json.dumps(v, ensure_ascii=False)}" for k, v in entries.items()
-    )
-    return f'{{\n  "topics": {{\n{topic_lines}\n  }},\n  "decisions": {{\n{entry_lines}\n  }}\n}}\n'
-
-
 def plan(decisions: list[Decision]) -> tuple[dict[Path, Path], dict[Path, str]]:
     """The moves and writes that would make the folder consistent."""
     homes = {}
@@ -375,9 +347,6 @@ def plan(decisions: list[Decision]) -> tuple[dict[Path, Path], dict[Path, str]]:
         fixed = fix_links(texts.get(path, current), path, new_path, moves, homes)
         if fixed != current:
             writes[new_path] = fixed
-    index = build_index(decisions, homes)
-    if not INDEX.exists() or INDEX.read_text(encoding="utf-8") != index:
-        writes[INDEX] = index
     return moves, writes
 
 
@@ -609,7 +578,7 @@ def main() -> None:
     command.add_argument("--amends", action="append", type=int, default=[], metavar="N", help="replaces part of N")
     command.set_defaults(run=new)
 
-    commands.add_parser("sync", help="archive, fix links, rebuild index.json").set_defaults(run=sync)
+    commands.add_parser("sync", help="archive superseded files and fix links").set_defaults(run=sync)
     commands.add_parser("check", help="exit 1 if anything is out of date").set_defaults(run=check)
 
     command = commands.add_parser("renumber", help="give a file the next free number")
