@@ -332,7 +332,7 @@ end
 ---Fill in the credentials in the adapter's MCP servers
 ---@param adapter agentsdk.ACPAdapter
 ---@return table|nil
-local function fill_mcp_servers(adapter)
+function Connection.fill_mcp_servers(adapter)
   local servers = adapter_utils.set_env_vars({ adapter = adapter, object = adapter.defaults.mcpServers })
   for key, server in pairs(servers or {}) do
     if type(server) == "table" then
@@ -355,7 +355,7 @@ function Connection:resolve_adapter()
   adapter.initialize = adapter_utils.set_env_vars({ adapter = adapter, object = adapter.initialize })
   adapter.defaults.auth_method =
     adapter_utils.set_env_vars({ adapter = adapter, object = adapter.defaults.auth_method })
-  adapter.defaults.mcpServers = fill_mcp_servers(adapter)
+  adapter.defaults.mcpServers = Connection.fill_mcp_servers(adapter)
   local commands = adapter.commands or {}
   local command = commands.selected or commands.default
   if type(command) ~= "table" or #command == 0 then
@@ -864,7 +864,7 @@ end
 
 ---@param usage table
 ---@return table
-local function to_usage(usage)
+function Connection.to_usage(usage)
   -- An agent can send `null` for a count it doesn't have
   local function count(field)
     return type(usage[field]) == "number" and usage[field] or nil
@@ -1089,7 +1089,7 @@ function Connection.connect(opts)
           end,
           done = function(stop_reason, usage)
             if type(usage) == "table" then
-              emit(to_usage(usage))
+              emit(Connection.to_usage(usage))
             end
             if stop_reason == "refusal" then
               return emit({ type = "error", message = "The agent declined this request" })

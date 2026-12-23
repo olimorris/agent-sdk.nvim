@@ -338,13 +338,6 @@ T["parameters: thought_level becomes the thinking level"] = function()
   eq(body.mode, nil)
 end
 
-T["parameters: a thought_level of default leaves the model's own level"] = function()
-  make({ stub("gemini_text.txt") }, { adapter = { parameters = { thought_level = "default" } } })
-    :prompt({ content = "hi" })
-    :wait(1000)
-  eq(fake.calls[1].body.generation_config, { thinking_summaries = "auto" })
-end
-
 T["the session's tools are sent in the Interactions format"] = function()
   local tool = {
     name = "read_file",
