@@ -18,7 +18,7 @@ The user runs `:FixSpell`, and the mistakes in the current buffer are corrected 
 + I receive letters over there.
 ```
 
-New to LLMs and agents? Read [Core concepts](/concepts) first. To try the plugin yourself, you need an adapter in your own config. See [Installation](/installation#set-up-an-adapter).
+New to LLMs and agents? Read [Core concepts](/concepts) first.
 
 ## Build the plugin
 
@@ -223,9 +223,33 @@ return M
 
 ## Try it
 
-Set up your plugin in your config, after `agentsdk.setup()`:
+Set up your plugin in your Neovim config, and name an adapter:
 
 ```lua
+require("your_plugin").setup({ adapter = "copilot" })
+```
+
+These names need no other setup, from AgentSDK 0.2:
+
+| Name | Needs |
+| --- | --- |
+| `copilot` | A [Copilot login](/configure/providers#github-copilot) |
+| `anthropic` | `ANTHROPIC_API_KEY` in your environment |
+| `openai` | `OPENAI_API_KEY` in your environment |
+| `gemini` | `GEMINI_API_KEY` in your environment |
+
+To use Claude Code instead, [install `claude-agent-acp` and sign in to Claude Code](/configure/providers#claude-code) first. Then copy this config:
+
+```lua
+require("agentsdk").setup({
+  adapters = {
+    claude_code = {
+      base = "acp",
+      commands = { default = { "claude-agent-acp" } },
+    },
+  },
+})
+
 require("your_plugin").setup({ adapter = "claude_code" })
 ```
 
