@@ -1,4 +1,4 @@
 {
   "statusCheck": true,
-  "autoReview": ["open", "push", "rebase"]
+  "autoReview": ["open"]
 }
