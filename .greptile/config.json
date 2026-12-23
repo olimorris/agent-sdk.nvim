@@ -1,5 +1,4 @@
 {
   "statusCheck": true,
-  "triggerOnDrafts": true,
   "autoReview": ["open", "push", "rebase"]
 }
