@@ -44,7 +44,7 @@ Open it in Neovim:
 `sdk.log` is the SDK's logger, a `vim.Log`. Write to it when an entry belongs next to the SDK's own, or change its level while you debug:
 
 ```lua
-local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
+local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.2" })
 
 sdk.log.debug("review started", { buf = bufnr })
 vim.log.set_level(sdk.log, vim.log.levels.TRACE)

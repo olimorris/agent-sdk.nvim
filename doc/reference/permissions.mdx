@@ -8,7 +8,7 @@ keywords: ["permissions", "acp", "agent", "permission policy", "allow", "reject"
 A permission policy decides which of an agent's tool calls to allow. An ACP agent reads files, writes files, and runs commands itself, and asks your plugin for permission first. The user picks the adapter, so any adapter can be an agent, and every session needs a permission policy.
 
 ```lua
-local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
+local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.2" })
 
 sdk.session({
   adapter = adapter, -- from sdk.adapter()

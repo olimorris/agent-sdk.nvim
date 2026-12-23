@@ -120,7 +120,7 @@ The rest are bugs in the plugin, so they're raised where the call was made:
 | Error | Fix |
 | --- | --- |
 | `use() needs your plugin's name` | Pass `plugin` |
-| `... asked for version ...` | Pass a version like `"0.1"`, not a range |
+| `... asked for version ...` | Pass a version like `"0.2"`, not a range |
 | `sdk.session() needs an adapter from sdk.adapter()` | Pass the adapter itself, not its name |
 | `adapter has no connect function` | The adapter has no `base`, and no `type` or `connect`. See [Write an adapter](/configure/custom-adapters#write-a-complete-adapter) |
 | `tool "..." needs a description`, or another message about `tools` | Fix the [tool's definition](/reference/tool-calls#define-tools) |
