@@ -1,7 +1,7 @@
 ---
 title: "AgentSDK Lua API reference"
 sidebarTitle: "API"
-description: "Every public function, field, and handler in AgentSDK: use, setup, adapter, session, connect, prompt, ask, options, close, handlers, and the rules they follow."
+description: "Every public function, field, and handler in AgentSDK: use, setup, adapter, adapters, session, connect, prompt, ask, options, close, handlers, and the rules they follow."
 keywords: ["api", "reference", "setup", "adapter", "session", "handlers", "data"]
 ---
 
@@ -59,6 +59,29 @@ The adapter is a copy, so your plugin can change it before it starts a session. 
 `capabilities.tools` is `true` when the adapter's model can call your plugin's tools. For an ACP agent, it's `false` until the session has connected, and stays `false` if the agent [can't call them](/reference/tool-calls#acp-agents).
 
 `capabilities.models` is empty until the SDK knows the models. For an ACP agent, that's once the session has connected. An HTTP adapter lists the models in its config. `openai` replaces that list with the endpoint's models when the session connects, and so does an adapter that extends it without its own `models`. The new list lands on the adapter object you passed to `sdk.session()`. If that request fails, the list stays as it was. `has_model()` never returns `false` for a model it can't check yet, so a plugin never warns the user wrongly.
+
+### List adapters
+
+`sdk.adapters()` lists the adapters the user can pick, for a menu or for completing names on the command line. Added in 0.2. It takes no arguments:
+
+```lua
+for _, entry in ipairs(sdk.adapters()) do
+  print(entry.name, entry.formatted_name) -- anthropic  Anthropic
+end
+```
+
+| Field | |
+| --- | --- |
+| `name` | The name to pass to `sdk.adapter()` |
+| `formatted_name` | The name to show. For the user's adapter, it's the `formatted_name` in its own table, or else its `name`. It never comes from the `base` |
+| `type` | `"http"` or `"acp"` |
+| `source` | `"user"` for an adapter from `setup()`, `"sdk"` for one that needs no setup |
+
+The user's adapters come first, then the SDK's, each sorted by `name`. When the user sets up a name the SDK also has, it's listed once, as theirs.
+
+An adapter with a mistake in its config is left out, and the rest are still listed. `sdk.adapter(name)` returns its error.
+
+Listing starts no agent, sends no request, and reads no credentials. An adapter on the list can still be missing its API key or login.
 
 ## Sessions
 

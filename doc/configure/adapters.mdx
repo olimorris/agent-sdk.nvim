@@ -63,6 +63,16 @@ Another plugin can use your `claude_code` adapter at the same time.
 
 The key, like `claude_code`, is your name for the adapter. `base` names the built-in adapter it starts from, and the rest of the table overrides any part of it. A string, like `claude = "anthropic"`, uses a built-in adapter as it ships, under your own name.
 
+A plugin can list your adapters in a menu. Set `formatted_name` to choose how one is shown. Without it, the menu shows your name for the adapter:
+
+```lua
+claude_code = {
+  base = "acp",
+  formatted_name = "Claude Code",
+  commands = { default = { "claude-agent-acp" } },
+},
+```
+
 A plugin never adds an adapter itself. To use a third-party adapter, add it to your own setup:
 
 ```lua
@@ -201,6 +211,25 @@ These become curl's `--proxy` and `--insecure` flags. They apply only to HTTP ad
 ## For plugin authors
 
 Take an `adapter` option from the user, and resolve the name they give with `sdk.adapter()`. The [chat plugin walkthrough](/walkthroughs/chat-plugin) shows how.
+
+### Let the user pick an adapter
+
+`sdk.adapters()` lists every adapter the user can pick, so your plugin can offer them in a menu. It needs AgentSDK 0.2, so set [`version`](/installation#set-the-version) to at least `"0.2"`:
+
+```lua
+vim.ui.select(sdk.adapters(), {
+  prompt = "Adapter",
+  format_item = function(entry)
+    return entry.formatted_name
+  end,
+}, function(entry)
+  if entry then
+    start_chat(entry.name)
+  end
+end)
+```
+
+`start_chat` is your plugin's own function, which passes the name to `sdk.adapter()`. See [List adapters](/reference/api#list-adapters) for each entry's fields.
 
 ### Let the user pick a model
 

@@ -25,6 +25,13 @@ local M = {}
 ---@field title string?
 ---@field updated_at string? When it was last used, as an ISO 8601 timestamp
 
+---An adapter the user can pick, as sdk.adapters() lists it
+---@class agentsdk.AdapterEntry
+---@field formatted_name string The name to show
+---@field name string The name to pass to sdk.adapter()
+---@field source "user"|"sdk" Whether it's from setup(), or one the SDK provides with no setup
+---@field type "http"|"acp"
+
 local configured = {}
 
 -- What a name means when the user hasn't configured it. `acp` isn't here, as it needs a command to run
@@ -119,6 +126,56 @@ function M.resolve(name)
     adapter.past_sessions = require("agentsdk.store").past_sessions
   end
   return setmetatable(adapter, Adapter)
+end
+
+---Describe one adapter for the list, or return nil when it can't be picked
+---@param name string
+---@param source "user"|"sdk"
+---@return agentsdk.AdapterEntry?
+local function describe(name, source)
+  -- A mistake such as `opts = 1` raises rather than returning an error, and mustn't hide the other adapters
+  local ok, adapter = pcall(M.resolve, name)
+  -- A session can't use any other type, though resolve() lets one through
+  if not ok or not adapter or (adapter.type ~= "http" and adapter.type ~= "acp") then
+    return nil
+  end
+
+  local formatted_name = adapter.formatted_name
+  if source == "user" then
+    -- The resolved name can be the base's, which would show DeepSeek built on openai as "OpenAI"
+    local config = configured[name]
+    formatted_name = type(config) == "table" and config.formatted_name
+  end
+  return {
+    formatted_name = type(formatted_name) == "string" and formatted_name or name,
+    name = name,
+    source = source,
+    type = adapter.type,
+  }
+end
+
+---List the adapters the user can pick, theirs first and then the SDK's own
+---@return agentsdk.AdapterEntry[]
+function M.list()
+  -- A list like `adapters = { "openai" }` has numbers for keys, which aren't names a user can type
+  local users = vim.tbl_filter(function(name)
+    return type(name) == "string"
+  end, vim.tbl_keys(configured))
+  -- The user's config replaces the SDK's adapter even when it's broken, as in resolve()
+  local sdks = vim.tbl_filter(function(name)
+    return configured[name] == nil
+  end, vim.tbl_keys(NO_SETUP))
+  table.sort(users)
+  table.sort(sdks)
+
+  local entries = {}
+  for _, name in ipairs(users) do
+    entries[#entries + 1] = describe(name, "user")
+  end
+  for _, name in ipairs(sdks) do
+    entries[#entries + 1] = describe(name, "sdk")
+  end
+  return entries
 end
 
 ---Copy the adapter `config.base` names and merge the rest of `config` over it
