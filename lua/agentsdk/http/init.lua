@@ -108,6 +108,18 @@ function Client.merge_body(opts)
   )
 end
 
+---Copy what a request is built from, with each `${name}` left unfilled
+---@param opts { adapter: agentsdk.HTTPAdapter, payload: agentsdk.HTTPPayload }
+---@return { adapter: agentsdk.HTTPAdapter, payload: agentsdk.HTTPPayload }
+local function loggable(opts)
+  -- Request handlers can change both, so the log's body is built from its own copy
+  local copy = vim.deepcopy({ adapter = opts.adapter, payload = opts.payload })
+  for name in pairs(copy.adapter.env_replaced) do
+    copy.adapter.env_replaced[name] = "${" .. name .. "}"
+  end
+  return copy
+end
+
 ---Build the curl args every request shares, plus the adapter's headers file
 ---@async
 ---@param opts { adapter: agentsdk.HTTPAdapter, stream?: boolean }
@@ -170,11 +182,19 @@ function Client:request(opts)
     return
   end
 
+  -- Copied before the request's handlers run, and only when the log will show it
+  local unfilled = vim.log.get_level(log) <= vim.log.levels.TRACE and loggable({ adapter = adapter, payload = payload })
   local body = self.methods.encode(Client.merge_body({ adapter = adapter, payload = payload }))
   local url = adapter_utils.set_env_vars({ adapter = adapter, object = adapter.url })
-  -- Never log the headers, env or filled-in URL: they hold the user's credentials
+  -- Never log the headers, env, or filled-in URL or parameters: they hold the user's credentials
   log.debug("http request", adapter.name, adapter.url)
-  log.trace("http body", body)
+  if unfilled then
+    -- A handler can fail on a `${name}` it expects to be filled in, which mustn't stop the request
+    local ok, unfilled_body = pcall(function()
+      return self.methods.encode(Client.merge_body(unfilled))
+    end)
+    log.trace("http body", ok and unfilled_body or "couldn't be built for the log")
+  end
   local body_file = write_temp_file(".json", body)
   local raw, headers_file = Client.build_curl_args({ adapter = adapter, stream = adapter.opts and adapter.opts.stream })
   local temp_files = { body_file, headers_file }

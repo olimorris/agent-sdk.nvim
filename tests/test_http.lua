@@ -101,6 +101,74 @@ T["a key in the URL reaches the request, not the debug log"] = function()
   eq(logged(entries, "http request"), { { "http request", "anthropic", url } })
 end
 
+T["a key in the parameters reaches the request, not the trace log"] = function()
+  local entries = capture_log()
+  local parameters = { max_tokens = 100, user = "${api_key}" }
+  agentsdk.setup({ adapters = { anthropic = anthropic({ parameters = parameters }) }, log_level = "trace" })
+  fake.on_call = function(call)
+    fake_http.deliver(call, stub("anthropic_text.txt"))
+  end
+  sdk.session({ adapter = sdk.adapter("anthropic") }):prompt({ content = "hi" }):wait(1000)
+
+  local sent = fake.calls[1].body
+  eq(sent.user, "dummy-key")
+  eq(sent.max_tokens, 100)
+  eq(vim.inspect(entries):find("dummy-key", 1, true), nil)
+
+  local bodies = logged(entries, "http body")
+  eq(#bodies, 1)
+  eq(vim.json.decode(bodies[1][2]), vim.tbl_extend("force", sent, { user = "${api_key}" }))
+end
+
+T["logging the body leaves the request alone when a handler changes the adapter and messages"] = function()
+  local entries = capture_log()
+  local adapter = anthropic({
+    handlers = {
+      request = {
+        build_messages = function(self, args)
+          self.headers["x-builds"] = (self.headers["x-builds"] or "") .. "+"
+          args.messages[1].content = args.messages[1].content .. "!"
+          return { messages = args.messages }
+        end,
+      },
+    },
+  })
+  agentsdk.setup({ adapters = { anthropic = adapter }, log_level = "trace" })
+  fake.on_call = function(call)
+    fake_http.deliver(call, stub("anthropic_text.txt"))
+  end
+  sdk.session({ adapter = sdk.adapter("anthropic") }):prompt({ content = "hi" }):wait(1000)
+
+  local call = fake.calls[1]
+  eq(call.body.messages[1].content, "hi!")
+  eq(call.headers_text:match("x%-builds: (%S+)"), "+")
+  eq(vim.json.decode(logged(entries, "http body")[1][2]), call.body)
+end
+
+T["a handler that fails on an unfilled ${name} doesn't stop the request"] = function()
+  local entries = capture_log()
+  local adapter = anthropic({
+    handlers = {
+      request = {
+        build_parameters = function(_, args)
+          assert(args.params.user == "dummy-key", "not filled in")
+          return args.params
+        end,
+      },
+    },
+    parameters = { user = "${api_key}" },
+  })
+  agentsdk.setup({ adapters = { anthropic = adapter }, log_level = "trace" })
+  fake.on_call = function(call)
+    fake_http.deliver(call, stub("anthropic_text.txt"))
+  end
+  local _, err = sdk.session({ adapter = sdk.adapter("anthropic") }):prompt({ content = "hi" }):wait(1000)
+
+  eq(err, nil)
+  eq(fake.calls[1].body.user, "dummy-key")
+  eq(logged(entries, "http body"), { { "http body", "couldn't be built for the log" } })
+end
+
 T["a key in the URL stays out of the debug log when the models are fetched"] = function()
   local entries = capture_log()
   local url = "https://example.com/${api_key}/v1/chat/completions"
