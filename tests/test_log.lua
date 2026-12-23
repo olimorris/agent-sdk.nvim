@@ -163,6 +163,57 @@ T["a credential in the command reaches the agent, not the log"] = function()
   eq(started, { { level = vim.log.levels.INFO, args = { "agent started", command } } })
 end
 
+T["MCP servers' credentials"]["filled in from the adapter's env aren't logged, and a name is sent as written"] = function(
+  method
+)
+  agentsdk.setup({
+    adapters = {
+      agent = {
+        base = "acp",
+        commands = { default = { "some-agent" } },
+        defaults = {
+          mcpServers = {
+            {
+              name = "mine-${token}",
+              command = "mine",
+              args = { "--key=${token}" },
+              env = { { name = "TOKEN", value = "${token}" } },
+            },
+            { name = "plain", command = "plain" },
+          },
+        },
+        env = { token = "cmd:printf 'filled-%s' secret" },
+      },
+    },
+    log_level = "trace",
+  })
+  agent.on_prompt = function(message)
+    agent.send({ id = message.id, result = { stopReason = "end_turn" } })
+  end
+  local session = sdk.session({ adapter = sdk.adapter("agent") })
+  if method == "session/load" then
+    agent.past = {}
+    session:resume({ id = "s1" }):wait(1000)
+  else
+    session:prompt({ content = "hi" }):wait(1000)
+  end
+
+  local received = agent.methods(method)
+  eq(#received, 1)
+  eq(received[1].params.mcpServers[1], {
+    name = "mine-${token}",
+    command = "mine",
+    args = { "--key=filled-secret" },
+    env = { { name = "TOKEN", value = "filled-secret" } },
+  })
+  eq(vim.inspect(entries):find("filled-secret", 1, true), nil)
+
+  local logged = vim.iter(entries):find(function(entry)
+    return type(entry.args[2]) == "table" and entry.args[2].method == method
+  end)
+  eq(logged.args[2].params.mcpServers, { { name = "mine-${token}" }, { name = "plain" } })
+end
+
 T["a failed prompt is logged as an error, and nothing below warn by default"] = function()
   agentsdk.setup({ adapters = { agent = { base = "acp" } }, log_level = "warn" })
   sdk.session({ adapter = sdk.adapter("agent") }):prompt({ content = "hi" }):wait(1000)

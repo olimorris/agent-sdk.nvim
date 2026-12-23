@@ -277,6 +277,25 @@ function M.set_env_vars(opts)
   end
 end
 
+---Set env vars in every string of a value, however deeply nested
+---@param opts { adapter: table, object: any }
+---@return any
+function M.set_nested_env_vars(opts)
+  local adapter, object = opts.adapter, opts.object
+  if type(object) == "string" then
+    return replace_var(adapter, { str = object })
+  elseif type(object) ~= "table" then
+    return object
+  end
+
+  local replaced = {}
+  for k, v in pairs(object) do
+    replaced[k] = M.set_nested_env_vars({ adapter = adapter, object = v })
+  end
+  -- vim.empty_dict() is a metatable, and without it an empty object is sent as a list
+  return setmetatable(replaced, getmetatable(object))
+end
+
 ---Get the id that pairs a tool call with its result
 ---@param tool_call table
 ---@return string|nil

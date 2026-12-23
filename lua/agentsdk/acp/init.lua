@@ -329,6 +329,21 @@ end
 -- The agent's process
 --=============================================================================
 
+---Fill in the credentials in the adapter's MCP servers
+---@param adapter agentsdk.ACPAdapter
+---@return table|nil
+local function fill_mcp_servers(adapter)
+  local servers = adapter_utils.set_env_vars({ adapter = adapter, object = adapter.defaults.mcpServers })
+  for key, server in pairs(servers or {}) do
+    if type(server) == "table" then
+      servers[key] = adapter_utils.set_nested_env_vars({ adapter = adapter, object = server })
+      -- The log shows a server's name, so it never holds a credential
+      servers[key].name = server.name
+    end
+  end
+  return servers
+end
+
 ---Copy the adapter and resolve its environment variables
 ---@return agentsdk.ACPAdapter|nil adapter, string|nil err
 function Connection:resolve_adapter()
@@ -340,7 +355,7 @@ function Connection:resolve_adapter()
   adapter.initialize = adapter_utils.set_env_vars({ adapter = adapter, object = adapter.initialize })
   adapter.defaults.auth_method =
     adapter_utils.set_env_vars({ adapter = adapter, object = adapter.defaults.auth_method })
-  adapter.defaults.mcpServers = adapter_utils.set_env_vars({ adapter = adapter, object = adapter.defaults.mcpServers })
+  adapter.defaults.mcpServers = fill_mcp_servers(adapter)
   local commands = adapter.commands or {}
   local command = commands.selected or commands.default
   if type(command) ~= "table" or #command == 0 then

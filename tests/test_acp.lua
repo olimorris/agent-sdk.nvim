@@ -676,6 +676,74 @@ T["closing the session stops the agent"] = function()
   eq(agent.job.killed, "sigterm")
 end
 
+T["credentials in the adapter's MCP servers"] = MiniTest.new_set()
+
+---Start an agent with these MCP servers, and return the ones it receives
+local function received_servers(servers, env)
+  agent.on_prompt = finish
+  local session = make(nil, acp({ defaults = { mcpServers = servers }, env = env }))
+  local _, err = session:prompt({ content = "hi" }):wait(1000)
+  eq(err, nil)
+  return agent.methods("session/new")[1].params.mcpServers
+end
+
+T["credentials in the adapter's MCP servers"]["are filled in, in args and env"] = function()
+  local servers = received_servers({
+    {
+      name = "github",
+      command = "github-mcp-server",
+      args = { "--token=${token}" },
+      env = { { name = "GITHUB_TOKEN", value = "${token}" } },
+    },
+  }, { token = "cmd:printf secret" })
+  eq(servers, {
+    {
+      name = "github",
+      command = "github-mcp-server",
+      args = { "--token=secret" },
+      env = { { name = "GITHUB_TOKEN", value = "secret" } },
+    },
+  })
+end
+
+T["credentials in the adapter's MCP servers"]["are filled in at any depth but not in its name, and all else is sent as written"] = function()
+  -- One table in two places, so a value that looks like a `${name}` would be filled in twice
+  local shared = { value = "${tricky}" }
+  local servers = received_servers({
+    {
+      name = "${token}-server",
+      ["${token}"] = "key",
+      _meta = {
+        deep = { { name = "${token}", deeper = { "${token}", "${unknown}", 1, true, vim.NIL } } },
+        list = {},
+        object = vim.empty_dict(),
+      },
+      one = shared,
+      two = shared,
+    },
+    function()
+      return { name = "from-function", args = { "${token}" } }
+    end,
+  }, { token = "cmd:printf secret", tricky = "cmd:printf '${token}'" })
+  eq(servers, {
+    {
+      name = "${token}-server",
+      ["${token}"] = "key",
+      _meta = {
+        deep = { { name = "secret", deeper = { "secret", "${unknown}", 1, true, vim.NIL } } },
+        list = {},
+        object = {},
+      },
+      one = { value = "${token}" },
+      two = { value = "${token}" },
+    },
+    { name = "from-function", args = { "secret" } },
+  })
+  -- `eq` can't tell an empty list from an empty object
+  eq(vim.json.encode(servers[1]._meta.list), "[]")
+  eq(vim.json.encode(servers[1]._meta.object), "{}")
+end
+
 T["the adapter's env reaches the agent's process"] = function()
   vim.env.AGENTSDK_TEST_TOKEN = "secret"
   agent.on_prompt = finish
