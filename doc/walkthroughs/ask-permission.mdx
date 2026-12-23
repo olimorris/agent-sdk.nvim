@@ -43,19 +43,19 @@ Everything goes in one file, `lua/your_plugin.lua`.
 
     local M = {}
 
-    local item = { type = "string", description = "The item's text, without its checkbox" }
-    local new_text = { type = "string", description = "The item's new text, without its checkbox" }
+    local item_property = { type = "string", description = "The item's text, without its checkbox" }
+    local new_text_property = { type = "string", description = "The item's new text, without its checkbox" }
 
-    local function tool(name, description, properties)
+    local function define_tool(name, description, properties)
       local parameters = { type = "object", properties = properties, required = vim.tbl_keys(properties) }
       return { name = name, description = description, parameters = parameters }
     end
 
     local tools = {
       { name = "read_list", description = "Read the user's to-do list" },
-      tool("tick_off", "Tick off an item", { item = item }),
-      tool("rename", "Change an item's text", { item = item, new_text = new_text }),
-      tool("delete", "Delete an item", { item = item }),
+      define_tool("tick_off", "Tick off an item", { item = item_property }),
+      define_tool("rename", "Change an item's text", { item = item_property, new_text = new_text_property }),
+      define_tool("delete", "Delete an item", { item = item_property }),
     }
     ```
 
@@ -72,10 +72,10 @@ Everything goes in one file, `lua/your_plugin.lua`.
     ```
   </Step>
   <Step title="Change an item">
-    `find` looks for the item when the change is made, not when the model asks for it. By then, an earlier call or the user may have moved it:
+    `find_row` looks for the item when the change is made, not when the model asks for it. By then, an earlier call or the user may have moved it:
 
     ```lua
-    local function find(buf, text)
+    local function find_row(buf, text)
       for number, line in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
         if line:match("^%- %[.%] (.*)") == text then
           return number - 1
@@ -85,7 +85,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
     end
 
     local function change(buf, name, args)
-      local row = find(buf, args.item)
+      local row = find_row(buf, args.item)
       if name == "tick_off" then
         vim.api.nvim_buf_set_text(buf, row, 3, row, 4, { "x" })
       elseif name == "rename" then
@@ -96,7 +96,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
     end
     ```
 
-    `find` raises an error if the item has gone. A later step passes that error to the model.
+    `find_row` raises an error if the item has gone. A later step passes that error to the model.
   </Step>
   <Step title="Open the list">
     `:Todo` opens an empty scratch buffer. Three variables track the prompt in progress:
@@ -124,7 +124,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
           return
         end
 
-        local function answer(choice)
+        local function on_choice(choice)
           if waiting[1] ~= request then
             return
           end
@@ -135,10 +135,10 @@ Everything goes in one file, `lua/your_plugin.lua`.
         end
 
         if allow_all and request.can_allow_all then
-          return answer("Allow")
+          return on_choice("Allow")
         end
         local choices = request.can_allow_all and { "Allow", "Allow all", "Reject" } or { "Allow", "Reject" }
-        vim.ui.select(choices, { prompt = request.question }, answer)
+        vim.ui.select(choices, { prompt = request.question }, on_choice)
       end
 
       local function ask(request)
@@ -151,7 +151,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
 
     Each request brings its `question` and an `answer` function, which takes `true` or `false`. `ask_next` handles the rest:
 
-    - **Late answers:** `vim.ui.select()` can't close a picker, so a question can outlive its prompt. If its request is no longer first in the queue, `answer` does nothing
+    - **Late answers:** `vim.ui.select()` can't close a picker, so a question can outlive its prompt. If its request is no longer first in the queue, `on_choice` does nothing
     - **"Allow all":** it's only offered to a request with `can_allow_all`. It also covers the calls already in the queue, as `ask_next` checks it before each question
     - **No choice:** closing the picker passes `nil`, which counts as a rejection
   </Step>
@@ -307,19 +307,19 @@ local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.2" })
 
 local M = {}
 
-local item = { type = "string", description = "The item's text, without its checkbox" }
-local new_text = { type = "string", description = "The item's new text, without its checkbox" }
+local item_property = { type = "string", description = "The item's text, without its checkbox" }
+local new_text_property = { type = "string", description = "The item's new text, without its checkbox" }
 
-local function tool(name, description, properties)
+local function define_tool(name, description, properties)
   local parameters = { type = "object", properties = properties, required = vim.tbl_keys(properties) }
   return { name = name, description = description, parameters = parameters }
 end
 
 local tools = {
   { name = "read_list", description = "Read the user's to-do list" },
-  tool("tick_off", "Tick off an item", { item = item }),
-  tool("rename", "Change an item's text", { item = item, new_text = new_text }),
-  tool("delete", "Delete an item", { item = item }),
+  define_tool("tick_off", "Tick off an item", { item = item_property }),
+  define_tool("rename", "Change an item's text", { item = item_property, new_text = new_text_property }),
+  define_tool("delete", "Delete an item", { item = item_property }),
 }
 
 local questions = {
@@ -328,7 +328,7 @@ local questions = {
   delete = 'Delete "%s"?',
 }
 
-local function find(buf, text)
+local function find_row(buf, text)
   for number, line in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
     if line:match("^%- %[.%] (.*)") == text then
       return number - 1
@@ -338,7 +338,7 @@ local function find(buf, text)
 end
 
 local function change(buf, name, args)
-  local row = find(buf, args.item)
+  local row = find_row(buf, args.item)
   if name == "tick_off" then
     vim.api.nvim_buf_set_text(buf, row, 3, row, 4, { "x" })
   elseif name == "rename" then
@@ -361,7 +361,7 @@ local function open(name)
       return
     end
 
-    local function answer(choice)
+    local function on_choice(choice)
       if waiting[1] ~= request then
         return
       end
@@ -372,10 +372,10 @@ local function open(name)
     end
 
     if allow_all and request.can_allow_all then
-      return answer("Allow")
+      return on_choice("Allow")
     end
     local choices = request.can_allow_all and { "Allow", "Allow all", "Reject" } or { "Allow", "Reject" }
-    vim.ui.select(choices, { prompt = request.question }, answer)
+    vim.ui.select(choices, { prompt = request.question }, on_choice)
   end
 
   local function ask(request)
