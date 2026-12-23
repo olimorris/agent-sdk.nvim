@@ -7,13 +7,15 @@ keywords: ["acp", "anthropic", "claude code", "codex", "copilot", "gemini", "gem
 
 AgentSDK works with every provider and agent in this table, and with others like them. It ships one adapter per API format. Other providers extend one of those adapters, and any ACP agent extends `acp`.
 
+The names `anthropic`, `copilot`, `gemini`, `openai`, and `openai_responses` need no setup, and your own config for one of them is used instead. The rest need a config, and an ACP agent's needs a command to run.
+
 | Name | Transport | Auth | Setup |
 | --- | --- | --- | --- |
 | `openai` | HTTP | `OPENAI_API_KEY` or `env.api_key` | [OpenAI](/configure/providers#openai) |
 | `openai_responses` | HTTP | `OPENAI_API_KEY` or `env.api_key` | [OpenAI Responses](/configure/providers#openai-responses) |
 | `anthropic` | HTTP | `ANTHROPIC_API_KEY` or `env.api_key` | [Anthropic](/configure/providers#anthropic) |
 | `gemini` | HTTP | `GEMINI_API_KEY` or `env.api_key` | [Gemini](/configure/providers#gemini) |
-| GitHub Copilot, a shipped extension of `openai` | HTTP | The copilot.vim or copilot.lua token, or `GITHUB_TOKEN` in a Codespace | [GitHub Copilot](/configure/providers#github-copilot) |
+| `copilot` (GitHub Copilot), a shipped extension of `openai` | HTTP | The copilot.vim or copilot.lua token, or `GITHUB_TOKEN` in a Codespace | [GitHub Copilot](/configure/providers#github-copilot) |
 | Ollama, a config that extends `openai` | HTTP | None | [Ollama](/configure/providers#ollama) |
 | OpenRouter, a config that extends `openai` | HTTP | `env.api_key` | [OpenRouter](/configure/providers#openrouter) |
 | Claude Code | ACP | An existing login, `CLAUDE_CODE_OAUTH_TOKEN`, or `ANTHROPIC_API_KEY` | [Claude Code](/configure/providers#claude-code) |

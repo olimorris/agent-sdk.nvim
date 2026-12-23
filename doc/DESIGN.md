@@ -24,6 +24,7 @@ AgentSDK is a headless library that does this once. Users configure their adapte
 ## The user
 
 - Configures adapters, credentials and models once, in `setup({ adapters = ... })`
+- Needs no setup for `anthropic`, `copilot`, `gemini`, `openai` or `openai_responses`, given a Copilot login or an API key in the usual environment variable. Their own config for one of these names replaces the SDK's. `acp` always needs a config, with a command to run ([0039](adr/0039-some-adapters-need-no-setup-and-the-users-config-wins.md))
 - Credentials work as in CodeCompanion: environment variables, `cmd:` for password managers, and functions
 - Adds third-party adapters in their own setup (`adapters = { vertex = require("vertex-adapter") }`). A plugin never registers an adapter itself
 - Builds on a built-in adapter with `base = "name"` in the adapter's table, resolved when a plugin first asks for it. A string (`anthropic = "anthropic"`) uses a built-in adapter unchanged. CodeCompanion's `extend()` is gone
@@ -31,7 +32,7 @@ AgentSDK is a headless library that does this once. Users configure their adapte
 ## Plugins
 
 - Get the SDK from `require("agentsdk").use({ plugin, version })`, which raises when the plugin needs a newer SDK. Skipping `use()` or naming no version means the latest API, and so does a version that's no longer supported, with a warning to the user ([0034](adr/0034-plugins-name-the-version-they-were-built-for.md))
-- Refer to adapters by the name the user gave them. `sdk.adapter(name)` returns the adapter, or `nil, err` with an error the plugin can show the user
+- Refer to adapters by name: one the user configured, or one of the five that need no setup. `sdk.adapter(name)` returns the adapter, or `nil, err` with an error the plugin can show the user
 - Take the user's choice as one `adapter` option: a name, or `{ name = ..., model = ... }`
 - May override the model for a session
 - May read an adapter's `name`, `type` (`"http"` or `"acp"`) and capabilities (tools, vision, reasoning, models). Capabilities are read-only

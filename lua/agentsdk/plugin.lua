@@ -6,7 +6,7 @@ local adapters = require("agentsdk.adapters")
 ---@field permissions table
 local M = {}
 
----Get an adapter by the name the user gave it in setup()
+---Get a copy of the user's adapter by name, or of one that needs no setup
 ---@param name string
 ---@return agentsdk.Adapter?, string?
 function M.adapter(name)

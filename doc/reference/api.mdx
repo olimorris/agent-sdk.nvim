@@ -22,7 +22,7 @@ It raises an error when the installed AgentSDK is older than `version`. When Age
 
 ## Setup
 
-`require("agentsdk").setup({ adapters = { ... } })` registers the user's adapters. Plugins don't call it, except in tests. See [Configure adapters](/configure/adapters).
+`require("agentsdk").setup({ adapters = { ... } })` registers the user's adapters. It's optional, as [some adapters need no setup](#adapters). Plugins don't call it, except in tests. See [Configure adapters](/configure/adapters).
 
 An adapter in `setup()` with `base = "name"` copies that built-in adapter and overrides any part of it. One without `base` is a complete adapter, used as it is.
 
@@ -38,11 +38,18 @@ The `http` options apply only to HTTP adapters. ACP agents make their own reques
 
 ## Adapters
 
-`sdk.adapter(name)` returns the user's adapter, or `nil, err` with an error the plugin can show the user.
+`sdk.adapter(name)` returns an adapter, or `nil, err` with an error the plugin can show the user. It looks for the name in two places, in order:
+
+1. The user's `agentsdk.setup()`. If the name is there, only the user's config counts, and a mistake in it returns an error
+2. The adapters that need no setup: `anthropic`, `copilot`, `gemini`, `openai`, and `openai_responses`. Added in 0.2
+
+`acp` isn't one of them, as it needs a config with a command to run. A plugin can't add an adapter.
+
+The adapter is a copy, so your plugin can change it before it starts a session. The next `sdk.adapter()` call isn't affected. An adapter can also resolve without its API key or login. The error then arrives when a session needs it.
 
 | Field | |
 | --- | --- |
-| `adapter.name` | The user's name for it |
+| `adapter.name` | The name you asked for |
 | `adapter.type` | `"http"` or `"acp"` |
 | `adapter.capabilities` | Read-only. `tools`, `vision`, and `reasoning` are booleans, and `models` is a list |
 | `adapter:has_model(model)` | `false` only when the adapter knows its models and `model` isn't one of them |

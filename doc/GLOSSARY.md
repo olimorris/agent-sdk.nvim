@@ -63,7 +63,7 @@ _Avoid_: Protocol, channel
 ### Adapters
 
 **Adapter**:
-A table that describes how to talk to one **provider** or **agent**. The **user** names it, and a **plugin** asks for it by that name.
+A table that describes how to talk to one **provider** or **agent**. A **plugin** asks for it by name. The **user** picks that name in their config, except for the few **adapters** that need no setup.
 _Avoid_: Driver, connector
 
 **Built-in adapter**:

@@ -20,7 +20,7 @@ Returned by `sdk.adapter()`. The user fixes these in their `agentsdk.setup()`:
 
 | Error | Fix |
 | --- | --- |
-| `no adapter named "..."` | Add an adapter by that name, or correct the name given to the plugin. A name like `table: 0x...` means the plugin passed on a [`{ name, model }` table](/configure/adapters#let-the-user-pick-a-model) without unpacking it |
+| `no adapter named "..."` | Add an adapter by that name, or correct the name given to the plugin. Only `anthropic`, `copilot`, `gemini`, `openai`, and `openai_responses` [need no setup](/configure/adapters#adapters-that-need-no-setup). A name like `table: 0x...` means the plugin passed on a [`{ name, model }` table](/configure/adapters#let-the-user-pick-a-model) without unpacking it |
 | `adapter "..." has the base "...", which isn't a built-in adapter` | Set `base` to one of the [built-in adapters](/configure/adapters#built-in-adapters) |
 | `adapter "..." must be a table or the name of a built-in adapter` | Give the adapter a table or a string |
 

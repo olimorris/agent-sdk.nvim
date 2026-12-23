@@ -1,8 +1,9 @@
 --=============================================================================
 -- GitHub Copilot - Ported from CodeCompanion's codecompanion/adapters/http/copilot/init.lua
 --
--- An extension of `openai`, not an adapter of its own. Use it in setup with:
---   adapters = { copilot = require("agentsdk.extensions.copilot") }
+-- An extension of `openai`, not an adapter of its own. A plugin can ask for `copilot` with no
+-- setup. To change it, extend it in setup with:
+--   adapters = { copilot = { base = require("agentsdk.extensions.copilot"), ... } }
 --
 -- Copilot has no wire format of its own. Each model speaks OpenAI Chat Completions or
 -- OpenAI Responses, so the handlers below hand the format work to the `openai` and

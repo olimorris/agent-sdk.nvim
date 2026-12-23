@@ -177,6 +177,46 @@ T["a complete adapter's connection:open() runs on connect, and is optional"] = f
 end
 
 --=============================================================================
+-- Adapters that need no setup
+--=============================================================================
+
+local no_setup = MiniTest.new_set({
+  parametrize = { { "anthropic" }, { "copilot" }, { "gemini" }, { "openai" }, { "openai_responses" } },
+})
+T["with no setup"] = no_setup
+
+no_setup["sdk.adapter() returns the adapter"] = function(name)
+  agentsdk.setup({})
+  local adapter = assert(sdk.adapter(name))
+  eq({ adapter.name, adapter.type, adapter.capabilities.tools }, { name, "http", true })
+end
+
+no_setup["the user's config wins, even when it's invalid"] = function(name)
+  agentsdk.setup({ adapters = { [name] = { base = "acp", commands = { default = { "some-agent" } } } } })
+  eq(assert(sdk.adapter(name)).type, "acp")
+
+  agentsdk.setup({ adapters = { [name] = { base = "missing" } } })
+  local adapter, err = sdk.adapter(name)
+  eq({ adapter, type(err) }, { nil, "string" })
+end
+
+no_setup["the adapter is a copy the plugin can change"] = function(name)
+  agentsdk.setup({})
+  local first = assert(sdk.adapter(name))
+  local url = first.url
+  first.url = "https://example.com"
+  first.headers.contract = "changed"
+  local second = assert(sdk.adapter(name))
+  eq({ second.url, second.headers.contract }, { url, nil })
+end
+
+T["acp needs the user's config"] = function()
+  agentsdk.setup({})
+  local adapter, err = sdk.adapter("acp")
+  eq({ adapter, type(err) }, { nil, "string" })
+end
+
+--=============================================================================
 -- Session options
 --=============================================================================
 

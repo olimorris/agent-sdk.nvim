@@ -1,4 +1,4 @@
-*agentsdk.txt* *agentsdk* For NVIM v0.13          Last change: 2026 December 22
+*agentsdk.txt* *agentsdk* For NVIM v0.13          Last change: 2026 December 23
 
 ==============================================================================
 Table of Contents                                 *agentsdk-table-of-contents*
@@ -25,6 +25,8 @@ Table of Contents                                 *agentsdk-table-of-contents*
   - Set the version                    |agentsdk-installation-set-the-version|
   - Set up an adapter                |agentsdk-installation-set-up-an-adapter|
 5. Adapters                                                |agentsdk-adapters|
+  - Adapters that need no setup |agentsdk-adapters-adapters-that-need-no-setup|
+  - Set up an adapter                    |agentsdk-adapters-set-up-an-adapter|
   - Built-in adapters                    |agentsdk-adapters-built-in-adapters|
   - Parameters                                  |agentsdk-adapters-parameters|
   - Extend an adapter                    |agentsdk-adapters-extend-an-adapter|
@@ -201,9 +203,11 @@ An adapter is how the SDK talks to one provider. There are two kinds:
 Your plugin uses both the same way. See Transports (|agentsdk-transports|) for
 why there are two, and the few places they differ.
 
-Your users set up their adapters, and the credentials each one needs, in
-`agentsdk.setup()`. Your plugin asks for one by name. See Configure adapters
-(|agentsdk-adapters|).
+Your plugin asks for an adapter by name. `anthropic`, `copilot`, `gemini`,
+`openai`, and `openai_responses` need no setup, only an API key in the
+environment or a Copilot login. Your users set up any other adapter, and any
+they want to change, in `agentsdk.setup()`. An agent always needs a config,
+with the command that starts it. See Configure adapters (|agentsdk-adapters|).
 
 
 SESSIONS                                     *agentsdk-core-concepts-sessions*
@@ -499,7 +503,16 @@ Keep it for your own config or a quick try.
 SET UP AN ADAPTER                    *agentsdk-installation-set-up-an-adapter*
 
 Your plugin uses whichever adapter the user names, so you need one of your own
-to try it. Add one to your Neovim config:
+to try it.
+
+From AgentSDK 0.2, `anthropic`, `copilot`, `gemini`, `openai`, and
+`openai_responses` need no setup. If you have a Copilot login
+(|agentsdk-providers-and-agents-github-copilot|), or an API key in the usual
+environment variable (|agentsdk-adapters-adapters-that-need-no-setup|), use one
+of those names. If you configure one yourself, your config is used instead.
+
+Any other adapter goes in your Neovim config. An agent always does, as `acp`
+needs a command to run:
 
 >lua
     require("agentsdk").setup({
@@ -533,6 +546,39 @@ AgentSDK can use it. You choose which adapter each plugin gets.
         C -->|"sdk.adapter(#quot;anthropic#quot;)"| B
 <
 
+
+ADAPTERS THAT NEED NO SETUP    *agentsdk-adapters-adapters-that-need-no-setup*
+
+Five adapters work without `agentsdk.setup()`, from AgentSDK 0.2. Name one in a
+plugin's config and start chatting:
+
+  --------------------------------------------------------------------------------------
+  Name                                Needs
+  ----------------------------------- --------------------------------------------------
+  anthropic                           ANTHROPIC_API_KEY in your environment
+
+  copilot                             A GitHub Copilot login
+                                      (|agentsdk-providers-and-agents-github-copilot|)
+
+  gemini                              GEMINI_API_KEY in your environment
+
+  openai                              OPENAI_API_KEY in your environment
+
+  openai_responses                    OPENAI_API_KEY in your environment
+  --------------------------------------------------------------------------------------
+>lua
+    require("your_plugin").setup({ adapter = "copilot" })
+<
+
+To change one, set it up (|agentsdk-adapters-set-up-an-adapter|) under the same
+name, with a `base`. Your config then replaces the SDK's, and a mistake in it
+gives an error rather than falling back. Every other adapter needs a config.
+That includes `acp`, which needs a command to run
+(|agentsdk-providers-and-agents-other-acp-agents|).
+
+
+SET UP AN ADAPTER                        *agentsdk-adapters-set-up-an-adapter*
+
 First, set up your adapters in your Neovim config:
 
 >lua
@@ -562,8 +608,8 @@ Another plugin can use your `claude_code` adapter at the same time.
 
 The key, like `claude_code`, is your name for the adapter. `base` names the
 built-in adapter it starts from, and the rest of the table overrides any part
-of it. A string, like `anthropic = "anthropic"`, uses a built-in adapter as it
-ships.
+of it. A string, like `claude = "anthropic"`, uses a built-in adapter as it
+ships, under your own name.
 
 A plugin never adds an adapter itself. To use a third-party adapter, add it to
 your own setup:
@@ -593,6 +639,7 @@ agent, extends one of them.
   gemini             HTTP   Google's Gemini Interactions API
   openai             HTTP   OpenAI's Chat Completions API
   openai_responses   HTTP   OpenAI's Responses API
+The HTTP ones need no setup (|agentsdk-adapters-adapters-that-need-no-setup|).
 See Providers and agents (|agentsdk-providers-and-agents|) for a setup to copy
 for each.
 
@@ -819,6 +866,11 @@ adapters = { ... } })`. They all take the same shape:
 - **env** holds credentials (|agentsdk-credentials|)
 - **parameters** holds everything else, like the model, how hard it thinks, or any setting the provider or agent accepts. See Parameters (|agentsdk-parameters|) for how each key reaches each provider
 
+Five names work with no setup: `anthropic`, `copilot`, `gemini`, `openai`, and
+`openai_responses`. Set one up only to change it, and your config is used
+instead. Everything else on this page needs a config, and an agent's needs a
+command to run.
+
 You can hand this page to your coding agent to set it up for you.
 
 
@@ -826,7 +878,8 @@ ANTHROPIC                            *agentsdk-providers-and-agents-anthropic*
 
 Calls Anthropic's Messages API
 <https://platform.claude.com/docs/en/api/messages>. Reads your key from
-`ANTHROPIC_API_KEY`, so if that's set, `anthropic = "anthropic"` is enough:
+`ANTHROPIC_API_KEY`, so if that's set, `anthropic` needs no setup. To keep the
+key elsewhere or change the parameters, add it:
 
 >lua
     anthropic = {
@@ -973,7 +1026,8 @@ GEMINI                                  *agentsdk-providers-and-agents-gemini*
 
 Calls Google's Interactions API
 <https://aistudio.google.com/docs/interactions-overview>. Reads your key from
-`GEMINI_API_KEY`, so if that's set, `gemini = "gemini"` is enough:
+`GEMINI_API_KEY`, so if that's set, `gemini` needs no setup. To keep the key
+elsewhere or change the parameters, add it:
 
 >lua
     gemini = {
@@ -1073,15 +1127,15 @@ reads the token they save under `~/.config/github-copilot`, or
 `$XDG_CONFIG_HOME/github-copilot` if that's set. In a GitHub Codespace it uses
 `GITHUB_TOKEN` instead.
 
-Copilot needs more than config, like exchanging your GitHub token for a Copilot
-one, so the SDK ships it as an extension of `openai`. Add it:
+Once you're signed in, `copilot` needs no setup. Name it in a plugin's config:
 
 >lua
-    copilot = require("agentsdk.extensions.copilot"),
+    require("your_plugin").setup({ adapter = "copilot" })
 <
 
-Without a `model`, it uses `auto`, which lets GitHub pick the model for each
-request. To choose one yourself, extend it and set the model's ID:
+It uses the model `auto`, which lets GitHub pick the model for each request. To
+choose one yourself, extend the SDK's Copilot extension in `agentsdk.setup()`
+and set the model's ID:
 
 >lua
     copilot = {
@@ -1125,7 +1179,8 @@ OPENAI                                  *agentsdk-providers-and-agents-openai*
 
 Calls OpenAI's Chat Completions API
 <https://platform.openai.com/docs/api-reference/chat>. Reads your key from
-`OPENAI_API_KEY`, so if that's set, `openai = "openai"` is enough:
+`OPENAI_API_KEY`, so if that's set, `openai` needs no setup. To keep the key
+elsewhere or change the parameters, add it:
 
 >lua
     openai = {
@@ -1147,8 +1202,9 @@ OPENAI RESPONSES              *agentsdk-providers-and-agents-openai-responses*
 
 Calls OpenAI's Responses API
 <https://platform.openai.com/docs/api-reference/responses> instead of Chat
-Completions. Reads your key from `OPENAI_API_KEY` too, so `openai_responses =
-"openai_responses"` is enough:
+Completions. Reads your key from `OPENAI_API_KEY` too, so if that's set,
+`openai_responses` needs no setup. To keep the key elsewhere or change the
+parameters, add it:
 
 >lua
     openai_responses = {
@@ -2173,8 +2229,9 @@ user sees a warning. See Set the version
 SETUP                                                     *agentsdk-api-setup*
 
 `require("agentsdk").setup({ adapters = { ... } })` registers the user's
-adapters. Plugins don't call it, except in tests. See Configure adapters
-(|agentsdk-adapters|).
+adapters. It's optional, as some adapters need no setup
+(|agentsdk-api-adapters|). Plugins don't call it, except in tests. See
+Configure adapters (|agentsdk-adapters|).
 
 An adapter in `setup()` with `base = "name"` copies that built-in adapter and
 overrides any part of it. One without `base` is a complete adapter, used as it
@@ -2210,13 +2267,23 @@ environment.
 
 ADAPTERS                                               *agentsdk-api-adapters*
 
-`sdk.adapter(name)` returns the user's adapter, or `nil, err` with an error the
-plugin can show the user.
+`sdk.adapter(name)` returns an adapter, or `nil, err` with an error the plugin
+can show the user. It looks for the name in two places, in order:
+
+1. The user's `agentsdk.setup()`. If the name is there, only the user's config counts, and a mistake in it returns an error
+2. The adapters that need no setup: `anthropic`, `copilot`, `gemini`, `openai`, and `openai_responses`. Added in 0.2
+
+`acp` isn't one of them, as it needs a config with a command to run. A plugin
+can't add an adapter.
+
+The adapter is a copy, so your plugin can change it before it starts a session.
+The next `sdk.adapter()` call isn't affected. An adapter can also resolve
+without its API key or login. The error then arrives when a session needs it.
 
   -----------------------------------------------------------------------
   Field                               
   ----------------------------------- -----------------------------------
-  adapter.name                        The user's name for it
+  adapter.name                        The name you asked for
 
   adapter.type                        "http" or "acp"
 
@@ -3856,21 +3923,23 @@ ADAPTER SETUP                                  *agentsdk-errors-adapter-setup*
 
 Returned by `sdk.adapter()`. The user fixes these in their `agentsdk.setup()`:
 
-  -------------------------------------------------------------------------------------------------------------
+  -----------------------------------------------------------------------------------------------------------------------
   Error                                                              Fix
-  ------------------------------------------------------------------ ------------------------------------------
-  no adapter named "..."                                             Add an adapter by that name, or correct
-                                                                     the name given to the plugin. A name like
-                                                                     table: 0x... means the plugin passed on a
+  ------------------------------------------------------------------ ----------------------------------------------------
+  no adapter named "..."                                             Add an adapter by that name, or correct the name
+                                                                     given to the plugin. Only anthropic, copilot,
+                                                                     gemini, openai, and openai_responses need no setup
+                                                                     (|agentsdk-adapters-adapters-that-need-no-setup|). A
+                                                                     name like table: 0x... means the plugin passed on a
                                                                      { name, model } table
-                                                                     (|agentsdk-adapters-for-plugin-authors|)
-                                                                     without unpacking it
+                                                                     (|agentsdk-adapters-for-plugin-authors|) without
+                                                                     unpacking it
 
   adapter "..." has the base "...", which isn't a built-in adapter   Set base to one of the built-in adapters
                                                                      (|agentsdk-adapters-built-in-adapters|)
 
   adapter "..." must be a table or the name of a built-in adapter    Give the adapter a table or a string
-  -------------------------------------------------------------------------------------------------------------
+  -----------------------------------------------------------------------------------------------------------------------
 `setup()` returns `log_level ... isn't one of trace, debug, info, warn, error
 or off` for an unknown level.
 

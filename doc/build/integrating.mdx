@@ -42,7 +42,7 @@ Use only the API in the [reference](/reference/api). When the plugin needs somet
     require("your_plugin").setup({ adapter = { name = "claude", model = "claude-opus-5" } })
     ```
 
-    The name is the one the user gave the adapter in `agentsdk.setup()`. API keys, URLs, and adapter definitions live there, so your plugin's config holds only the name and the model. If conversations need different adapters, give each its own option with the same shape. In the plugin's README, show the user both forms and link to [Configure adapters](/configure/adapters).
+    The name is one the user gave an adapter in `agentsdk.setup()`, or one that needs no setup: `anthropic`, `copilot`, `gemini`, `openai`, and `openai_responses`. Those five need `version = "0.2"`, and the user's config wins if they set one up. API keys, URLs, and adapter definitions live in `agentsdk.setup()` or the environment, so your plugin's config holds only the name and the model. If conversations need different adapters, give each its own option with the same shape. In the plugin's README, show the user both forms and link to [Configure adapters](/configure/adapters).
 
     `sdk.adapter()` takes only the name, so [unpack the table](/configure/adapters#let-the-user-pick-a-model) in your plugin.
 

@@ -27,6 +27,15 @@ local M = {}
 
 local configured = {}
 
+-- What a name means when the user hasn't configured it. `acp` isn't here, as it needs a command to run
+local NO_SETUP = {
+  anthropic = "agentsdk.adapters.http.anthropic",
+  copilot = "agentsdk.extensions.copilot",
+  gemini = "agentsdk.adapters.http.gemini",
+  openai = "agentsdk.adapters.http.openai",
+  openai_responses = "agentsdk.adapters.http.openai_responses",
+}
+
 local Adapter = {}
 Adapter.__index = Adapter
 
@@ -59,10 +68,14 @@ local function load_builtin(name)
   end
 end
 
+---Find an adapter by name, in the user's config first and then in the SDK's own
 ---@param name string
 ---@return agentsdk.Adapter?, string?
 function M.resolve(name)
   local value = configured[name]
+  if value == nil and NO_SETUP[name] then
+    value = require(NO_SETUP[name])
+  end
   if value == nil then
     return nil,
       ('AgentSDK: no adapter named "%s". Add it to require("agentsdk").setup({ adapters = ... })'):format(

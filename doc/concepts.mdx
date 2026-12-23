@@ -16,7 +16,7 @@ An adapter is how the SDK talks to one provider. There are two kinds:
 
 Your plugin uses both the same way. See [Transports](/transports) for why there are two, and the few places they differ.
 
-Your users set up their adapters, and the credentials each one needs, in `agentsdk.setup()`. Your plugin asks for one by name. See [Configure adapters](/configure/adapters).
+Your plugin asks for an adapter by name. `anthropic`, `copilot`, `gemini`, `openai`, and `openai_responses` need no setup, only an API key in the environment or a Copilot login. Your users set up any other adapter, and any they want to change, in `agentsdk.setup()`. An agent always needs a config, with the command that starts it. See [Configure adapters](/configure/adapters).
 
 ## Sessions
 
