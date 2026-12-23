@@ -15,7 +15,7 @@ They run `:Summarize` with a link, and a summary appears below the cursor:
 :Summarize https://neovim.io/doc/user/repeat/#multicursor
 ```
 
-New to LLMs and agents? Read [Core concepts](/concepts) first. To try the plugin yourself, you need an adapter in your own config. See [Installation](/installation#set-up-an-adapter).
+New to LLMs and agents? Read [Core concepts](/concepts) first.
 
 ## Build the plugin
 
@@ -213,11 +213,40 @@ return M
 
 ## Try it
 
-Fetch runs with [uv](https://docs.astral.sh/uv/getting-started/installation/), so install that first. Then set up the server and your plugin in your config:
+Fetch runs with [uv](https://docs.astral.sh/uv/getting-started/installation/), so install that first. Then set up the server and your plugin in your Neovim config, and name an adapter:
 
 ```lua
 require("agentsdk").setup({
-  adapters = { ... }, -- your adapters, as before
+  mcp_servers = {
+    fetch = {
+      command = { "uvx", "mcp-server-fetch" },
+      allowed_tools = { "fetch" },
+    },
+  },
+})
+
+require("your_plugin").setup({ adapter = "copilot" })
+```
+
+These names need no other setup, from AgentSDK 0.2:
+
+| Name | Needs |
+| --- | --- |
+| `copilot` | A [Copilot login](/configure/providers#github-copilot) |
+| `anthropic` | `ANTHROPIC_API_KEY` in your environment |
+| `openai` | `OPENAI_API_KEY` in your environment |
+| `gemini` | `GEMINI_API_KEY` in your environment |
+
+To use Claude Code instead, [install `claude-agent-acp` and sign in to Claude Code](/configure/providers#claude-code) first. Then copy this config in place of the first one. Keep it to one `agentsdk.setup()` call, as a second call replaces the adapters and servers from the first:
+
+```lua
+require("agentsdk").setup({
+  adapters = {
+    claude_code = {
+      base = "acp",
+      commands = { default = { "claude-agent-acp" } },
+    },
+  },
   mcp_servers = {
     fetch = {
       command = { "uvx", "mcp-server-fetch" },

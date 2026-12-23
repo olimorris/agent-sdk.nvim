@@ -9,7 +9,27 @@ Build a plugin by handing the docs to your coding agent and telling it what you 
 
 <Steps>
   <Step title="Set up an adapter">
-    Your plugin uses whichever adapter your user names, so you need one of your own to try it. See [Installation](/installation#set-up-an-adapter).
+    Your plugin uses whichever adapter your user names, so you need one of your own to try it. These names need no setup, from AgentSDK 0.2:
+
+    | Name | Needs |
+    | --- | --- |
+    | `copilot` | A [Copilot login](/configure/providers#github-copilot) |
+    | `anthropic` | `ANTHROPIC_API_KEY` in your environment |
+    | `openai` | `OPENAI_API_KEY` in your environment |
+    | `gemini` | `GEMINI_API_KEY` in your environment |
+
+    To use Claude Code instead, [install `claude-agent-acp` and sign in to Claude Code](/configure/providers#claude-code) first. Then add this to your Neovim config:
+
+    ```lua
+    require("agentsdk").setup({
+      adapters = {
+        claude_code = {
+          base = "acp",
+          commands = { default = { "claude-agent-acp" } },
+        },
+      },
+    })
+    ```
   </Step>
   <Step title="Give your agent this prompt">
     Paste it into Claude Code, or any coding agent:
@@ -27,11 +47,13 @@ Build a plugin by handing the docs to your coding agent and telling it what you 
     - Write a commit message from my staged changes
   </Step>
   <Step title="Try it">
-    Set up your plugin in your config with the adapter from the first step, then run it:
+    Set up your plugin in your Neovim config with the adapter you picked in the first step, then run it:
 
     ```lua
-    require("your_plugin").setup({ adapter = "claude_code" })
+    require("your_plugin").setup({ adapter = "copilot" })
     ```
+
+    For Claude Code, use `adapter = "claude_code"`, after `agentsdk.setup()`.
   </Step>
 </Steps>
 
