@@ -78,7 +78,15 @@ parameters = {
 
 Claude Code decides these values, so they change with its version. A value it doesn't offer ends the prompt in an error that lists the ones it does.
 
-Claude Code reads files, writes files, and runs commands itself. Its `mode` and your Claude Code settings decide what it asks the plugin about first. `default` asks before most edits and commands. Without a `mode`, it uses `permissions.defaultMode` from your Claude Code settings. If that isn't set either, it starts in `auto` where that's available, which can run commands without asking. It works from disk, so it doesn't see unsaved changes unless the plugin supplies [file handlers](/reference/files).
+`mode` sets what Claude Code asks the plugin about first:
+
+- **`default`** asks before most edits and commands
+- **`auto`** can run commands without asking
+- **Without a `mode`**, it uses `permissions.defaultMode` from your Claude Code settings. If that isn't set, it's `auto` where available, or `default`
+
+Allow rules in your Claude Code settings let a command run without asking, even in `default`.
+
+Claude Code reads files, writes files, and runs commands itself. It works from disk, so it doesn't see unsaved changes unless the plugin supplies [file handlers](/reference/files).
 
 ## Codex
 
@@ -129,14 +137,17 @@ parameters = {
 },
 ```
 
-Codex decides these values, so they change with its version and your account. A value it doesn't offer ends the prompt in an error that lists the ones it does. `mode` sets what Codex may do without asking:
+Codex decides these values, so they change with its version and your account. A value it doesn't offer ends the prompt in an error that lists the ones it does.
+
+`mode` sets what Codex asks the plugin about first:
 
 - **`read-only`** asks before editing files or using the network
 - **`workspace-write`** edits the project, and asks before writing outside it or using the network
 - **`agent`** asks only for actions Codex flags as unsafe
 - **`agent-full-access`** never asks
+- **Without a `mode`**, it normally starts in `agent`
 
-Codex reads files, writes files, and runs commands itself, inside the sandbox its `mode` sets. The plugin answers only what that `mode` asks about. Without a `mode`, Codex normally starts in `agent`. It works from disk, so it doesn't see unsaved changes unless the plugin supplies [file handlers](/reference/files).
+Codex reads files, writes files, and runs commands itself, inside its sandbox. It works from disk, so it doesn't see unsaved changes unless the plugin supplies [file handlers](/reference/files).
 
 ## Gemini
 
@@ -204,9 +215,16 @@ Gemini CLI doesn't offer its options in a form `parameters` can set, so leave `p
 commands = { default = { "gemini", "--acp", "--model", "gemini-2.5-pro", "--approval-mode", "auto_edit" } },
 ```
 
-`--approval-mode` takes `default`, `auto_edit`, or `yolo`. `default` asks before edits and commands, `auto_edit` asks before commands but not edits, and `yolo` never asks. Gemini CLI also reads the model and approval mode from its `settings.json`.
+`--approval-mode` sets what Gemini CLI asks the plugin about first:
 
-Gemini CLI reads files, writes files, and runs commands itself. The plugin answers only what the approval mode asks about, and `tools.allowed` in your `settings.json` can let a command run without asking. It works from disk, so it doesn't see unsaved changes unless the plugin supplies [file handlers](/reference/files).
+- **`default`** asks before edits and commands
+- **`auto_edit`** asks before commands, but not edits
+- **`yolo`** never asks
+- **Without the flag**, it uses the one in your `settings.json`, or `default`
+
+`tools.allowed` in your `settings.json` lets a command run without asking, even in `default`. Gemini CLI reads its model from there too.
+
+Gemini CLI reads files, writes files, and runs commands itself. It works from disk, so it doesn't see unsaved changes unless the plugin supplies [file handlers](/reference/files).
 
 ## GitHub Copilot
 
@@ -331,7 +349,7 @@ parameters = {
 },
 ```
 
-OpenCode decides these values, so they change with its version and the providers you've signed in to. A value it doesn't offer ends the prompt in an error that lists the ones it does. `build` can edit files. `plan` can't, but it can still run commands that your permissions allow.
+OpenCode decides these values, so they change with its version and the providers you've signed in to. A value it doesn't offer ends the prompt in an error that lists the ones it does. `build` can edit files. `plan` can't, but it can still run commands that your permissions allow. Your permissions decide what OpenCode asks about, not its `mode`.
 
 OpenCode reads files, writes files, and runs commands itself. It works from disk and doesn't use a plugin's `read_file` handler, so it never sees unsaved changes.
 

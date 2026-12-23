@@ -111,7 +111,7 @@ Table of Contents                                 *agentsdk-table-of-contents*
   - ACP agents                                |agentsdk-tool-calls-acp-agents|
   - Reply and history                  |agentsdk-tool-calls-reply-and-history|
 17. Permissions                                         |agentsdk-permissions|
-  - What an agent asks about   |agentsdk-permissions-what-an-agent-asks-about|
+  - Make an agent ask first     |agentsdk-permissions-make-an-agent-ask-first|
   - Write a policy                       |agentsdk-permissions-write-a-policy|
   - Request fields                       |agentsdk-permissions-request-fields|
   - MCP server tools                   |agentsdk-permissions-mcp-server-tools|
@@ -259,12 +259,10 @@ See Tool calls (|agentsdk-tool-calls|).
 
 PERMISSIONS                               *agentsdk-core-concepts-permissions*
 
-An agent can ask your plugin for permission before it does something, like
-write a file or run a command. The agent's own settings decide what it asks
-about, and it does the rest without asking. Your plugin allows or rejects each
-request, or asks the user. Without a permission handler, the SDK rejects every
-request, but that doesn't stop what the agent never asks about. See Permissions
-(|agentsdk-permissions|).
+An agent can ask your plugin before it edits a file or runs a command, but its
+settings decide what it asks about. Your plugin allows each request, rejects
+it, or asks the user. Without a permission handler, the SDK rejects every
+request. See Permissions (|agentsdk-permissions|).
 
 
 HANDLERS                                     *agentsdk-core-concepts-handlers*
@@ -309,9 +307,9 @@ Some differences can't be hidden, because one side can't do what the other
 does. Where that happens, the call still works and does nothing, rather than
 raising an error.
 
-  ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+  ---------------------------------------------------------------------------------------------------------------------------------------------------------------
                                                                    HTTP                                       ACP
-  ---------------------------------------------------------------- ------------------------------------------ ----------------------------------------------------
+  ---------------------------------------------------------------- ------------------------------------------ ---------------------------------------------------
   History                                                          The SDK owns it and sends it on every      The agent owns it. session.messages is a record of
                                                                    request                                    what the SDK saw, never sent back
 
@@ -351,9 +349,9 @@ raising an error.
                                                                    permission handler                         
 
   Files and commands                                               Only through your plugin's tools           The agent reads files, writes files, and runs
-                                                                                                              commands itself. Its own settings decide which of
-                                                                                                              those it asks your plugin about
-                                                                                                              (|agentsdk-permissions-what-an-agent-asks-about|).
+                                                                                                              commands itself. Its settings decide what it asks
+                                                                                                              about first
+                                                                                                              (|agentsdk-permissions-make-an-agent-ask-first|).
                                                                                                               It reads and writes through your plugin only with
                                                                                                               file handlers (|agentsdk-file-requests|)
 
@@ -378,9 +376,9 @@ raising an error.
 
   usage.output_tokens                                              Includes the model's reasoning             Can leave it out, as Gemini CLI does
 
-  First reply                                                      Sent straight away                         Slower, as the SDK starts the agent's process first,
-                                                                                                              unless the session has already connected
-  ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+  First reply                                                      Sent straight away                         Slower, as the SDK starts the agent's process
+                                                                                                              first, unless the session has already connected
+  ---------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 UNSAVED CHANGES ~
 
@@ -973,13 +971,18 @@ Pick Claude Code's options in `parameters`:
 Claude Code decides these values, so they change with its version. A value it
 doesn't offer ends the prompt in an error that lists the ones it does.
 
-Claude Code reads files, writes files, and runs commands itself. Its `mode` and
-your Claude Code settings decide what it asks the plugin about first. `default`
-asks before most edits and commands. Without a `mode`, it uses
-`permissions.defaultMode` from your Claude Code settings. If that isn't set
-either, it starts in `auto` where that's available, which can run commands
-without asking. It works from disk, so it doesn't see unsaved changes unless
-the plugin supplies file handlers (|agentsdk-file-requests|).
+`mode` sets what Claude Code asks the plugin about first:
+
+- **default** asks before most edits and commands
+- **auto** can run commands without asking
+- **Without a mode**, it uses `permissions.defaultMode` from your Claude Code settings. If that isn't set, it's `auto` where available, or `default`
+
+Allow rules in your Claude Code settings let a command run without asking, even
+in `default`.
+
+Claude Code reads files, writes files, and runs commands itself. It works from
+disk, so it doesn't see unsaved changes unless the plugin supplies file
+handlers (|agentsdk-file-requests|).
 
 
 CODEX                                    *agentsdk-providers-and-agents-codex*
@@ -1038,18 +1041,18 @@ Pick Codex's options in `parameters`:
 
 Codex decides these values, so they change with its version and your account. A
 value it doesn't offer ends the prompt in an error that lists the ones it does.
-`mode` sets what Codex may do without asking:
+
+`mode` sets what Codex asks the plugin about first:
 
 - **read-only** asks before editing files or using the network
 - **workspace-write** edits the project, and asks before writing outside it or using the network
 - **agent** asks only for actions Codex flags as unsafe
 - **agent-full-access** never asks
+- **Without a mode**, it normally starts in `agent`
 
-Codex reads files, writes files, and runs commands itself, inside the sandbox
-its `mode` sets. The plugin answers only what that `mode` asks about. Without a
-`mode`, Codex normally starts in `agent`. It works from disk, so it doesn't see
-unsaved changes unless the plugin supplies file handlers
-(|agentsdk-file-requests|).
+Codex reads files, writes files, and runs commands itself, inside its sandbox.
+It works from disk, so it doesn't see unsaved changes unless the plugin
+supplies file handlers (|agentsdk-file-requests|).
 
 
 GEMINI                                  *agentsdk-providers-and-agents-gemini*
@@ -1138,16 +1141,19 @@ flags in `commands.default` instead:
     commands = { default = { "gemini", "--acp", "--model", "gemini-2.5-pro", "--approval-mode", "auto_edit" } },
 <
 
-`--approval-mode` takes `default`, `auto_edit`, or `yolo`. `default` asks
-before edits and commands, `auto_edit` asks before commands but not edits, and
-`yolo` never asks. Gemini CLI also reads the model and approval mode from its
-`settings.json`.
+`--approval-mode` sets what Gemini CLI asks the plugin about first:
 
-Gemini CLI reads files, writes files, and runs commands itself. The plugin
-answers only what the approval mode asks about, and `tools.allowed` in your
-`settings.json` can let a command run without asking. It works from disk, so it
-doesn't see unsaved changes unless the plugin supplies file handlers
-(|agentsdk-file-requests|).
+- **default** asks before edits and commands
+- **auto_edit** asks before commands, but not edits
+- **yolo** never asks
+- **Without the flag**, it uses the one in your `settings.json`, or `default`
+
+`tools.allowed` in your `settings.json` lets a command run without asking, even
+in `default`. Gemini CLI reads its model from there too.
+
+Gemini CLI reads files, writes files, and runs commands itself. It works from
+disk, so it doesn't see unsaved changes unless the plugin supplies file
+handlers (|agentsdk-file-requests|).
 
 
 GITHUB COPILOT                  *agentsdk-providers-and-agents-github-copilot*
@@ -1311,7 +1317,8 @@ Pick OpenCode's options in `parameters`:
 OpenCode decides these values, so they change with its version and the
 providers you've signed in to. A value it doesn't offer ends the prompt in an
 error that lists the ones it does. `build` can edit files. `plan` can't, but it
-can still run commands that your permissions allow.
+can still run commands that your permissions allow. Your permissions decide
+what OpenCode asks about, not its `mode`.
 
 OpenCode reads files, writes files, and runs commands itself. It works from
 disk and doesn't use a plugin's `read_file` handler, so it never sees unsaved
@@ -2760,12 +2767,11 @@ For an MCP server's tool (|agentsdk-tool-calls-mcp-server-tools|), also
 
 REQUEST.PERMISSION ~
 
-An agent asks to make a tool call, or the SDK asks before it runs an MCP
-server's tool for an HTTP adapter. An agent's own settings decide what it asks
-about (|agentsdk-permissions-what-an-agent-asks-about|), so some of its tool
-calls never reach this handler. `sdk.permissions.allow(kinds)` returns a
-handler that allows the listed tool kinds and rejects the rest. See Permissions
-(|agentsdk-permissions|).
+An agent asks before a tool call, when its settings
+(|agentsdk-permissions-make-an-agent-ask-first|) tell it to. On an HTTP
+adapter, the SDK asks before it runs an MCP server's tool.
+`sdk.permissions.allow(kinds)` returns a handler that allows the listed tool
+kinds and rejects the rest. See Permissions (|agentsdk-permissions|).
 
   -----------------------------------------------------------------------
   Field                               
@@ -3783,11 +3789,11 @@ its result. See History (|agentsdk-sessions-history|) for an example.
 ==============================================================================
 17. Permissions                                         *agentsdk-permissions*
 
-A permission policy answers an agent when it asks to make a tool call. An ACP
-agent reads files, writes files, and runs commands itself, and its own settings
-decide which of those it asks about
-(|agentsdk-permissions-what-an-agent-asks-about|). The user picks the adapter,
-so any adapter can be an agent, and every session needs a permission policy.
+Write a permission policy to allow or reject what an agent asks to do. An ACP
+agent reads files, writes files, and runs commands itself, and decides which of
+those to ask about (|agentsdk-permissions-make-an-agent-ask-first|). The user
+picks the adapter, so any adapter can be an agent, and every session needs a
+permission policy.
 
 >lua
     local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.2" })
@@ -3813,61 +3819,44 @@ server's tool (|agentsdk-permissions-mcp-server-tools|).
 
 **Warning:**
 
-A policy only answers what the agent asks. Any agent can edit files or run
-commands without asking, if its mode or the user's settings allow it. Your
-handler never sees those calls, so it can't stop them.
+A policy can't stop what an agent does without asking. Any agent can skip
+asking, depending on its settings.
 
 
-WHAT AN AGENT ASKS ABOUT       *agentsdk-permissions-what-an-agent-asks-about*
+MAKE AN AGENT ASK FIRST         *agentsdk-permissions-make-an-agent-ask-first*
 
-Two things decide what an agent can do:
-
-- **The agent's mode or permission settings** decide what it asks about
-- **Your plugin's handler** decides the answer
-
-Each agent has its own setting that makes it ask before it edits files:
+The agent's mode or permission settings decide what it asks about, and your
+handler decides the answer. Each agent has its own setting:
 
   -------------------------------------------------------------------------------------------------
-  Agent                                           Setting that makes it ask Without it
+  Agent                                           To make it ask            Otherwise
   ----------------------------------------------- ------------------------- -----------------------
-  Claude Code                                     mode = "default"          Uses the mode in the
-  (|agentsdk-providers-and-agents-claude-code|)                             user's Claude Code
-                                                                            settings. If they set
-                                                                            none, it starts in auto
-                                                                            where that's available,
-                                                                            which can run commands
-                                                                            without asking
+  Claude Code                                     mode = "default"          Follows the user's
+  (|agentsdk-providers-and-agents-claude-code|)                             Claude Code settings
 
-  Codex (|agentsdk-providers-and-agents-codex|)   mode = "read-only", which Normally starts in
-                                                  also asks before using    agent, which asks only
-                                                  the network               for actions Codex flags
-                                                                            as unsafe
+  Codex (|agentsdk-providers-and-agents-codex|)   mode = "read-only"        Normally asks only for
+                                                                            actions it flags as
+                                                                            unsafe
 
-  Gemini CLI                                      --approval-mode default   Asks by default, unless
-  (|agentsdk-providers-and-agents-gemini-cli|)    in commands.default. It   the user's
-                                                  has no mode the SDK can   settings.json changes
-                                                  set                       it
+  Gemini CLI                                      --approval-mode default   Asks, unless the user's
+  (|agentsdk-providers-and-agents-gemini-cli|)    in commands.default       settings.json changes
+                                                                            it
 
   OpenCode                                        OPENCODE_PERMISSION in    Edits files and runs
-  (|agentsdk-providers-and-agents-opencode|)      env, or permission in     commands without asking
-                                                  opencode.json, with edit  
-                                                  and bash set to ask. Its  
-                                                  mode doesn't do this      
+  (|agentsdk-providers-and-agents-opencode|)      env, with edit and bash   commands without asking
+                                                  set to ask                
   -------------------------------------------------------------------------------------------------
-The Claude Code, Gemini CLI, and OpenCode settings make the agent ask before it
-runs commands too. Even then, an agent can do some things without asking, such
-as read files.
+Tell your users which setting your plugin relies on. There are limits:
 
-These are the user's settings, so tell your users which ones your plugin relies
-on. Your plugin can't control an agent's own tools beyond answering its
-requests. It can't change the user's own agent settings either, and those can
-allow a command without asking. Claude Code's allow rules and Gemini CLI's
-`tools.allowed` both do.
+- All four cover edits, and all but Codex's cover commands too
+- An agent can still do some things without asking, such as read files
+- The user's own agent settings can allow a command without asking, as Claude Code's allow rules and Gemini CLI's `tools.allowed` do
+- Your plugin can't change those settings, or control the agent's own tools beyond answering its requests
 
 
 SET THE MODE FOR A SESSION ~
 
-Your plugin can set `mode` for one session, in place of the user's:
+Pass `mode` to replace the user's for one session. Leave it out to keep theirs:
 
 >lua
     sdk.session({
@@ -3881,10 +3870,9 @@ HTTP adapters ignore `mode`.
 
 **Warning:**
 
-Mode names differ by agent, so no single value works for every agent. A `mode`
-the agent doesn't offer ends the prompt in an error, and so does any `mode` on
-an agent without that option, like Gemini CLI. Set one only when you know which
-agent the user picked. Otherwise leave it out, which keeps the user's.
+Set `mode` only when you know which agent the user picked. Mode names differ by
+agent, and one the agent doesn't offer ends the prompt in an error. So does any
+`mode` on an agent that has none, like Gemini CLI.
 
 
 WRITE A POLICY                           *agentsdk-permissions-write-a-policy*
@@ -3934,8 +3922,8 @@ MCP SERVER TOOLS                       *agentsdk-permissions-mcp-server-tools*
 
 A user can give your plugin MCP servers (|agentsdk-mcp-servers|). They list the
 tools they trust in `allowed_tools`, and those never reach your handler. With
-an HTTP adapter, a call to any other tool always does. With an ACP agent, it
-does when the agent asks.
+an HTTP adapter, a call to any other tool always does. An ACP agent decides
+when to ask.
 
 OpenCode doesn't say which server a tool belongs to, so when it asks, the
 request reaches your handler even for a tool in `allowed_tools`.

@@ -5,7 +5,7 @@ description: "Write a permission policy for ACP agents in AgentSDK. Allow or rej
 keywords: ["permissions", "acp", "agent", "permission policy", "allow", "reject"]
 ---
 
-A permission policy answers an agent when it asks to make a tool call. An ACP agent reads files, writes files, and runs commands itself, and its own settings decide which of those it [asks about](#what-an-agent-asks-about). The user picks the adapter, so any adapter can be an agent, and every session needs a permission policy.
+Write a permission policy to allow or reject what an agent asks to do. An ACP agent reads files, writes files, and runs commands itself, and decides which of those to [ask about](#make-an-agent-ask-first). The user picks the adapter, so any adapter can be an agent, and every session needs a permission policy.
 
 ```lua
 local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.2" })
@@ -25,32 +25,30 @@ Work out the policy from the conversation's purpose. A reviewer reads and search
 `sdk.permissions.allow(kinds)` returns a handler. For a tool call whose kind is in `kinds`, it picks the agent's `allow_once` option. For any other kind, it picks the `reject_once` option. When the agent offers no option of that kind, it cancels the request. On HTTP adapters, the request only comes for an [MCP server's tool](#mcp-server-tools).
 
 <Warning>
-A policy only answers what the agent asks. Any agent can edit files or run commands without asking, if its mode or the user's settings allow it. Your handler never sees those calls, so it can't stop them.
+A policy can't stop what an agent does without asking. Any agent can skip asking, depending on its settings.
 </Warning>
 
-## What an agent asks about
+## Make an agent ask first
 
-Two things decide what an agent can do:
+The agent's mode or permission settings decide what it asks about, and your handler decides the answer. Each agent has its own setting:
 
-- **The agent's mode or permission settings** decide what it asks about
-- **Your plugin's handler** decides the answer
-
-Each agent has its own setting that makes it ask before it edits files:
-
-| Agent | Setting that makes it ask | Without it |
+| Agent | To make it ask | Otherwise |
 | --- | --- | --- |
-| [Claude Code](/configure/providers#claude-code) | `mode = "default"` | Uses the mode in the user's Claude Code settings. If they set none, it starts in `auto` where that's available, which can run commands without asking |
-| [Codex](/configure/providers#codex) | `mode = "read-only"`, which also asks before using the network | Normally starts in `agent`, which asks only for actions Codex flags as unsafe |
-| [Gemini CLI](/configure/providers#gemini-cli) | `--approval-mode default` in `commands.default`. It has no `mode` the SDK can set | Asks by default, unless the user's `settings.json` changes it |
-| [OpenCode](/configure/providers#opencode) | `OPENCODE_PERMISSION` in `env`, or `permission` in `opencode.json`, with `edit` and `bash` set to `ask`. Its `mode` doesn't do this | Edits files and runs commands without asking |
+| [Claude Code](/configure/providers#claude-code) | `mode = "default"` | Follows the user's Claude Code settings |
+| [Codex](/configure/providers#codex) | `mode = "read-only"` | Normally asks only for actions it flags as unsafe |
+| [Gemini CLI](/configure/providers#gemini-cli) | `--approval-mode default` in `commands.default` | Asks, unless the user's `settings.json` changes it |
+| [OpenCode](/configure/providers#opencode) | `OPENCODE_PERMISSION` in `env`, with `edit` and `bash` set to `ask` | Edits files and runs commands without asking |
 
-The Claude Code, Gemini CLI, and OpenCode settings make the agent ask before it runs commands too. Even then, an agent can do some things without asking, such as read files.
+Tell your users which setting your plugin relies on. There are limits:
 
-These are the user's settings, so tell your users which ones your plugin relies on. Your plugin can't control an agent's own tools beyond answering its requests. It can't change the user's own agent settings either, and those can allow a command without asking. Claude Code's allow rules and Gemini CLI's `tools.allowed` both do.
+- All four cover edits, and all but Codex's cover commands too
+- An agent can still do some things without asking, such as read files
+- The user's own agent settings can allow a command without asking, as Claude Code's allow rules and Gemini CLI's `tools.allowed` do
+- Your plugin can't change those settings, or control the agent's own tools beyond answering its requests
 
 ### Set the mode for a session
 
-Your plugin can set `mode` for one session, in place of the user's:
+Pass `mode` to replace the user's for one session. Leave it out to keep theirs:
 
 ```lua
 sdk.session({
@@ -63,7 +61,7 @@ sdk.session({
 HTTP adapters ignore `mode`.
 
 <Warning>
-Mode names differ by agent, so no single value works for every agent. A `mode` the agent doesn't offer ends the prompt in an error, and so does any `mode` on an agent without that option, like Gemini CLI. Set one only when you know which agent the user picked. Otherwise leave it out, which keeps the user's.
+Set `mode` only when you know which agent the user picked. Mode names differ by agent, and one the agent doesn't offer ends the prompt in an error. So does any `mode` on an agent that has none, like Gemini CLI.
 </Warning>
 
 ## Write a policy
@@ -100,7 +98,7 @@ Option kinds are `allow_once`, `allow_always`, `reject_once`, and `reject_always
 
 ## MCP server tools
 
-A user can give your plugin [MCP servers](/configure/mcp-servers). They list the tools they trust in `allowed_tools`, and those never reach your handler. With an HTTP adapter, a call to any other tool always does. With an ACP agent, it does when the agent asks.
+A user can give your plugin [MCP servers](/configure/mcp-servers). They list the tools they trust in `allowed_tools`, and those never reach your handler. With an HTTP adapter, a call to any other tool always does. An ACP agent decides when to ask.
 
 OpenCode doesn't say which server a tool belongs to, so when it asks, the request reaches your handler even for a tool in `allowed_tools`.
 

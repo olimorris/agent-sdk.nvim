@@ -43,7 +43,7 @@ Some differences can't be hidden, because one side can't do what the other does.
 | Tool calls | `needs_result = true`. Your plugin runs the tool and answers | The same for your plugin's tools. For the agent's own, `needs_result = false`, and `data.respond()` and `data.fail()` do nothing |
 | `data.name` | The name from your tool's definition | The same for your plugin's tools. Otherwise the agent's own name for the tool, or `nil` if it sends none. Show the user `data.title` for the agent's own tools |
 | `mcp_servers` | The SDK runs the user's [MCP servers](/configure/mcp-servers). A tool the user hasn't allowed always goes to your permission handler | The agent runs them, and decides when to ask |
-| Files and commands | Only through your plugin's tools | The agent reads files, writes files, and runs commands itself. Its own settings decide which of those it [asks your plugin about](/reference/permissions#what-an-agent-asks-about). It reads and writes through your plugin only with [file handlers](/reference/files) |
+| Files and commands | Only through your plugin's tools | The agent reads files, writes files, and runs commands itself. Its settings decide what it [asks about first](/reference/permissions#make-an-agent-ask-first). It reads and writes through your plugin only with [file handlers](/reference/files) |
 | [Slash commands](/reference/sessions#title-context-usage-and-slash-commands) | None. `session.available_commands` is always `{}` | The agent's own, once it sends them |
 | Title | The first line of the first prompt | The agent's own, and `nil` until it sends one |
 | `context_usage.used` | The latest request's `input_tokens` plus `output_tokens` | What the agent reports, if it does |
