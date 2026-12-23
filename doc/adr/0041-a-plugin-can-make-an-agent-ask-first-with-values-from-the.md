@@ -67,7 +67,7 @@ sdk.session({ adapter = adapter, ask_first = true, on = { ... } })
 - **What it does:** before the agent starts, the SDK merges `ask_first` over the adapter. Its values win over the user's `parameters` and over a `mode` the plugin passes. A list, such as a command, is replaced whole
 - **On HTTP:** nothing, and no error. A model can only act through the plugin's tools, which the plugin runs, and MCP servers, whose tools go to the permission handler unless the user has allowed them
 - **An agent the SDK doesn't know:** the SDK knows none of them, so all are treated alike. If the adapter has no `ask_first`, the prompt ends in an error before the agent starts. The error names the adapter and says what to add
-- **An agent that can't be made to ask:** its adapter has no `ask_first`, so it gets the same error. A plugin can read `adapter.ask_first` beforehand, to warn the user and carry on without it instead
+- **An agent that can't be made to ask:** its adapter has no `ask_first`, so it gets the same error. To warn the user and carry on without it instead, a plugin checks `adapter.type == "acp" and not adapter.ask_first` beforehand. The type matters, as an HTTP adapter has no `ask_first` and needs none
 - **A value the agent refuses:** the prompt ends in the error it does today, before the agent is sent the prompt
 
 An error is the right answer on ACP because the plugin asked for a protection it wouldn't get. Ignoring that would leave the user believing they'd be asked.
@@ -90,12 +90,12 @@ The glossary needs one new term when this is built. **Ask first**: to have an ag
 
 ## Alternatives rejected
 
-| Option | [0003](0003-one-session-api-for-http-and-acp.md): same code on any adapter | [0026](0026-one-adapter-per-api-format-plus-extensions.md): no vendor code |
+| Option | [0003](0003-one-session-api-for-http-and-acp.md): same code on any adapter | [0026](0026-one-adapter-per-api-format-plus-extensions.md): no vendor adapters |
 | --- | --- | --- |
 | **`ask_first`, with values in the adapter (recommended)** | Fits. One boolean, and a no-op on HTTP | Fits. The values are the user's config |
 | Leave it to the docs | Fits, but a plugin can't tell whether the agent will ask | Fits |
-| The plugin passes each agent's `mode` | Breaks it. The plugin needs code per agent | Fits the letter, but moves the vendor code into every plugin |
-| A table of agents in the SDK | Fits | Breaks it in spirit. It's a list of vendors to keep |
+| The plugin passes each agent's `mode` | Breaks it. The plugin needs code per agent | Fits the letter, but moves the agent-specific code into every plugin |
+| A table of agents in the SDK | Fits | Breaks it in spirit. It's a list of agents to keep up to date |
 | An extension per agent in `agentsdk.extensions` | Fits | Stretches it. Extensions are for what needs code, and these are only config |
 | Guess from the agent's options | Fits only where the guess is right | Fits, if no agent is named |
 
