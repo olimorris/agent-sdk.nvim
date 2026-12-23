@@ -108,6 +108,29 @@ function Client.merge_body(opts)
   )
 end
 
+---Replace each credential in an encoded body with its `${name}`
+---@param opts { adapter: agentsdk.HTTPAdapter, body: string }
+---@return string
+function Client.mask_credentials(opts)
+  local body, values = opts.body, opts.adapter.env_replaced
+  local names = vim.tbl_filter(function(name)
+    return type(values[name]) == "string" and values[name] ~= ""
+  end, vim.tbl_keys(values))
+  -- Longest first, as one value can contain another
+  table.sort(names, function(a, b)
+    return #values[a] > #values[b]
+  end)
+
+  for _, name in ipairs(names) do
+    -- The body holds the value as JSON escapes it, so match that without its surrounding quotes
+    local escaped = vim.json.encode(values[name]):sub(2, -2)
+    body = body:gsub(vim.pesc(escaped), function()
+      return "${" .. name .. "}"
+    end)
+  end
+  return body
+end
+
 ---Build the curl args every request shares, plus the adapter's headers file
 ---@async
 ---@param opts { adapter: agentsdk.HTTPAdapter, stream?: boolean }
@@ -172,9 +195,11 @@ function Client:request(opts)
 
   local body = self.methods.encode(Client.merge_body({ adapter = adapter, payload = payload }))
   local url = adapter_utils.set_env_vars({ adapter = adapter, object = adapter.url })
-  -- Never log the headers, env or filled-in URL: they hold the user's credentials
+  -- Never log the headers, env, or filled-in URL or parameters: they hold the user's credentials
   log.debug("http request", adapter.name, adapter.url)
-  log.trace("http body", body)
+  if vim.log.get_level(log) <= vim.log.levels.TRACE then
+    log.trace("http body", Client.mask_credentials({ adapter = adapter, body = body }))
+  end
   local body_file = write_temp_file(".json", body)
   local raw, headers_file = Client.build_curl_args({ adapter = adapter, stream = adapter.opts and adapter.opts.stream })
   local temp_files = { body_file, headers_file }

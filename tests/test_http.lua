@@ -1,3 +1,4 @@
+local Client = require("agentsdk.http").Client
 local agentsdk = require("agentsdk")
 local sdk = agentsdk.use({ plugin = "tests" })
 local fake_http = dofile("tests/fake_http.lua")
@@ -99,6 +100,44 @@ T["a key in the URL reaches the request, not the debug log"] = function()
   eq(fake.calls[1].opts.url, "https://example.com/v1/messages?key=dummy-key")
   eq(vim.inspect(entries):find("dummy-key", 1, true), nil)
   eq(logged(entries, "http request"), { { "http request", "anthropic", url } })
+end
+
+T["a key in the parameters reaches the request, not the trace log"] = function()
+  local entries = capture_log()
+  local parameters = { max_tokens = 100, user = "${api_key}" }
+  agentsdk.setup({ adapters = { anthropic = anthropic({ parameters = parameters }) }, log_level = "trace" })
+  fake.on_call = function(call)
+    fake_http.deliver(call, stub("anthropic_text.txt"))
+  end
+  sdk.session({ adapter = sdk.adapter("anthropic") }):prompt({ content = "hi" }):wait(1000)
+
+  local sent = fake.calls[1].body
+  eq(sent.user, "dummy-key")
+  eq(sent.max_tokens, 100)
+  eq(vim.inspect(entries):find("dummy-key", 1, true), nil)
+
+  local bodies = logged(entries, "http body")
+  eq(#bodies, 1)
+  eq(vim.json.decode(bodies[1][2]), vim.tbl_extend("force", sent, { user = "${api_key}" }))
+end
+
+T["a credential is masked as JSON escapes it"] = function()
+  local key = 'dummy"100%\\key\nend'
+  local masked = Client.mask_credentials({
+    adapter = { env_replaced = { api_key = key } },
+    body = vim.json.encode({ user = "id-" .. key }),
+  })
+
+  eq(masked, '{"user":"id-${api_key}"}')
+end
+
+T["a credential that contains another is masked whole"] = function()
+  local masked = Client.mask_credentials({
+    adapter = { env_replaced = { api_key = "dummy-key", prefix = "dummy" } },
+    body = '{"team":"dummy","user":"dummy-key"}',
+  })
+
+  eq(masked, '{"team":"${prefix}","user":"${api_key}"}')
 end
 
 T["a key in the URL stays out of the debug log when the models are fetched"] = function()
