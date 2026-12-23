@@ -163,7 +163,9 @@ T["a credential in the command reaches the agent, not the log"] = function()
   eq(started, { { level = vim.log.levels.INFO, args = { "agent started", command } } })
 end
 
-T["MCP servers' credentials"]["filled in from the adapter's env aren't logged, even in a name"] = function(method)
+T["MCP servers' credentials"]["filled in from the adapter's env aren't logged, and a name is sent as written"] = function(
+  method
+)
   agentsdk.setup({
     adapters = {
       agent = {
@@ -199,7 +201,7 @@ T["MCP servers' credentials"]["filled in from the adapter's env aren't logged, e
   local received = agent.methods(method)
   eq(#received, 1)
   eq(received[1].params.mcpServers[1], {
-    name = "mine-filled-secret",
+    name = "mine-${token}",
     command = "mine",
     args = { "--key=filled-secret" },
     env = { { name = "TOKEN", value = "filled-secret" } },

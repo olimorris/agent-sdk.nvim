@@ -706,7 +706,7 @@ T["credentials in the adapter's MCP servers"]["are filled in, in args and env"] 
   })
 end
 
-T["credentials in the adapter's MCP servers"]["are filled in at any depth, and all else is sent as written"] = function()
+T["credentials in the adapter's MCP servers"]["are filled in at any depth but not in its name, and all else is sent as written"] = function()
   -- One table in two places, so a value that looks like a `${name}` would be filled in twice
   local shared = { value = "${tricky}" }
   local servers = received_servers({
@@ -714,7 +714,7 @@ T["credentials in the adapter's MCP servers"]["are filled in at any depth, and a
       name = "${token}-server",
       ["${token}"] = "key",
       _meta = {
-        deep = { { deeper = { "${token}", "${unknown}", 1, true, vim.NIL } } },
+        deep = { { name = "${token}", deeper = { "${token}", "${unknown}", 1, true, vim.NIL } } },
         list = {},
         object = vim.empty_dict(),
       },
@@ -727,10 +727,10 @@ T["credentials in the adapter's MCP servers"]["are filled in at any depth, and a
   }, { token = "cmd:printf secret", tricky = "cmd:printf '${token}'" })
   eq(servers, {
     {
-      name = "secret-server",
+      name = "${token}-server",
       ["${token}"] = "key",
       _meta = {
-        deep = { { deeper = { "secret", "${unknown}", 1, true, vim.NIL } } },
+        deep = { { name = "secret", deeper = { "secret", "${unknown}", 1, true, vim.NIL } } },
         list = {},
         object = {},
       },
