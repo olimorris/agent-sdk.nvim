@@ -142,6 +142,27 @@ T["MCP servers' credentials"]["reach the agent, and only the servers' names are 
   eq(logged, { expected })
 end
 
+T["a credential in the command reaches the agent, not the log"] = function()
+  local command = { "some-agent", "--key=${token}" }
+  agentsdk.setup({
+    adapters = {
+      agent = { base = "acp", commands = { default = command }, env = { token = "cmd:printf dummy-key" } },
+    },
+    log_level = "trace",
+  })
+  agent.on_prompt = function(message)
+    agent.send({ id = message.id, result = { stopReason = "end_turn" } })
+  end
+  sdk.session({ adapter = sdk.adapter("agent") }):prompt({ content = "hi" }):wait(1000)
+
+  eq(agent.spawns[1].cmd, { "some-agent", "--key=dummy-key" })
+  eq(vim.inspect(entries):find("dummy-key", 1, true), nil)
+  local started = vim.tbl_filter(function(entry)
+    return entry.args[1] == "agent started"
+  end, entries)
+  eq(started, { { level = vim.log.levels.INFO, args = { "agent started", command } } })
+end
+
 T["a failed prompt is logged as an error, and nothing below warn by default"] = function()
   agentsdk.setup({ adapters = { agent = { base = "acp" } }, log_level = "warn" })
   sdk.session({ adapter = sdk.adapter("agent") }):prompt({ content = "hi" }):wait(1000)
