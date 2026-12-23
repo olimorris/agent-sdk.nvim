@@ -1,4 +1,6 @@
+local Connection = require("agentsdk.acp")
 local agentsdk = require("agentsdk")
+local config_options = require("agentsdk.acp.config_options")
 local sdk = agentsdk.use({ plugin = "tests" })
 local fake_acp = dofile("tests/fake_acp.lua")
 
@@ -177,43 +179,27 @@ T["usage uses the same field names as HTTP adapters"] = function()
   })
 end
 
-T["cached tokens an agent leaves out of its input count are added back"] = MiniTest.new_set({
-  parametrize = {
-    -- Claude Code and Codex leave them out of inputTokens, but not out of totalTokens
-    {
-      { inputTokens = 1000, outputTokens = 4, cachedReadTokens = 900, cachedWriteTokens = 20, totalTokens = 1924 },
-      1920,
-    },
-    -- With no total, more cached tokens than input can only mean they were left out
-    { { inputTokens = 10, outputTokens = 4, cachedReadTokens = 900, cachedWriteTokens = 20 }, 930 },
-  },
-})
+T["cached tokens an agent leaves out of its input count are added back"] = function()
+  -- Claude Code and Codex leave them out of inputTokens, but not out of totalTokens
+  local usage = { inputTokens = 1000, outputTokens = 4, cachedReadTokens = 900, cachedWriteTokens = 20 }
+  local with_total = Connection.to_usage(vim.tbl_extend("error", usage, { totalTokens = 1924 }))
+  eq({ with_total.input_tokens, with_total.output_tokens }, { 1920, 4 })
 
-T["cached tokens an agent leaves out of its input count are added back"]["to input_tokens"] = function(usage, input)
-  agent.on_prompt = function(message)
-    finish(message, { stopReason = "end_turn", usage = usage })
-  end
-  local reply = make():prompt({ content = "hi" }):wait(1000)
-  eq(reply.usage.input_tokens, input)
-  eq(reply.usage.output_tokens, 4)
+  -- With no total, more cached tokens than input can only mean they were left out
+  usage.inputTokens = 10
+  local without_total = Connection.to_usage(usage)
+  eq({ without_total.input_tokens, without_total.output_tokens }, { 930, 4 })
 end
 
 T["null cached counts in usage are left out"] = function()
-  agent.on_prompt = function(message)
-    finish(message, {
-      stopReason = "end_turn",
-      usage = {
-        inputTokens = 10,
-        outputTokens = 4,
-        cachedReadTokens = vim.NIL,
-        cachedWriteTokens = vim.NIL,
-        totalTokens = 14,
-      },
-    })
-  end
-  local reply, err = make():prompt({ content = "hi" }):wait(1000)
-  eq(err, nil)
-  eq(reply.usage, { input_tokens = 10, output_tokens = 4 })
+  local usage = Connection.to_usage({
+    inputTokens = 10,
+    outputTokens = 4,
+    cachedReadTokens = vim.NIL,
+    cachedWriteTokens = vim.NIL,
+    totalTokens = 14,
+  })
+  eq(usage, { type = "usage", input_tokens = 10, output_tokens = 4 })
 end
 
 T["the prompt is sent as content blocks to the agent's session"] = function()
@@ -283,23 +269,20 @@ T["a model the agent doesn't have ends the prompt in an error"] = function()
 end
 
 T["a model inside a group of the agent's options can be chosen"] = function()
-  agent.config_options = {
-    {
-      id = "model",
-      category = "model",
-      type = "select",
-      currentValue = "opus",
-      options = {
-        { group = "anthropic", name = "Anthropic", options = { { value = "opus", name = "Opus" } } },
-        { group = "openai", name = "OpenAI", options = { { value = "gpt", name = "GPT" } } },
-      },
+  local model = {
+    id = "model",
+    category = "model",
+    type = "select",
+    currentValue = "opus",
+    options = {
+      { group = "anthropic", name = "Anthropic", options = { { value = "opus", name = "Opus" } } },
+      { group = "openai", name = "OpenAI", options = { { value = "gpt", name = "GPT" } } },
     },
   }
-  agent.on_prompt = finish
-  local _, err = make({ model = "gpt" }):prompt({ content = "hi" }):wait(1000)
+  local change, err = config_options.change({ category = "model", config_options = { model }, value = "gpt" })
 
   eq(err, nil)
-  eq(agent.methods("session/set_config_option")[1].params.value, "gpt")
+  eq(change, { id = "model", value = "gpt" })
 end
 
 T["the model is set before the other options, which can depend on it"] = function()
@@ -678,25 +661,21 @@ end
 
 T["credentials in the adapter's MCP servers"] = MiniTest.new_set()
 
----Start an agent with these MCP servers, and return the ones it receives
-local function received_servers(servers, env)
-  agent.on_prompt = finish
-  local session = make(nil, acp({ defaults = { mcpServers = servers }, env = env }))
-  local _, err = session:prompt({ content = "hi" }):wait(1000)
-  eq(err, nil)
-  return agent.methods("session/new")[1].params.mcpServers
-end
-
 T["credentials in the adapter's MCP servers"]["are filled in, in args and env"] = function()
-  local servers = received_servers({
+  agent.on_prompt = finish
+  local servers = {
     {
       name = "github",
       command = "github-mcp-server",
       args = { "--token=${token}" },
       env = { { name = "GITHUB_TOKEN", value = "${token}" } },
     },
-  }, { token = "cmd:printf secret" })
-  eq(servers, {
+  }
+  local session = make(nil, acp({ defaults = { mcpServers = servers }, env = { token = "cmd:printf secret" } }))
+  local _, err = session:prompt({ content = "hi" }):wait(1000)
+
+  eq(err, nil)
+  eq(agent.methods("session/new")[1].params.mcpServers, {
     {
       name = "github",
       command = "github-mcp-server",
@@ -709,7 +688,7 @@ end
 T["credentials in the adapter's MCP servers"]["are filled in at any depth but not in its name, and all else is sent as written"] = function()
   -- One table in two places, so a value that looks like a `${name}` would be filled in twice
   local shared = { value = "${tricky}" }
-  local servers = received_servers({
+  local servers = {
     {
       name = "${token}-server",
       ["${token}"] = "key",
@@ -724,8 +703,12 @@ T["credentials in the adapter's MCP servers"]["are filled in at any depth but no
     function()
       return { name = "from-function", args = { "${token}" } }
     end,
-  }, { token = "cmd:printf secret", tricky = "cmd:printf '${token}'" })
-  eq(servers, {
+  }
+  local filled = Connection.fill_mcp_servers({
+    defaults = { mcpServers = servers },
+    env_replaced = { token = "secret", tricky = "${token}" },
+  })
+  eq(filled, {
     {
       name = "${token}-server",
       ["${token}"] = "key",
@@ -740,8 +723,8 @@ T["credentials in the adapter's MCP servers"]["are filled in at any depth but no
     { name = "from-function", args = { "secret" } },
   })
   -- `eq` can't tell an empty list from an empty object
-  eq(vim.json.encode(servers[1]._meta.list), "[]")
-  eq(vim.json.encode(servers[1]._meta.object), "{}")
+  eq(vim.json.encode(filled[1]._meta.list), "[]")
+  eq(vim.json.encode(filled[1]._meta.object), "{}")
 end
 
 T["the adapter's env reaches the agent's process"] = function()

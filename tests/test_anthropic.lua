@@ -294,23 +294,6 @@ T["parameters: thought_level becomes the effort"] = function()
   eq(body.mode, nil)
 end
 
-T["parameters: a thought_level of default leaves the model's own effort"] = function()
-  make({ stub("anthropic_text.txt") }, { adapter = { parameters = { thought_level = "default" } } })
-    :prompt({ content = "hi" })
-    :wait(1000)
-  eq(fake.calls[1].body.output_config, nil)
-end
-
-T["parameters: no effort for a model that can't reason"] = function()
-  make(
-      { stub("anthropic_text.txt") },
-      { model = "claude-3-haiku", adapter = { parameters = { thought_level = "high" } } }
-    )
-    :prompt({ content = "hi" })
-    :wait(1000)
-  eq(fake.calls[1].body.output_config, nil)
-end
-
 T["parameters: the session's thought_level wins over the user's"] = function()
   agentsdk.setup({ adapters = { anthropic = anthropic({ parameters = { thought_level = "low" } }) } })
   fake.on_call = function(call)

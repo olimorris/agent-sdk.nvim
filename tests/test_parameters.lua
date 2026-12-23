@@ -88,6 +88,10 @@ T["gemini"]["thought_level becomes generation_config.thinking_level, beside the 
   )
 end
 
+T["gemini"]["default sends nothing"] = function()
+  eq(parameters.translate({ model = REASONS, params = { thought_level = "default" }, target = "gemini" }), {})
+end
+
 T["gemini"]["a model that can't reason gets no thinking level"] = function()
   eq(
     parameters.translate({
