@@ -78,7 +78,7 @@ vim.async.run(function()
 end)
 ```
 
-`show_models` is your plugin's own function. `session:connect()` needs AgentSDK 0.2, so set [`version`](/installation#set-the-version) to at least `"0.2"`.
+`show_models` is your plugin's own function.
 
 The call is the same for every adapter:
 
@@ -128,7 +128,7 @@ session:prompt({
 
 ## Change the model or mode
 
-`session.options` lists what the user can change part-way through a conversation, such as the model. It works the same on HTTP and ACP, and needs AgentSDK 0.2:
+`session.options` lists what the user can change part-way through a conversation, such as the model. It works the same on HTTP and ACP:
 
 ```lua
 session.options = {
@@ -307,7 +307,7 @@ local function complete_command(typed)
 end
 ```
 
-`show_meter` is your plugin's own function. All three need AgentSDK 0.2, so set [`version`](/installation#set-the-version) to at least `"0.2"`.
+`show_meter` is your plugin's own function.
 
 | Handler | Field | On ACP | On HTTP |
 | --- | --- | --- | --- |

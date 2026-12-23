@@ -16,7 +16,7 @@ flowchart LR
 
 ## Adapters that need no setup
 
-Five adapters work without `agentsdk.setup()`, from AgentSDK 0.2. Name one in a plugin's config and start chatting:
+Five adapters work without `agentsdk.setup()`. Name one in a plugin's config and start chatting:
 
 | Name | Needs |
 | --- | --- |
@@ -214,7 +214,7 @@ Take an `adapter` option from the user, and resolve the name they give with `sdk
 
 ### Let the user pick an adapter
 
-`sdk.adapters()` lists every adapter the user can pick, so your plugin can offer them in a menu. It needs AgentSDK 0.2, so set [`version`](/installation#set-the-version) to at least `"0.2"`:
+`sdk.adapters()` lists every adapter the user can pick, so your plugin can offer them in a menu:
 
 ```lua
 vim.ui.select(sdk.adapters(), {

@@ -40,7 +40,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
     All your plugin needs is an `adapter` option for the user to name the one they want. It has no default, as your plugin can't know which adapters the user has set up:
 
     ```lua
-    local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
+    local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.2" })
 
     local M = {}
 
@@ -222,7 +222,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
 
 <Accordion title="lua/your_plugin.lua">
 ```lua
-local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
+local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.2" })
 
 local M = {}
 
@@ -337,7 +337,7 @@ Set up your plugin in your Neovim config, and name an adapter:
 require("your_plugin").setup({ adapter = "copilot" })
 ```
 
-These names need no other setup, from AgentSDK 0.2:
+These names need no other setup:
 
 | Name | Needs |
 | --- | --- |

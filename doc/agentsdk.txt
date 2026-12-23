@@ -452,7 +452,7 @@ Tell your users to install AgentSDK with your plugin:
 
 >lua
     vim.pack.add({
-      { src = "https://github.com/olimorris/agentsdk.nvim", version = vim.version.range("0.1") },
+      { src = "https://github.com/olimorris/agentsdk.nvim", version = vim.version.range("0.2") },
       "https://github.com/you/your_plugin",
     })
 <
@@ -463,13 +463,13 @@ Tell your users to install AgentSDK with your plugin:
     {
       "you/your_plugin",
       dependencies = {
-        { "olimorris/agentsdk.nvim", version = "0.1.*" },
+        { "olimorris/agentsdk.nvim", version = "0.2.*" },
       },
     }
 <
 
-Both stay on version `0.1`, so an update brings fixes and never the breaking
-changes in `0.2`. AgentSDK is in beta, and its API can change between those
+Both stay on version `0.2`, so an update brings fixes and never the breaking
+changes in `0.3`. AgentSDK is in beta, and its API can change between those
 versions. Move to a new one once you've tested your plugin on it.
 
 
@@ -479,7 +479,7 @@ Get the SDK from `use()`, with your plugin's name and the AgentSDK version you
 built it for:
 
 >lua
-    local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
+    local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.2" })
 <
 
 Every plugin shares one install, so another plugin can move your user to a
@@ -505,8 +505,8 @@ SET UP AN ADAPTER                    *agentsdk-installation-set-up-an-adapter*
 Your plugin uses whichever adapter the user names, so you need one of your own
 to try it.
 
-From AgentSDK 0.2, `anthropic`, `copilot`, `gemini`, `openai`, and
-`openai_responses` need no setup. If you have a Copilot login
+`anthropic`, `copilot`, `gemini`, `openai`, and `openai_responses` need no
+setup. If you have a Copilot login
 (|agentsdk-providers-and-agents-github-copilot|), or an API key in the usual
 environment variable (|agentsdk-adapters-adapters-that-need-no-setup|), use one
 of those names. If you configure one yourself, your config is used instead.
@@ -549,8 +549,8 @@ AgentSDK can use it. You choose which adapter each plugin gets.
 
 ADAPTERS THAT NEED NO SETUP    *agentsdk-adapters-adapters-that-need-no-setup*
 
-Five adapters work without `agentsdk.setup()`, from AgentSDK 0.2. Name one in a
-plugin's config and start chatting:
+Five adapters work without `agentsdk.setup()`. Name one in a plugin's config
+and start chatting:
 
   --------------------------------------------------------------------------------------
   Name                                Needs
@@ -834,8 +834,7 @@ Take an `adapter` option from the user, and resolve the name they give with
 LET THE USER PICK AN ADAPTER ~
 
 `sdk.adapters()` lists every adapter the user can pick, so your plugin can
-offer them in a menu. It needs AgentSDK 0.2, so set `version`
-(|agentsdk-installation-set-the-version|) to at least `"0.2"`:
+offer them in a menu:
 
 >lua
     vim.ui.select(sdk.adapters(), {
@@ -2219,7 +2218,7 @@ FOR PLUGIN AUTHORS                       *agentsdk-logging-for-plugin-authors*
 next to the SDK's own, or change its level while you debug:
 
 >lua
-    local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
+    local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.2" })
     
     sdk.log.debug("review started", { buf = bufnr })
     vim.log.set_level(sdk.log, vim.log.levels.TRACE)
@@ -2241,7 +2240,7 @@ This page lists everything your plugin can call or receive. If something isn't
 here, it isn't part of the public API.
 
 >lua
-    local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
+    local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.2" })
 <
 
 `use(opts)` returns the API your plugin calls, `sdk` on this page. Use it in
@@ -2257,8 +2256,8 @@ but always at the latest version, so an update can break your plugin.
 
   version                 "latest"                The AgentSDK version
                                                   you built your plugin
-                                                  for, like "0.1" or
-                                                  "0.1.4". "latest" skips
+                                                  for, like "0.2" or
+                                                  "0.2.4". "latest" skips
                                                   the check
   -----------------------------------------------------------------------
 It raises an error when the installed AgentSDK is older than `version`. When
@@ -3052,9 +3051,7 @@ the models when a chat opens, connect at that point with `session:connect()`:
     end)
 <
 
-`show_models` is your plugin's own function. `session:connect()` needs AgentSDK
-0.2, so set `version` (|agentsdk-installation-set-the-version|) to at least
-`"0.2"`.
+`show_models` is your plugin's own function.
 
 The call is the same for every adapter:
 
@@ -3129,8 +3126,7 @@ prompt only:
 CHANGE THE MODEL OR MODE          *agentsdk-sessions-change-the-model-or-mode*
 
 `session.options` lists what the user can change part-way through a
-conversation, such as the model. It works the same on HTTP and ACP, and needs
-AgentSDK 0.2:
+conversation, such as the model. It works the same on HTTP and ACP:
 
 >lua
     session.options = {
@@ -3346,8 +3342,7 @@ field you can read from the session at any time:
     end
 <
 
-`show_meter` is your plugin's own function. All three need AgentSDK 0.2, so set
-`version` (|agentsdk-installation-set-the-version|) to at least `"0.2"`.
+`show_meter` is your plugin's own function.
 
   -------------------------------------------------------------------------------------
   Handler              Field                        On ACP            On HTTP
@@ -3793,7 +3788,7 @@ for permission first. The user picks the adapter, so any adapter can be an
 agent, and every session needs a permission policy.
 
 >lua
-    local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
+    local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.2" })
     
     sdk.session({
       adapter = adapter, -- from sdk.adapter()
@@ -4216,7 +4211,7 @@ The rest are bugs in the plugin, so they're raised where the call was made:
   --------------------------------------------------------------------- --------------------------------------------------------
   use() needs your plugin's name                                        Pass plugin
 
-  ... asked for version ...                                             Pass a version like "0.1", not a range
+  ... asked for version ...                                             Pass a version like "0.2", not a range
 
   sdk.session() needs an adapter from sdk.adapter()                     Pass the adapter itself, not its name
 

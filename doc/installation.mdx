@@ -23,7 +23,7 @@ Tell your users to install AgentSDK with your plugin:
   <Tab title="vim.pack">
     ```lua
     vim.pack.add({
-      { src = "https://github.com/olimorris/agentsdk.nvim", version = vim.version.range("0.1") },
+      { src = "https://github.com/olimorris/agentsdk.nvim", version = vim.version.range("0.2") },
       "https://github.com/you/your_plugin",
     })
     ```
@@ -33,21 +33,21 @@ Tell your users to install AgentSDK with your plugin:
     {
       "you/your_plugin",
       dependencies = {
-        { "olimorris/agentsdk.nvim", version = "0.1.*" },
+        { "olimorris/agentsdk.nvim", version = "0.2.*" },
       },
     }
     ```
   </Tab>
 </Tabs>
 
-Both stay on version `0.1`, so an update brings fixes and never the breaking changes in `0.2`. AgentSDK is in beta, and its API can change between those versions. Move to a new one once you've tested your plugin on it.
+Both stay on version `0.2`, so an update brings fixes and never the breaking changes in `0.3`. AgentSDK is in beta, and its API can change between those versions. Move to a new one once you've tested your plugin on it.
 
 ## Set the version
 
 Get the SDK from `use()`, with your plugin's name and the AgentSDK version you built it for:
 
 ```lua
-local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
+local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.2" })
 ```
 
 Every plugin shares one install, so another plugin can move your user to a newer AgentSDK. Naming your version protects yours:
@@ -66,7 +66,7 @@ Always name a version in a plugin you publish. Calling `require("agentsdk")` wit
 
 Your plugin uses whichever adapter the user names, so you need one of your own to try it.
 
-From AgentSDK 0.2, `anthropic`, `copilot`, `gemini`, `openai`, and `openai_responses` need no setup. If you have a [Copilot login](/configure/providers#github-copilot), or an API key in the [usual environment variable](/configure/adapters#adapters-that-need-no-setup), use one of those names. If you configure one yourself, your config is used instead.
+`anthropic`, `copilot`, `gemini`, `openai`, and `openai_responses` need no setup. If you have a [Copilot login](/configure/providers#github-copilot), or an API key in the [usual environment variable](/configure/adapters#adapters-that-need-no-setup), use one of those names. If you configure one yourself, your config is used instead.
 
 Any other adapter goes in your Neovim config. An agent always does, as `acp` needs a command to run:
 

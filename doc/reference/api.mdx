@@ -8,7 +8,7 @@ keywords: ["api", "reference", "setup", "adapter", "session", "handlers", "data"
 This page lists everything your plugin can call or receive. If something isn't here, it isn't part of the public API.
 
 ```lua
-local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
+local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.2" })
 ```
 
 `use(opts)` returns the API your plugin calls, `sdk` on this page. Use it in every plugin you publish. `require("agentsdk")` alone has the same functions, but always at the latest version, so an update can break your plugin.
@@ -16,7 +16,7 @@ local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
 | Option | Default | |
 | --- | --- | --- |
 | `plugin` | | Your plugin's name, for error messages. Required |
-| `version` | `"latest"` | The AgentSDK version you built your plugin for, like `"0.1"` or `"0.1.4"`. `"latest"` skips the check |
+| `version` | `"latest"` | The AgentSDK version you built your plugin for, like `"0.2"` or `"0.2.4"`. `"latest"` skips the check |
 
 It raises an error when the installed AgentSDK is older than `version`. When AgentSDK no longer supports `version`, your plugin gets the latest API and the user sees a warning. See [Set the version](/installation#set-the-version).
 

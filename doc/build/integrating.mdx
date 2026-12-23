@@ -27,7 +27,7 @@ Use only the API in the [reference](/reference/api). When the plugin needs somet
     Get the SDK from `use()`, with the plugin's name and the AgentSDK version you're building it for:
 
     ```lua
-    local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.1" })
+    local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.2" })
     ```
 
     Never use `require("agentsdk")` without `use()`, or leave `version` out. Both work, but [an update can then break the plugin for its users](/installation#set-the-version).
@@ -42,7 +42,7 @@ Use only the API in the [reference](/reference/api). When the plugin needs somet
     require("your_plugin").setup({ adapter = { name = "claude", model = "claude-opus-5" } })
     ```
 
-    The name is one the user gave an adapter in `agentsdk.setup()`, or one that needs no setup: `anthropic`, `copilot`, `gemini`, `openai`, and `openai_responses`. Those five need `version = "0.2"`, and the user's config wins if they set one up. API keys, URLs, and adapter definitions live in `agentsdk.setup()` or the environment, so your plugin's config holds only the name and the model. If conversations need different adapters, give each its own option with the same shape. In the plugin's README, show the user both forms and link to [Configure adapters](/configure/adapters).
+    The name is one the user gave an adapter in `agentsdk.setup()`, or one that needs no setup: `anthropic`, `copilot`, `gemini`, `openai`, and `openai_responses`. If the user sets up one of those five, their config wins. API keys, URLs, and adapter definitions live in `agentsdk.setup()` or the environment, so your plugin's config holds only the name and the model. If conversations need different adapters, give each its own option with the same shape. In the plugin's README, show the user both forms and link to [Configure adapters](/configure/adapters).
 
     `sdk.adapter()` takes only the name, so [unpack the table](/configure/adapters#let-the-user-pick-a-model) in your plugin.
 
@@ -57,7 +57,7 @@ Use only the API in the [reference](/reference/api). When the plugin needs somet
     2. If the user set a model, check it with `adapter:has_model(model)` and warn if it returns `false`. Pass it to `sdk.session()` as `model`
     3. Turn off features the adapter can't support, using `adapter.capabilities`. `capabilities.reasoning` says whether the adapter can deliver reasoning, not whether the current model reasons. Leave tools on for an agent, as `capabilities.tools` is `false` until the session connects
     4. Start a session with `sdk.session()`, with the session's handlers in `on`, and the conversation's [tools](/reference/tool-calls) in `tools` if the model needs to call any
-    5. If the plugin shows a list of models before the first prompt, call [`session:connect()`](/reference/sessions#connect-before-the-first-prompt) and read `adapter.capabilities.models` when its task finishes. Show `err` if it fails. This needs `version = "0.2"`
+    5. If the plugin shows a list of models before the first prompt, call [`session:connect()`](/reference/sessions#connect-before-the-first-prompt) and read `adapter.capabilities.models` when its task finishes. Show `err` if it fails
 
     Resolve the adapter when the conversation starts, not in the plugin's setup. The user may call `agentsdk.setup()` after the plugin's.
 
