@@ -2,6 +2,7 @@
 date: 2026-11-15
 topics: ["adapters"]
 paths: ["lua/agentsdk/init.lua", "lua/agentsdk/adapters/init.lua"]
+amended_by: [39]
 ---
 # Users configure adapters once, and plugins use them by name
 

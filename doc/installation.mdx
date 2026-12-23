@@ -64,7 +64,11 @@ Always name a version in a plugin you publish. Calling `require("agentsdk")` wit
 
 ## Set up an adapter
 
-Your plugin uses whichever adapter the user names, so you need one of your own to try it. Add one to your Neovim config:
+Your plugin uses whichever adapter the user names, so you need one of your own to try it.
+
+From AgentSDK 0.2, `anthropic`, `copilot`, `gemini`, `openai`, and `openai_responses` need no setup. If you have a [Copilot login](/configure/providers#github-copilot), or an API key in the [usual environment variable](/configure/adapters#adapters-that-need-no-setup), use one of those names. If you configure one yourself, your config is used instead.
+
+Any other adapter goes in your Neovim config. An agent always does, as `acp` needs a command to run:
 
 ```lua
 require("agentsdk").setup({

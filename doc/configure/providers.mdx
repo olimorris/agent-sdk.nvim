@@ -10,11 +10,13 @@ Copy the setup for your provider or agent into `require("agentsdk").setup({ adap
 - **`env`** holds [credentials](/configure/credentials)
 - **`parameters`** holds everything else, like the model, how hard it thinks, or any setting the provider or agent accepts. See [Parameters](/configure/parameters) for how each key reaches each provider
 
+Five names work with no setup: `anthropic`, `copilot`, `gemini`, `openai`, and `openai_responses`. Set one up only to change it, and your config is used instead. Everything else on this page needs a config, and an agent's needs a command to run.
+
 You can hand this page to your coding agent to set it up for you.
 
 ## Anthropic
 
-Calls Anthropic's [Messages API](https://platform.claude.com/docs/en/api/messages). Reads your key from `ANTHROPIC_API_KEY`, so if that's set, `anthropic = "anthropic"` is enough:
+Calls Anthropic's [Messages API](https://platform.claude.com/docs/en/api/messages). Reads your key from `ANTHROPIC_API_KEY`, so if that's set, `anthropic` needs no setup. To keep the key elsewhere or change the parameters, add it:
 
 ```lua
 anthropic = {
@@ -138,7 +140,7 @@ Codex reads files, writes files, and runs commands itself, inside its sandbox an
 
 ## Gemini
 
-Calls Google's [Interactions API](https://aistudio.google.com/docs/interactions-overview). Reads your key from `GEMINI_API_KEY`, so if that's set, `gemini = "gemini"` is enough:
+Calls Google's [Interactions API](https://aistudio.google.com/docs/interactions-overview). Reads your key from `GEMINI_API_KEY`, so if that's set, `gemini` needs no setup. To keep the key elsewhere or change the parameters, add it:
 
 ```lua
 gemini = {
@@ -210,13 +212,13 @@ Gemini CLI reads files, writes files, and runs commands itself, behind permissio
 
 Chats through your [GitHub Copilot](https://github.com/features/copilot) subscription, with no API key in your config. First sign in to Copilot with [copilot.vim](https://github.com/github/copilot.vim) (`:Copilot setup`) or [copilot.lua](https://github.com/zbirenbaum/copilot.lua) (`:Copilot auth`). It reads the token they save under `~/.config/github-copilot`, or `$XDG_CONFIG_HOME/github-copilot` if that's set. In a GitHub Codespace it uses `GITHUB_TOKEN` instead.
 
-Copilot needs more than config, like exchanging your GitHub token for a Copilot one, so the SDK ships it as an extension of `openai`. Add it:
+Once you're signed in, `copilot` needs no setup. Name it in a plugin's config:
 
 ```lua
-copilot = require("agentsdk.extensions.copilot"),
+require("your_plugin").setup({ adapter = "copilot" })
 ```
 
-Without a `model`, it uses `auto`, which lets GitHub pick the model for each request. To choose one yourself, extend it and set the model's ID:
+It uses the model `auto`, which lets GitHub pick the model for each request. To choose one yourself, extend the SDK's Copilot extension in `agentsdk.setup()` and set the model's ID:
 
 ```lua
 copilot = {
@@ -250,7 +252,7 @@ ollama = {
 
 ## OpenAI
 
-Calls OpenAI's [Chat Completions API](https://platform.openai.com/docs/api-reference/chat). Reads your key from `OPENAI_API_KEY`, so if that's set, `openai = "openai"` is enough:
+Calls OpenAI's [Chat Completions API](https://platform.openai.com/docs/api-reference/chat). Reads your key from `OPENAI_API_KEY`, so if that's set, `openai` needs no setup. To keep the key elsewhere or change the parameters, add it:
 
 ```lua
 openai = {
@@ -267,7 +269,7 @@ Without a `model`, it uses `gpt-4.1`. When a session connects, it asks OpenAI wh
 
 ## OpenAI Responses
 
-Calls OpenAI's [Responses API](https://platform.openai.com/docs/api-reference/responses) instead of Chat Completions. Reads your key from `OPENAI_API_KEY` too, so `openai_responses = "openai_responses"` is enough:
+Calls OpenAI's [Responses API](https://platform.openai.com/docs/api-reference/responses) instead of Chat Completions. Reads your key from `OPENAI_API_KEY` too, so if that's set, `openai_responses` needs no setup. To keep the key elsewhere or change the parameters, add it:
 
 ```lua
 openai_responses = {

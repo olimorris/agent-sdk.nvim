@@ -4,6 +4,7 @@ topics: ["adapters", "scope"]
 paths: ["lua/agentsdk/adapters/**", "lua/agentsdk/extensions/**", "doc/configure/**"]
 supersedes: [15, 22]
 amends: [18]
+amended_by: [39]
 ---
 # The SDK ships one adapter per API format, plus extensions
 

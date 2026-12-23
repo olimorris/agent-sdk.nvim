@@ -14,6 +14,26 @@ flowchart LR
     C -->|"sdk.adapter(#quot;anthropic#quot;)"| B
 ```
 
+## Adapters that need no setup
+
+Five adapters work without `agentsdk.setup()`, from AgentSDK 0.2. Name one in a plugin's config and start chatting:
+
+| Name | Needs |
+| --- | --- |
+| `anthropic` | `ANTHROPIC_API_KEY` in your environment |
+| `copilot` | A [GitHub Copilot login](/configure/providers#github-copilot) |
+| `gemini` | `GEMINI_API_KEY` in your environment |
+| `openai` | `OPENAI_API_KEY` in your environment |
+| `openai_responses` | `OPENAI_API_KEY` in your environment |
+
+```lua
+require("your_plugin").setup({ adapter = "copilot" })
+```
+
+To change one, [set it up](#set-up-an-adapter) under the same name, with a `base`. Your config then replaces the SDK's, and a mistake in it gives an error rather than falling back. Every other adapter needs a config. That includes `acp`, which needs a [command to run](/configure/providers#other-acp-agents).
+
+## Set up an adapter
+
 First, set up your adapters in your Neovim config:
 
 ```lua
@@ -41,7 +61,7 @@ require("your_plugin").setup({ adapter = "anthropic" })
 
 Another plugin can use your `claude_code` adapter at the same time.
 
-The key, like `claude_code`, is your name for the adapter. `base` names the built-in adapter it starts from, and the rest of the table overrides any part of it. A string, like `anthropic = "anthropic"`, uses a built-in adapter as it ships.
+The key, like `claude_code`, is your name for the adapter. `base` names the built-in adapter it starts from, and the rest of the table overrides any part of it. A string, like `claude = "anthropic"`, uses a built-in adapter as it ships, under your own name.
 
 A plugin never adds an adapter itself. To use a third-party adapter, add it to your own setup:
 
@@ -67,7 +87,7 @@ AgentSDK ships one adapter per API format. Any other provider, or any ACP agent,
 | `openai` | HTTP | OpenAI's Chat Completions API |
 | `openai_responses` | HTTP | OpenAI's Responses API |
 
-See [Providers and agents](/configure/providers) for a setup to copy for each.
+The HTTP ones [need no setup](#adapters-that-need-no-setup). See [Providers and agents](/configure/providers) for a setup to copy for each.
 
 ## Parameters
 

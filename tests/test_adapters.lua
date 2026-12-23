@@ -18,6 +18,83 @@ T["returns nil and an error for an unknown name"] = function()
   eq(err, 'AgentSDK: no adapter named "claude". Add it to require("agentsdk").setup({ adapters = ... })')
 end
 
+local NO_SETUP = MiniTest.new_set({
+  parametrize = { { "anthropic" }, { "copilot" }, { "gemini" }, { "openai" }, { "openai_responses" } },
+})
+T["with no setup"] = NO_SETUP
+
+---The config that uses one of the SDK's adapters unchanged
+local function unchanged(name)
+  return name == "copilot" and require("agentsdk.extensions.copilot") or name
+end
+
+NO_SETUP["resolves the same adapter as configuring it unchanged"] = function(name)
+  local adapter = assert(sdk.adapter(name))
+  eq({ adapter.name, adapter.type }, { name, "http" })
+
+  agentsdk.setup({ adapters = { [name] = unchanged(name) } })
+  local expected = assert(sdk.adapter(name))
+  eq(adapter.capabilities, expected.capabilities)
+  eq(adapter, expected)
+end
+
+NO_SETUP["resolves before setup() is ever called"] = function(name)
+  -- Other tests have called setup() by now, so load the module afresh
+  local loaded = package.loaded["agentsdk.adapters"]
+  MiniTest.finally(function()
+    package.loaded["agentsdk.adapters"] = loaded
+  end)
+  package.loaded["agentsdk.adapters"] = nil
+  local adapter = assert(require("agentsdk.adapters").resolve(name))
+  eq({ adapter.name, adapter.type }, { name, "http" })
+  eq(adapter.capabilities, sdk.adapter(name).capabilities)
+end
+
+NO_SETUP["uses only the user's config when there is one"] = function(name)
+  agentsdk.setup({ adapters = { [name] = test.adapter({ type = "acp", model = "mine" }) } })
+  local adapter = assert(sdk.adapter(name))
+  eq({ adapter.name, adapter.type, adapter.model }, { name, "acp", "mine" })
+  eq({ adapter.url, adapter.env, adapter.handlers }, {})
+  eq(adapter.capabilities.models, {})
+end
+
+NO_SETUP["returns the error when the user's config is invalid"] = function(name)
+  for _, invalid in ipairs({ false, 1 }) do
+    agentsdk.setup({ adapters = { [name] = invalid } })
+    local adapter, err = sdk.adapter(name)
+    eq(adapter, nil)
+    eq(err, ('AgentSDK: adapter "%s" must be a table or the name of a built-in adapter'):format(name))
+  end
+
+  agentsdk.setup({ adapters = { [name] = { base = "no_such_builtin" } } })
+  local adapter, err = sdk.adapter(name)
+  eq(adapter, nil)
+  eq(err, ('AgentSDK: adapter "%s" has the base "no_such_builtin", which isn\'t a built-in adapter'):format(name))
+end
+
+NO_SETUP["changing the adapter leaves the next one untouched"] = function(name)
+  local before = assert(sdk.adapter(name))
+  local first = assert(sdk.adapter(name))
+  first.url = "changed"
+  first.headers.changed = "changed"
+  first.opts.stream = "changed"
+  first.temp.changed = "changed"
+  first.capabilities.models[1] = "changed"
+  first.handlers.lifecycle.setup = "changed"
+  for _, model in pairs(first.models) do
+    model.changed = "changed"
+  end
+  eq(sdk.adapter(name), before)
+end
+
+T["any other name the user hasn't configured returns the error"] = function()
+  for _, name in ipairs({ "acp", "init", "http", "ollama", "Copilot", "agentsdk.extensions.copilot" }) do
+    local adapter, err = sdk.adapter(name)
+    eq(adapter, nil)
+    eq(err, ('AgentSDK: no adapter named "%s". Add it to require("agentsdk").setup({ adapters = ... })'):format(name))
+  end
+end
+
 T["returns nil and an error for an unresolvable built-in"] = function()
   agentsdk.setup({ adapters = { claude = "no_such_builtin" } })
   local adapter, err = sdk.adapter("claude")
