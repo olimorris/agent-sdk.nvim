@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/olimorris/agentsdk.nvim/compare/v0.2.0...v0.2.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* keep credentials in parameters out of the log ([#116](https://github.com/olimorris/agentsdk.nvim/issues/116)) ([0627c5c](https://github.com/olimorris/agentsdk.nvim/commit/0627c5c8949a851253167859890bcfb84b520f6f))
+
 ## [0.2.0](https://github.com/olimorris/agentsdk.nvim/compare/v0.1.0...v0.2.0) (2026-12-23)
 
 
