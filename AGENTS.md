@@ -4,6 +4,10 @@
 
 [`doc/GLOSSARY.md`](doc/GLOSSARY.md) fixes this project's terms. Read it before you name anything in code or write docs, a commit message, or a PR body, and use its word for each concept. When a change introduces a concept the glossary lacks, add the term in the same PR.
 
+## Name things for a reader new to the code
+
+A name says what the value holds, or what the function does, to someone who hasn't read the code around it. `_written_names` fails, as every name is written by someone. When a name needs a comment to explain it, look first for a simpler design that doesn't need the value, then for a more specific name.
+
 ## Golden rule: HTTP and ACP are interchangeable
 
 A plugin's code must work unchanged whether the user picks an HTTP adapter or an ACP agent. Before adding or renaming any event, reply or session field, check what the other transport emits for the same thing and use that name, even where ACP's spec or the provider's API names it differently. Only a field with no counterpart on the other side keeps its spec name. The reasoning is in [ADR 0003](doc/adr/0003-one-session-api-for-http-and-acp.md), and the remaining differences are listed in `doc/transports.mdx`.
