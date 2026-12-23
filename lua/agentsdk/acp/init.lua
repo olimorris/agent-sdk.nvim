@@ -401,7 +401,8 @@ function Connection:spawn()
   if not ok then
     return false, ("couldn't start %s: %s"):format(adapter.command[1], result)
   end
-  log.info("agent started", adapter.command)
+  -- Never log the filled-in command: it can hold the user's credentials
+  log.info("agent started", adapter.commands.selected or adapter.commands.default)
   process = result
   self._process = process
   return true
