@@ -3901,6 +3901,10 @@ respond later:
 
 Closing the picker without a choice passes `nil`, which cancels.
 
+To ask before your plugin's own tools run too, and show one question at a time,
+see Build a to-do list that asks
+<https://agentsdk.olimorris.dev/walkthroughs/ask-permission>.
+
 
 ==============================================================================
 18. File requests                                     *agentsdk-file-requests*

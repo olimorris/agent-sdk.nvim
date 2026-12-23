@@ -36,6 +36,7 @@ Each walkthrough builds a working plugin in one Lua file:
 - [Explain a file or selection](https://agentsdk.olimorris.dev/walkthroughs/code-review) in a split, in 70 lines
 - [Fix spelling](https://agentsdk.olimorris.dev/walkthroughs/fix-spelling) with a tool that edits the buffer, in 72 lines
 - [Chat with a model or agent](https://agentsdk.olimorris.dev/walkthroughs/chat-plugin) in a buffer, in 104 lines
+- [Ask before each change](https://agentsdk.olimorris.dev/walkthroughs/ask-permission) a model makes to a to-do list, in 175 lines
 
 To use AI in Neovim today, install [CodeCompanion.nvim](https://github.com/olimorris/codecompanion.nvim). AgentSDK is for building your own plugin. It started from CodeCompanion's adapter code, and CodeCompanion will move to AgentSDK once its API settles.
 

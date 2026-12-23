@@ -1,0 +1,603 @@
+---
+title: "Build a to-do list that asks before each change"
+sidebarTitle: "Build a to-do list that asks"
+description: "Build a Neovim to-do list on AgentSDK in 175 lines of Lua. The model changes it with tools, and the user allows or rejects each tool call first."
+keywords: ["walkthrough", "plugin", "permission", "tool call", "ask", "allow", "reject", "vim.ui.select"]
+---
+
+This page builds a to-do list that a model can change, but only with the user's say-so, in **175 lines of Lua**.
+
+`:Todo` opens a sample to-do list in a scratch buffer, with the keys to press shown above it. The user presses `<CR>` and types what they want:
+
+```text
+Tick off the milk, rename the dentist one to "Book a check-up", and delete the rest
+```
+
+The model makes a tool call for each change, and the plugin asks about them one at a time:
+
+```text
+Rename "Book the dentist" to "Book a check-up"?
+1: Allow
+2: Allow all
+3: Reject
+```
+
+- **Allow** makes the change
+- **Allow all** makes it, and every other change to the list until the prompt ends
+- **Reject** leaves the list alone and tells the model, which carries on with the rest
+
+An agent like Claude Code can also edit files and run commands. When it asks for permission, the same function asks the user.
+
+New to LLMs and agents? Read [Core concepts](/concepts) first.
+
+## Build the plugin
+
+Everything goes in one file, `lua/your_plugin.lua`.
+
+<Steps>
+  <Step title="Describe the tools">
+    The model gets one [tool](/reference/tool-calls#define-tools) to read the list, and three to change it. Each change names an item by its text:
+
+    ```lua
+    local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.2" })
+
+    local M = {}
+
+    local item_property = { type = "string", description = "The item's text, without its checkbox" }
+    local new_text_property = { type = "string", description = "The item's new text, without its checkbox" }
+
+    local function define_tool(name, description, properties)
+      local parameters = { type = "object", properties = properties, required = vim.tbl_keys(properties) }
+      return { name = name, description = description, parameters = parameters }
+    end
+
+    local tools = {
+      { name = "read_list", description = "Read the user's to-do list" },
+      define_tool("tick_off", "Tick off an item", { item = item_property }),
+      define_tool("rename", "Change an item's text", { item = item_property, new_text = new_text_property }),
+      define_tool("delete", "Delete an item", { item = item_property }),
+    }
+    ```
+
+    A line number would be shorter, but it goes out of date. Once the user allows one deletion, every item below it moves up, and the next call would change the wrong one.
+
+    Each tool that changes the list also has a question for the user, which says what would change:
+
+    ```lua
+    local questions = {
+      tick_off = 'Tick off "%s"?',
+      rename = 'Rename "%s" to "%s"?',
+      delete = 'Delete "%s"?',
+    }
+    ```
+  </Step>
+  <Step title="Change an item">
+    `find_row` looks for the item when the change is made, not when the model asks for it. By then, an earlier call or the user may have moved it:
+
+    ```lua
+    local function find_row(buf, text)
+      for number, line in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
+        if line:match("^%- %[.%] (.*)") == text then
+          return number - 1
+        end
+      end
+      error("That item isn't on the list", 0)
+    end
+
+    local function change(buf, name, args)
+      local row = find_row(buf, args.item)
+      if name == "tick_off" then
+        vim.api.nvim_buf_set_text(buf, row, 3, row, 4, { "x" })
+      elseif name == "rename" then
+        vim.api.nvim_buf_set_text(buf, row, 6, row, -1, { args.new_text })
+      elseif name == "delete" then
+        vim.api.nvim_buf_set_lines(buf, row, row + 1, false, {})
+      end
+    end
+    ```
+
+    `find_row` raises an error if the item has gone. A later step passes that error to the model.
+  </Step>
+  <Step title="Open the list">
+    `:Todo` opens a scratch buffer with a sample list, so the user has something to change straight away:
+
+    ```lua
+    local sample_list = {
+      "- [ ] Buy milk",
+      "- [ ] Book the dentist",
+      "- [ ] Call the bank",
+      "- [ ] Return library books",
+    }
+
+    local function open(name)
+      local adapter = assert(sdk.adapter(name))
+      vim.cmd("new | setlocal buftype=nofile bufhidden=wipe filetype=markdown")
+      local buf = vim.api.nvim_get_current_buf()
+      vim.api.nvim_buf_set_lines(buf, 0, -1, false, sample_list)
+      vim.wo[0][0].winbar = "<CR> ask for a change | <C-c> stop"
+
+      local waiting, allow_all, task = {}, false, nil
+    ```
+
+    The [`winbar`](https://neovim.io/doc/user/options.html#'winbar') shows which keys to press. It isn't part of the buffer's text, so the model never reads it as an item.
+
+    Three variables track the prompt in progress:
+
+    - `waiting` holds the requests the user hasn't answered, with the one on screen first
+    - `allow_all` is `true` once the user picks "Allow all"
+    - `task` is the reply in progress
+  </Step>
+  <Step title="Ask one question at a time">
+    Over HTTP, every tool call in a reply arrives before you answer any of them. Four calls would open four pickers at once, so `ask` adds each one to a queue. It only shows a question if no other is on screen:
+
+    ```lua
+      local function ask_next()
+        local request = waiting[1]
+        if not request then
+          return
+        end
+
+        local function on_choice(choice)
+          if waiting[1] ~= request then
+            return
+          end
+          allow_all = allow_all or choice == "Allow all"
+          request.answer(choice == "Allow" or choice == "Allow all")
+          table.remove(waiting, 1)
+          ask_next()
+        end
+
+        if allow_all and request.can_allow_all then
+          return on_choice("Allow")
+        end
+        local choices = request.can_allow_all and { "Allow", "Allow all", "Reject" } or { "Allow", "Reject" }
+        vim.ui.select(choices, { prompt = request.question }, on_choice)
+      end
+
+      local function ask(request)
+        table.insert(waiting, request)
+        if #waiting == 1 then
+          ask_next()
+        end
+      end
+    ```
+
+    Each request brings its `question` and an `answer` function, which takes `true` or `false`. `ask_next` handles the rest:
+
+    - **Late answers:** `vim.ui.select()` can't close a picker, so a question can outlive its prompt. If its request is no longer first in the queue, `on_choice` does nothing
+    - **"Allow all":** it's only offered to a request with `can_allow_all`. It also covers the calls already in the queue, as `ask_next` checks it before each question
+    - **No choice:** closing the picker passes `nil`, which counts as a rejection
+  </Step>
+  <Step title="Clean up when a prompt ends">
+    A prompt can end while questions are waiting, such as when the user stops it. `finish` drops them, so they never appear:
+
+    ```lua
+      local function finish(message, level)
+        waiting, allow_all, task = {}, false, nil
+        vim.notify(message, level)
+      end
+    ```
+
+    It also resets `allow_all`, so the next prompt asks again.
+
+    The SDK ignores an answer to a prompt that has ended, but it can't undo a change to your buffer. That's why the plugin has to drop the requests itself.
+  </Step>
+  <Step title="Start a session">
+    Every prompt ends in one `done` or one `error`, so both call `finish`:
+
+    ```lua
+      local session = sdk.session({
+        adapter = adapter,
+        system_prompt = "You look after the user's to-do list. Read it first, then call a tool once for each change.",
+        tools = tools,
+        on = {
+          done = function(data)
+            finish(data.text)
+          end,
+          error = function(data)
+            finish(data.message, data.cancelled and vim.log.levels.INFO or vim.log.levels.ERROR)
+          end,
+    ```
+
+    A [stopped reply](/reference/sessions#stop-a-reply) ends in `error` with `data.cancelled` set to `true`. The user asked for that, so it isn't shown as an error.
+  </Step>
+  <Step title="Ask before a tool call">
+    Nothing asks the user before your plugin's own tools run, with a model or an agent. Your `tool_call` handler is the only check, so it calls `ask`:
+
+    ```lua
+          request = {
+            tool_call = function(data)
+              if not data.needs_result then
+                return
+              elseif data.name == "read_list" then
+                return data.respond(table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n"))
+              end
+
+              ask({
+                question = questions[data.name]:format(data.arguments.item, data.arguments.new_text),
+                can_allow_all = true,
+                answer = function(allowed)
+                  if not allowed then
+                    return data.fail("The user rejected this change")
+                  end
+                  local ok, err = pcall(change, buf, data.name, data.arguments)
+                  if ok then
+                    data.respond("Done")
+                  else
+                    data.fail(err)
+                  end
+                end,
+              })
+            end,
+    ```
+
+    - `data.needs_result` is `false` for an agent's own tools. The agent runs those, so there's nothing to answer
+    - `read_list` changes nothing, so it's answered without asking
+    - `data.fail()` tells the model that the user said no, or that the change didn't work
+
+    The model waits until every call is answered. `pcall` makes sure of that, as an error in `change` would otherwise leave the call unanswered.
+  </Step>
+  <Step title="Ask when an agent wants permission">
+    An agent runs its own tools, such as editing a file, and sends a [permission request](/reference/permissions) first. That goes to a different handler, but to the same `ask`:
+
+    ```lua
+            permission = function(data)
+              ask({
+                question = ("Let the agent do this? %s"):format(data.tool_call.title or data.tool_call.kind),
+                answer = function(allowed)
+                  for _, option in ipairs(data.options) do
+                    if option.kind == (allowed and "allow_once" or "reject_once") then
+                      return data.respond(option.id)
+                    end
+                  end
+                  data.respond(nil)
+                end,
+              })
+            end,
+          },
+        },
+      })
+    ```
+
+    The two handlers cover different tools:
+
+    | Handler | Asks about | Your answer |
+    | --- | --- | --- |
+    | `tool_call` | Your plugin's tools, over HTTP or with an agent | `data.respond()` or `data.fail()`, after your plugin runs the tool |
+    | `permission` | An agent's own tools | The `id` of one of the agent's options, and the agent runs the tool |
+
+    Without `tool_call`, the model couldn't change the list. Without `permission`, the SDK would reject everything the agent asks to do.
+
+    This request leaves out `can_allow_all`, so "Allow all" never covers it. A user who allows every change to a to-do list hasn't agreed to a shell command.
+  </Step>
+  <Step title="Send and stop a prompt">
+    `<CR>` asks the user what to change and sends it. `<C-c>` stops the reply, and closing the window closes the session:
+
+    ```lua
+      vim.keymap.set("n", "<CR>", function()
+        vim.ui.input({ prompt = "Change the list: " }, function(text)
+          if text and text ~= "" and not task then
+            task = session:prompt({ content = text })
+          end
+        end)
+      end, { buffer = buf, desc = "Ask for a change to the list" })
+
+      vim.keymap.set("n", "<C-c>", function()
+        return task and task:close()
+      end, { buffer = buf, desc = "Stop the reply" })
+
+      vim.api.nvim_create_autocmd("BufWipeout", {
+        buffer = buf,
+        callback = function()
+          session:close()
+        end,
+      })
+    end
+    ```
+
+    The `not task` check skips a prompt while another is in progress.
+  </Step>
+  <Step title="Add the command">
+    `setup()` takes the name of the user's adapter and creates `:Todo`:
+
+    ```lua
+    function M.setup(opts)
+      vim.api.nvim_create_user_command("Todo", function()
+        open(opts.adapter)
+      end, { desc = "Open a to-do list" })
+    end
+
+    return M
+    ```
+  </Step>
+</Steps>
+
+## The whole plugin
+
+<Accordion title="lua/your_plugin.lua">
+```lua
+local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.2" })
+
+local M = {}
+
+local item_property = { type = "string", description = "The item's text, without its checkbox" }
+local new_text_property = { type = "string", description = "The item's new text, without its checkbox" }
+
+local function define_tool(name, description, properties)
+  local parameters = { type = "object", properties = properties, required = vim.tbl_keys(properties) }
+  return { name = name, description = description, parameters = parameters }
+end
+
+local tools = {
+  { name = "read_list", description = "Read the user's to-do list" },
+  define_tool("tick_off", "Tick off an item", { item = item_property }),
+  define_tool("rename", "Change an item's text", { item = item_property, new_text = new_text_property }),
+  define_tool("delete", "Delete an item", { item = item_property }),
+}
+
+local questions = {
+  tick_off = 'Tick off "%s"?',
+  rename = 'Rename "%s" to "%s"?',
+  delete = 'Delete "%s"?',
+}
+
+local function find_row(buf, text)
+  for number, line in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
+    if line:match("^%- %[.%] (.*)") == text then
+      return number - 1
+    end
+  end
+  error("That item isn't on the list", 0)
+end
+
+local function change(buf, name, args)
+  local row = find_row(buf, args.item)
+  if name == "tick_off" then
+    vim.api.nvim_buf_set_text(buf, row, 3, row, 4, { "x" })
+  elseif name == "rename" then
+    vim.api.nvim_buf_set_text(buf, row, 6, row, -1, { args.new_text })
+  elseif name == "delete" then
+    vim.api.nvim_buf_set_lines(buf, row, row + 1, false, {})
+  end
+end
+
+local sample_list = {
+  "- [ ] Buy milk",
+  "- [ ] Book the dentist",
+  "- [ ] Call the bank",
+  "- [ ] Return library books",
+}
+
+local function open(name)
+  local adapter = assert(sdk.adapter(name))
+  vim.cmd("new | setlocal buftype=nofile bufhidden=wipe filetype=markdown")
+  local buf = vim.api.nvim_get_current_buf()
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, sample_list)
+  vim.wo[0][0].winbar = "<CR> ask for a change | <C-c> stop"
+
+  local waiting, allow_all, task = {}, false, nil
+
+  local function ask_next()
+    local request = waiting[1]
+    if not request then
+      return
+    end
+
+    local function on_choice(choice)
+      if waiting[1] ~= request then
+        return
+      end
+      allow_all = allow_all or choice == "Allow all"
+      request.answer(choice == "Allow" or choice == "Allow all")
+      table.remove(waiting, 1)
+      ask_next()
+    end
+
+    if allow_all and request.can_allow_all then
+      return on_choice("Allow")
+    end
+    local choices = request.can_allow_all and { "Allow", "Allow all", "Reject" } or { "Allow", "Reject" }
+    vim.ui.select(choices, { prompt = request.question }, on_choice)
+  end
+
+  local function ask(request)
+    table.insert(waiting, request)
+    if #waiting == 1 then
+      ask_next()
+    end
+  end
+
+  local function finish(message, level)
+    waiting, allow_all, task = {}, false, nil
+    vim.notify(message, level)
+  end
+
+  local session = sdk.session({
+    adapter = adapter,
+    system_prompt = "You look after the user's to-do list. Read it first, then call a tool once for each change.",
+    tools = tools,
+    on = {
+      done = function(data)
+        finish(data.text)
+      end,
+      error = function(data)
+        finish(data.message, data.cancelled and vim.log.levels.INFO or vim.log.levels.ERROR)
+      end,
+      request = {
+        tool_call = function(data)
+          if not data.needs_result then
+            return
+          elseif data.name == "read_list" then
+            return data.respond(table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n"))
+          end
+
+          ask({
+            question = questions[data.name]:format(data.arguments.item, data.arguments.new_text),
+            can_allow_all = true,
+            answer = function(allowed)
+              if not allowed then
+                return data.fail("The user rejected this change")
+              end
+              local ok, err = pcall(change, buf, data.name, data.arguments)
+              if ok then
+                data.respond("Done")
+              else
+                data.fail(err)
+              end
+            end,
+          })
+        end,
+        permission = function(data)
+          ask({
+            question = ("Let the agent do this? %s"):format(data.tool_call.title or data.tool_call.kind),
+            answer = function(allowed)
+              for _, option in ipairs(data.options) do
+                if option.kind == (allowed and "allow_once" or "reject_once") then
+                  return data.respond(option.id)
+                end
+              end
+              data.respond(nil)
+            end,
+          })
+        end,
+      },
+    },
+  })
+
+  vim.keymap.set("n", "<CR>", function()
+    vim.ui.input({ prompt = "Change the list: " }, function(text)
+      if text and text ~= "" and not task then
+        task = session:prompt({ content = text })
+      end
+    end)
+  end, { buffer = buf, desc = "Ask for a change to the list" })
+
+  vim.keymap.set("n", "<C-c>", function()
+    return task and task:close()
+  end, { buffer = buf, desc = "Stop the reply" })
+
+  vim.api.nvim_create_autocmd("BufWipeout", {
+    buffer = buf,
+    callback = function()
+      session:close()
+    end,
+  })
+end
+
+function M.setup(opts)
+  vim.api.nvim_create_user_command("Todo", function()
+    open(opts.adapter)
+  end, { desc = "Open a to-do list" })
+end
+
+return M
+```
+</Accordion>
+
+## Try it
+
+This checks that the plugin asks you before the model changes the list.
+
+Save [the whole plugin](#the-whole-plugin) as `lua/your_plugin.lua` in your Neovim config folder.
+
+Set up your plugin in your Neovim config, and name an adapter:
+
+```lua
+require("your_plugin").setup({ adapter = "copilot" })
+```
+
+These names need no other setup:
+
+| Name | Needs |
+| --- | --- |
+| `copilot` | A [Copilot login](/configure/providers#github-copilot) |
+| `anthropic` | `ANTHROPIC_API_KEY` in your environment |
+| `openai` | `OPENAI_API_KEY` in your environment |
+| `gemini` | `GEMINI_API_KEY` in your environment |
+
+To use Claude Code instead, [install `claude-agent-acp` and sign in to Claude Code](/configure/providers#claude-code) first. Then copy this config:
+
+```lua
+require("agentsdk").setup({
+  adapters = {
+    claude_code = {
+      base = "acp",
+      commands = { default = { "claude-agent-acp" } },
+    },
+  },
+})
+
+require("your_plugin").setup({ adapter = "claude_code" })
+```
+
+### Allow one change and reject another
+
+1. Restart Neovim. It opens as normal, with your plugin loaded
+2. Run `:Todo`. A window opens with four items, and the keys to press above them
+3. Press `<CR>`, the Enter key. `Change the list:` appears at the bottom of the screen
+4. Type this and press `<CR>`. After a few seconds, a question appears:
+
+    ```text
+    Tick off the milk and delete the bank one
+    ```
+
+5. At `Tick off "Buy milk"?`, pick "Allow". In Neovim's built-in picker, type `1` and press `<CR>`. The next question appears
+6. At `Delete "Call the bank"?`, pick "Reject". In the built-in picker, type `3` and press `<CR>`. The model's answer appears as a message
+7. If Neovim says `Press ENTER`, press `<CR>`. The message closes, and you can see the whole list again
+
+**It worked if** "Buy milk" is ticked and "Call the bank" is still there:
+
+```markdown
+- [x] Buy milk
+- [ ] Book the dentist
+- [ ] Call the bank
+- [ ] Return library books
+```
+
+The model decides what to ask for, so the questions can come in a different order. If it asks for a change you didn't want, pick "Reject".
+
+### Allow every change in a prompt (optional)
+
+1. Run `:Todo` again. A new window opens with a fresh list
+2. Press `<CR>`, then send `Tick off the dentist and delete the library books`. The first question appears
+3. Pick "Allow all". Both changes are made, with no second question
+
+### Check that the next prompt asks again (optional)
+
+1. In the same window, press `<CR>`, then send `Delete the milk`. A question appears, as "Allow all" ended with the last prompt
+2. Pick "Reject". The milk is still there
+
+### Check that Claude Code asks before a command (optional)
+
+This one needs the `claude_code` setup.
+
+1. Run `:Todo` again. A new window opens with a fresh list
+2. Press `<CR>`, then send `Tick off the milk, then run "touch hello.txt" in the shell`. The first question is about the milk
+3. Pick "Allow all". The milk is ticked, but a question about the command still appears
+4. Pick "Reject". Claude Code tells you that the command didn't run
+
+If no question about the command appears, your own Claude Code settings may allow it without asking. The plugin only hears about a command when the agent asks.
+
+<Note>
+This works with any HTTP adapter that supports tools, and with Claude Code and Codex. Gemini CLI and OpenCode can't call a plugin's tools, so they can't read or change the list.
+</Note>
+
+## What's left out
+
+To stay short, this plugin leaves out a few things yours may want:
+
+- **Items with the same text:** a change goes to the first one on the list
+- **Stopping from a question:** closing a question rejects one change, and the next question appears. To stop the reply, the user has to return to the list and press `<C-c>`
+- **Showing the details:** a permission request shows only its title. The agent may send more in [`data.tool_call`](/reference/permissions#request-fields)
+- **Saving:** the list is gone once its window closes
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="Permissions" icon="shield-check" href="/reference/permissions">
+    Answer some requests with a permission policy, without asking the user.
+  </Card>
+  <Card title="Test your plugin" icon="flask-conical" href="/build/testing">
+    Script tool calls and permission requests, with no network or API keys.
+  </Card>
+</Columns>
