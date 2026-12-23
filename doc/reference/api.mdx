@@ -314,7 +314,7 @@ For an [MCP server's tool](/reference/tool-calls#mcp-server-tools), also `data.t
 
 ### `request.permission`
 
-An agent asks before it acts, or the SDK asks before it runs an MCP server's tool for an HTTP adapter. `sdk.permissions.allow(kinds)` returns a handler that allows the listed tool kinds and rejects the rest. See [Permissions](/reference/permissions).
+An agent asks to make a tool call, or the SDK asks before it runs an MCP server's tool for an HTTP adapter. An agent's own settings decide [what it asks about](/reference/permissions#what-an-agent-asks-about), so some of its tool calls never reach this handler. `sdk.permissions.allow(kinds)` returns a handler that allows the listed tool kinds and rejects the rest. See [Permissions](/reference/permissions).
 
 | Field | |
 | --- | --- |

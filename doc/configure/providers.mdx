@@ -78,7 +78,7 @@ parameters = {
 
 Claude Code decides these values, so they change with its version. A value it doesn't offer ends the prompt in an error that lists the ones it does.
 
-Claude Code reads files, writes files, and runs commands itself, behind permission requests that the plugin answers. It works from disk, so it doesn't see unsaved changes unless the plugin supplies [file handlers](/reference/files).
+Claude Code reads files, writes files, and runs commands itself. Its `mode` and your Claude Code settings decide what it asks the plugin about first. `default` asks before most edits and commands. Without a `mode`, it uses `permissions.defaultMode` from your Claude Code settings. If that isn't set either, it starts in `auto` where that's available, which can run commands without asking. It works from disk, so it doesn't see unsaved changes unless the plugin supplies [file handlers](/reference/files).
 
 ## Codex
 
@@ -136,7 +136,7 @@ Codex decides these values, so they change with its version and your account. A 
 - **`agent`** asks only for actions Codex flags as unsafe
 - **`agent-full-access`** never asks
 
-Codex reads files, writes files, and runs commands itself, inside its sandbox and behind permission requests that the plugin answers. It works from disk, so it doesn't see unsaved changes unless the plugin supplies [file handlers](/reference/files).
+Codex reads files, writes files, and runs commands itself, inside the sandbox its `mode` sets. The plugin answers only what that `mode` asks about. Without a `mode`, Codex normally starts in `agent`. It works from disk, so it doesn't see unsaved changes unless the plugin supplies [file handlers](/reference/files).
 
 ## Gemini
 
@@ -204,9 +204,9 @@ Gemini CLI doesn't offer its options in a form `parameters` can set, so leave `p
 commands = { default = { "gemini", "--acp", "--model", "gemini-2.5-pro", "--approval-mode", "auto_edit" } },
 ```
 
-`--approval-mode` takes `default`, `auto_edit`, or `yolo`. Gemini CLI also reads both from its `settings.json`.
+`--approval-mode` takes `default`, `auto_edit`, or `yolo`. `default` asks before edits and commands, `auto_edit` asks before commands but not edits, and `yolo` never asks. Gemini CLI also reads the model and approval mode from its `settings.json`.
 
-Gemini CLI reads files, writes files, and runs commands itself, behind permission requests that the plugin answers. It works from disk, so it doesn't see unsaved changes unless the plugin supplies [file handlers](/reference/files).
+Gemini CLI reads files, writes files, and runs commands itself. The plugin answers only what the approval mode asks about, and `tools.allowed` in your `settings.json` can let a command run without asking. It works from disk, so it doesn't see unsaved changes unless the plugin supplies [file handlers](/reference/files).
 
 ## GitHub Copilot
 

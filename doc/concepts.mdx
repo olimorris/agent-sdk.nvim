@@ -47,7 +47,7 @@ See [Tool calls](/reference/tool-calls).
 
 ## Permissions
 
-Before an agent changes anything, like writing a file or running a command, it asks your plugin for permission. Your plugin allows or rejects each request, or asks the user. Without a permission handler, the SDK rejects every request. See [Permissions](/reference/permissions).
+An agent can ask your plugin for permission before it does something, like write a file or run a command. The agent's own settings decide what it asks about, and it does the rest without asking. Your plugin allows or rejects each request, or asks the user. Without a permission handler, the SDK rejects every request, but that doesn't stop what the agent never asks about. See [Permissions](/reference/permissions).
 
 ## Handlers
 

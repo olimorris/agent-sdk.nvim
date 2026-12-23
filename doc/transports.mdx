@@ -11,7 +11,7 @@ Write your plugin once, and it works whether the user picks a model's API or an 
 
 **HTTP APIs came first.** Your plugin sends the whole conversation to a provider like Anthropic, and the model streams back its reply. The model only answers. If it needs to read a file, it asks your plugin to run a tool and send back the result. Every request carries the full history, so the plugin keeps it.
 
-**Then came agents.** An agent like Claude Code runs as its own process. It keeps its own history, reads and writes files, and runs commands itself. Each editor had its own way to talk to each agent, until the [Agent Client Protocol](https://agentclientprotocol.com) (ACP) gave them one. An editor starts the agent and talks to it over ACP, and the agent asks the editor for permission before it acts.
+**Then came agents.** An agent like Claude Code runs as its own process. It keeps its own history, reads and writes files, and runs commands itself. Each editor had its own way to talk to each agent, until the [Agent Client Protocol](https://agentclientprotocol.com) (ACP) gave them one. An editor starts the agent and talks to it over ACP, and the agent can ask the editor for permission before it acts.
 
 The two work differently. An HTTP request is stateless and the plugin does the work. An agent is long-running and does the work itself.
 
@@ -43,7 +43,7 @@ Some differences can't be hidden, because one side can't do what the other does.
 | Tool calls | `needs_result = true`. Your plugin runs the tool and answers | The same for your plugin's tools. For the agent's own, `needs_result = false`, and `data.respond()` and `data.fail()` do nothing |
 | `data.name` | The name from your tool's definition | The same for your plugin's tools. Otherwise the agent's own name for the tool, or `nil` if it sends none. Show the user `data.title` for the agent's own tools |
 | `mcp_servers` | The SDK runs the user's [MCP servers](/configure/mcp-servers). A tool the user hasn't allowed always goes to your permission handler | The agent runs them, and decides when to ask |
-| Files and commands | Only through your plugin's tools | The agent reads files, writes files, and runs commands itself, behind [permission requests](/reference/permissions). It reads and writes through your plugin only with [file handlers](/reference/files) |
+| Files and commands | Only through your plugin's tools | The agent reads files, writes files, and runs commands itself. Its own settings decide which of those it [asks your plugin about](/reference/permissions#what-an-agent-asks-about). It reads and writes through your plugin only with [file handlers](/reference/files) |
 | [Slash commands](/reference/sessions#title-context-usage-and-slash-commands) | None. `session.available_commands` is always `{}` | The agent's own, once it sends them |
 | Title | The first line of the first prompt | The agent's own, and `nil` until it sends one |
 | `context_usage.used` | The latest request's `input_tokens` plus `output_tokens` | What the agent reports, if it does |
