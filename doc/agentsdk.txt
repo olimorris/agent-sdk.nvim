@@ -111,6 +111,7 @@ Table of Contents                                 *agentsdk-table-of-contents*
   - ACP agents                                |agentsdk-tool-calls-acp-agents|
   - Reply and history                  |agentsdk-tool-calls-reply-and-history|
 17. Permissions                                         |agentsdk-permissions|
+  - Make an agent ask first     |agentsdk-permissions-make-an-agent-ask-first|
   - Write a policy                       |agentsdk-permissions-write-a-policy|
   - Request fields                       |agentsdk-permissions-request-fields|
   - MCP server tools                   |agentsdk-permissions-mcp-server-tools|
@@ -258,10 +259,10 @@ See Tool calls (|agentsdk-tool-calls|).
 
 PERMISSIONS                               *agentsdk-core-concepts-permissions*
 
-Before an agent changes anything, like writing a file or running a command, it
-asks your plugin for permission. Your plugin allows or rejects each request, or
-asks the user. Without a permission handler, the SDK rejects every request. See
-Permissions (|agentsdk-permissions|).
+An agent can ask your plugin before it edits a file or runs a command, but its
+settings decide what it asks about. Your plugin allows each request, rejects
+it, or asks the user. Without a permission handler, the SDK rejects every
+request. See Permissions (|agentsdk-permissions|).
 
 
 HANDLERS                                     *agentsdk-core-concepts-handlers*
@@ -306,89 +307,78 @@ Some differences can't be hidden, because one side can't do what the other
 does. Where that happens, the call still works and does nothing, rather than
 raising an error.
 
-  -------------------------------------------------------------------------------------------------------------------------------------------------
+  ---------------------------------------------------------------------------------------------------------------------------------------------------------------
                                                                    HTTP                                       ACP
-  ---------------------------------------------------------------- ------------------------------------------ -------------------------------------
-  History                                                          The SDK owns it and sends it on every      The agent owns it. session.messages
-                                                                   request                                    is a record of what the SDK saw,
-                                                                                                              never sent back
+  ---------------------------------------------------------------- ------------------------------------------ ---------------------------------------------------
+  History                                                          The SDK owns it and sends it on every      The agent owns it. session.messages is a record of
+                                                                   request                                    what the SDK saw, never sent back
 
-  session:connect()                                                Fetches the list of models. Does nothing   Starts the agent and opens its
-  (|agentsdk-sessions-connect-before-the-first-prompt|)            on an adapter that can't fetch them        session, which fills in its models
-                                                                                                              and whether it can call your tools
+  session:connect()                                                Fetches the list of models. Does nothing   Starts the agent and opens its session, which fills
+  (|agentsdk-sessions-connect-before-the-first-prompt|)            on an adapter that can't fetch them        in its models and whether it can call your tools
 
-  session.options (|agentsdk-sessions-change-the-model-or-mode|)   The model, and the thought level when the  Whatever the agent offers, such as
-                                                                   model can reason. The SDK makes the list   its mode. The agent can change them
-                                                                   from the adapter                           itself
+  session.options (|agentsdk-sessions-change-the-model-or-mode|)   The model, and the thought level when the  Whatever the agent offers, such as its mode. The
+                                                                   model can reason. The SDK makes the list   agent can change them itself
+                                                                   from the adapter                           
 
-  session:set_option()                                             Sends nothing until the next prompt.       Asks the agent. Returns false, err
-                                                                   Accepts a value that isn't listed          for a value it doesn't offer
+  session:set_option()                                             Sends nothing until the next prompt.       Asks the agent. Returns false, err for a value it
+                                                                   Accepts a value that isn't listed          doesn't offer
 
-  session:set_messages()                                           Replaces the history and returns true      Changes nothing and returns
-                                                                                                              false, err
+  session:set_messages()                                           Replaces the history and returns true      Changes nothing and returns false, err
 
   Past sessions (|agentsdk-sessions-resume-a-past-session|)        The SDK keeps the ones your plugin starts  The agent keeps its own
                                                                    with save = true                           
 
   system_prompt                                                    The whole system prompt                    Added to the agent's own instructions
 
-  tools                                                            Sent to the model with every request       Offered alongside the agent's own
-                                                                                                              tools. Ignored by an agent that can't
-                                                                                                              call them
+  tools                                                            Sent to the model with every request       Offered alongside the agent's own tools. Ignored by
+                                                                                                              an agent that can't call them
                                                                                                               (|agentsdk-tool-calls-acp-agents|)
 
-  Tool calls                                                       needs_result = true. Your plugin runs the  The same for your plugin's tools. For
-                                                                   tool and answers                           the agent's own,
-                                                                                                              needs_result = false, and
-                                                                                                              data.respond() and data.fail() do
-                                                                                                              nothing
+  Tool calls                                                       needs_result = true. Your plugin runs the  The same for your plugin's tools. For the agent's
+                                                                   tool and answers                           own, needs_result = false, and data.respond() and
+                                                                                                              data.fail() do nothing
 
-  data.name                                                        The name from your tool's definition       The same for your plugin's tools.
-                                                                                                              Otherwise the agent's own name for
-                                                                                                              the tool, or nil if it sends none.
-                                                                                                              Show the user data.title for the
-                                                                                                              agent's own tools
+  data.name                                                        The name from your tool's definition       The same for your plugin's tools. Otherwise the
+                                                                                                              agent's own name for the tool, or nil if it sends
+                                                                                                              none. Show the user data.title for the agent's own
+                                                                                                              tools
 
-  mcp_servers                                                      The SDK runs the user's MCP servers        The agent runs them, and decides when
-                                                                   (|agentsdk-mcp-servers|). A tool the user  to ask
+  mcp_servers                                                      The SDK runs the user's MCP servers        The agent runs them, and decides when to ask
+                                                                   (|agentsdk-mcp-servers|). A tool the user  
                                                                    hasn't allowed always goes to your         
                                                                    permission handler                         
 
-  Files and commands                                               Only through your plugin's tools           The agent reads files, writes files,
-                                                                                                              and runs commands itself, behind
-                                                                                                              permission requests
-                                                                                                              (|agentsdk-permissions|). It reads
-                                                                                                              and writes through your plugin only
-                                                                                                              with file handlers
-                                                                                                              (|agentsdk-file-requests|)
+  Files and commands                                               Only through your plugin's tools           The agent reads files, writes files, and runs
+                                                                                                              commands itself. Its settings decide what it asks
+                                                                                                              about first
+                                                                                                              (|agentsdk-permissions-make-an-agent-ask-first|).
+                                                                                                              It reads and writes through your plugin only with
+                                                                                                              file handlers (|agentsdk-file-requests|)
 
   Slash commands                                                   None. session.available_commands is always The agent's own, once it sends them
   (|agentsdk-sessions-title,-context-usage,-and-slash-commands|)   {}                                         
 
-  Title                                                            The first line of the first prompt         The agent's own, and nil until it
-                                                                                                              sends one
+  Title                                                            The first line of the first prompt         The agent's own, and nil until it sends one
 
   context_usage.used                                               The latest request's input_tokens plus     What the agent reports, if it does
                                                                    output_tokens                              
 
-  context_usage.context_window                                     From the model's entry in the adapter's    What the agent reports. nil when the
-                                                                   models                                     agent doesn't know
+  context_usage.context_window                                     From the model's entry in the adapter's    What the agent reports. nil when the agent doesn't
+                                                                   models                                     know
                                                                    (|agentsdk-adapters-extend-an-adapter|).   
                                                                    nil when the entry has none, as with the   
                                                                    built-in anthropic models, or the model    
                                                                    isn't listed                               
 
-  Subagents                                                        None, so data.parent_id is always nil      data.parent_id names the call that
-                                                                                                              started the subagent
-                                                                                                              (|agentsdk-tool-calls-acp-agents|),
-                                                                                                              when the agent reports it
+  Subagents                                                        None, so data.parent_id is always nil      data.parent_id names the call that started the
+                                                                                                              subagent (|agentsdk-tool-calls-acp-agents|), when
+                                                                                                              the agent reports it
 
   usage.output_tokens                                              Includes the model's reasoning             Can leave it out, as Gemini CLI does
 
-  First reply                                                      Sent straight away                         Slower, as the SDK starts the agent's
-                                                                                                              process first, unless the session has
-                                                                                                              already connected
-  -------------------------------------------------------------------------------------------------------------------------------------------------
+  First reply                                                      Sent straight away                         Slower, as the SDK starts the agent's process
+                                                                                                              first, unless the session has already connected
+  ---------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 UNSAVED CHANGES ~
 
@@ -981,10 +971,18 @@ Pick Claude Code's options in `parameters`:
 Claude Code decides these values, so they change with its version. A value it
 doesn't offer ends the prompt in an error that lists the ones it does.
 
-Claude Code reads files, writes files, and runs commands itself, behind
-permission requests that the plugin answers. It works from disk, so it doesn't
-see unsaved changes unless the plugin supplies file handlers
-(|agentsdk-file-requests|).
+`mode` sets what Claude Code asks the plugin about first:
+
+- **default** asks before most edits and commands
+- **auto** can run commands without asking
+- **Without a mode**, it uses `permissions.defaultMode` from your Claude Code settings. If that isn't set, it's `auto` where available, or `default`
+
+Allow rules in your Claude Code settings let a command run without asking, even
+in `default`.
+
+Claude Code reads files, writes files, and runs commands itself. It works from
+disk, so it doesn't see unsaved changes unless the plugin supplies file
+handlers (|agentsdk-file-requests|).
 
 
 CODEX                                    *agentsdk-providers-and-agents-codex*
@@ -1043,17 +1041,18 @@ Pick Codex's options in `parameters`:
 
 Codex decides these values, so they change with its version and your account. A
 value it doesn't offer ends the prompt in an error that lists the ones it does.
-`mode` sets what Codex may do without asking:
+
+`mode` sets what Codex asks the plugin about first:
 
 - **read-only** asks before editing files or using the network
 - **workspace-write** edits the project, and asks before writing outside it or using the network
 - **agent** asks only for actions Codex flags as unsafe
 - **agent-full-access** never asks
+- **Without a mode**, it normally starts in `agent`
 
-Codex reads files, writes files, and runs commands itself, inside its sandbox
-and behind permission requests that the plugin answers. It works from disk, so
-it doesn't see unsaved changes unless the plugin supplies file handlers
-(|agentsdk-file-requests|).
+Codex reads files, writes files, and runs commands itself, inside its sandbox.
+It works from disk, so it doesn't see unsaved changes unless the plugin
+supplies file handlers (|agentsdk-file-requests|).
 
 
 GEMINI                                  *agentsdk-providers-and-agents-gemini*
@@ -1142,13 +1141,19 @@ flags in `commands.default` instead:
     commands = { default = { "gemini", "--acp", "--model", "gemini-2.5-pro", "--approval-mode", "auto_edit" } },
 <
 
-`--approval-mode` takes `default`, `auto_edit`, or `yolo`. Gemini CLI also
-reads both from its `settings.json`.
+`--approval-mode` sets what Gemini CLI asks the plugin about first:
 
-Gemini CLI reads files, writes files, and runs commands itself, behind
-permission requests that the plugin answers. It works from disk, so it doesn't
-see unsaved changes unless the plugin supplies file handlers
-(|agentsdk-file-requests|).
+- **default** asks before edits and commands
+- **auto_edit** asks before commands, but not edits
+- **yolo** never asks
+- **Without the flag**, it uses the one in your `settings.json`, or `default`
+
+`tools.allowed` in your `settings.json` lets a command run without asking, even
+in `default`. Gemini CLI reads its model from there too.
+
+Gemini CLI reads files, writes files, and runs commands itself. It works from
+disk, so it doesn't see unsaved changes unless the plugin supplies file
+handlers (|agentsdk-file-requests|).
 
 
 GITHUB COPILOT                  *agentsdk-providers-and-agents-github-copilot*
@@ -1312,7 +1317,8 @@ Pick OpenCode's options in `parameters`:
 OpenCode decides these values, so they change with its version and the
 providers you've signed in to. A value it doesn't offer ends the prompt in an
 error that lists the ones it does. `build` can edit files. `plan` can't, but it
-can still run commands that your permissions allow.
+can still run commands that your permissions allow. Your permissions decide
+what OpenCode asks about, not its `mode`.
 
 OpenCode reads files, writes files, and runs commands itself. It works from
 disk and doesn't use a plugin's `read_file` handler, so it never sees unsaved
@@ -2761,10 +2767,11 @@ For an MCP server's tool (|agentsdk-tool-calls-mcp-server-tools|), also
 
 REQUEST.PERMISSION ~
 
-An agent asks before it acts, or the SDK asks before it runs an MCP server's
-tool for an HTTP adapter. `sdk.permissions.allow(kinds)` returns a handler that
-allows the listed tool kinds and rejects the rest. See Permissions
-(|agentsdk-permissions|).
+An agent asks before a tool call, when its settings
+(|agentsdk-permissions-make-an-agent-ask-first|) tell it to. On an HTTP
+adapter, the SDK asks before it runs an MCP server's tool.
+`sdk.permissions.allow(kinds)` returns a handler that allows the listed tool
+kinds and rejects the rest. See Permissions (|agentsdk-permissions|).
 
   -----------------------------------------------------------------------
   Field                               
@@ -3782,10 +3789,11 @@ its result. See History (|agentsdk-sessions-history|) for an example.
 ==============================================================================
 17. Permissions                                         *agentsdk-permissions*
 
-A permission policy decides which of an agent's tool calls to allow. An ACP
-agent reads files, writes files, and runs commands itself, and asks your plugin
-for permission first. The user picks the adapter, so any adapter can be an
-agent, and every session needs a permission policy.
+Write a permission policy to allow or reject what an agent asks to do. An ACP
+agent reads files, writes files, and runs commands itself, and decides which of
+those to ask about (|agentsdk-permissions-make-an-agent-ask-first|). The user
+picks the adapter, so any adapter can be an agent, and every session needs a
+permission policy.
 
 >lua
     local sdk = require("agentsdk").use({ plugin = "your_plugin", version = "0.2" })
@@ -3801,7 +3809,7 @@ agent, and every session needs a permission policy.
 <
 
 Work out the policy from the conversation's purpose. A reviewer reads and
-searches, so this one allows `read` and `search` and rejects everything else.
+searches, so this one allows `read` and `search` and rejects any other request.
 
 `sdk.permissions.allow(kinds)` returns a handler. For a tool call whose kind is
 in `kinds`, it picks the agent's `allow_once` option. For any other kind, it
@@ -3811,10 +3819,60 @@ server's tool (|agentsdk-permissions-mcp-server-tools|).
 
 **Warning:**
 
-A policy only answers what the agent asks. OpenCode
-(|agentsdk-providers-and-agents-opencode|) edits files and runs commands
-without asking unless the user tells it to ask, so point your users to its
-setup.
+A policy can't stop what an agent does without asking. Any agent can skip
+asking, depending on its settings.
+
+
+MAKE AN AGENT ASK FIRST         *agentsdk-permissions-make-an-agent-ask-first*
+
+The agent's mode or permission settings decide what it asks about, and your
+handler decides the answer. Each agent has its own setting:
+
+  -------------------------------------------------------------------------------------------------
+  Agent                                           To make it ask            Otherwise
+  ----------------------------------------------- ------------------------- -----------------------
+  Claude Code                                     mode = "default"          Follows the user's
+  (|agentsdk-providers-and-agents-claude-code|)                             Claude Code settings
+
+  Codex (|agentsdk-providers-and-agents-codex|)   mode = "read-only"        Normally asks only for
+                                                                            actions it flags as
+                                                                            unsafe
+
+  Gemini CLI                                      --approval-mode default   Asks, unless the user's
+  (|agentsdk-providers-and-agents-gemini-cli|)    in commands.default       settings.json changes
+                                                                            it
+
+  OpenCode                                        OPENCODE_PERMISSION in    Edits files and runs
+  (|agentsdk-providers-and-agents-opencode|)      env, with edit and bash   commands without asking
+                                                  set to ask                
+  -------------------------------------------------------------------------------------------------
+Tell your users which setting your plugin relies on. There are limits:
+
+- All four cover edits, and all but Codex's cover commands too
+- An agent can still do some things without asking, such as read files
+- The user's own agent settings can allow a command without asking, as Claude Code's allow rules and Gemini CLI's `tools.allowed` do
+- Your plugin can't change those settings, or control the agent's own tools beyond answering its requests
+
+
+SET THE MODE FOR A SESSION ~
+
+Pass `mode` to replace the user's for one session. Leave it out to keep theirs:
+
+>lua
+    sdk.session({
+      adapter = adapter,
+      mode = "default", -- Claude Code's name for the mode that asks
+      on = { ... },
+    })
+<
+
+HTTP adapters ignore `mode`.
+
+**Warning:**
+
+Set `mode` only when you know which agent the user picked. Mode names differ by
+agent, and one the agent doesn't offer ends the prompt in an error. So does any
+`mode` on an agent that has none, like Gemini CLI.
 
 
 WRITE A POLICY                           *agentsdk-permissions-write-a-policy*
@@ -3863,8 +3921,9 @@ Option kinds are `allow_once`, `allow_always`, `reject_once`, and
 MCP SERVER TOOLS                       *agentsdk-permissions-mcp-server-tools*
 
 A user can give your plugin MCP servers (|agentsdk-mcp-servers|). They list the
-tools they trust in `allowed_tools`, and those never reach your handler. A call
-to any other tool does, with an HTTP adapter or an ACP agent.
+tools they trust in `allowed_tools`, and those never reach your handler. With
+an HTTP adapter, a call to any other tool always does. An ACP agent decides
+when to ask.
 
 OpenCode doesn't say which server a tool belongs to, so when it asks, the
 request reaches your handler even for a tool in `allowed_tools`.
