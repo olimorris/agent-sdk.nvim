@@ -111,7 +111,7 @@ end
 ---Replace each credential in an encoded body with its `${name}`
 ---@param opts { adapter: agentsdk.HTTPAdapter, body: string }
 ---@return string
-local function mask_credentials(opts)
+function Client.mask_credentials(opts)
   local body, values = opts.body, opts.adapter.env_replaced
   local names = vim.tbl_filter(function(name)
     return type(values[name]) == "string" and values[name] ~= ""
@@ -198,7 +198,7 @@ function Client:request(opts)
   -- Never log the headers, env, or filled-in URL or parameters: they hold the user's credentials
   log.debug("http request", adapter.name, adapter.url)
   if vim.log.get_level(log) <= vim.log.levels.TRACE then
-    log.trace("http body", mask_credentials({ adapter = adapter, body = body }))
+    log.trace("http body", Client.mask_credentials({ adapter = adapter, body = body }))
   end
   local body_file = write_temp_file(".json", body)
   local raw, headers_file = Client.build_curl_args({ adapter = adapter, stream = adapter.opts and adapter.opts.stream })

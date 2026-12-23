@@ -1,3 +1,4 @@
+local Client = require("agentsdk.http").Client
 local agentsdk = require("agentsdk")
 local sdk = agentsdk.use({ plugin = "tests" })
 local fake_http = dofile("tests/fake_http.lua")
@@ -120,33 +121,23 @@ T["a key in the parameters reaches the request, not the trace log"] = function()
   eq(vim.json.decode(bodies[1][2]), vim.tbl_extend("force", sent, { user = "${api_key}" }))
 end
 
-T["a key with characters JSON escapes stays out of the trace log"] = function()
-  local entries = capture_log()
+T["a credential is masked as JSON escapes it"] = function()
   local key = 'dummy"100%\\key\nend'
-  local adapter = anthropic({
-    env = {
-      api_key = function()
-        return key
-      end,
-      -- Part of the key, so masking it first would leave the rest of the key in the log
-      prefix = function()
-        return "dummy"
-      end,
-    },
-    parameters = { user = "id-${api_key}" },
+  local masked = Client.mask_credentials({
+    adapter = { env_replaced = { api_key = key } },
+    body = vim.json.encode({ user = "id-" .. key }),
   })
-  agentsdk.setup({ adapters = { anthropic = adapter }, log_level = "trace" })
-  fake.on_call = function(call)
-    fake_http.deliver(call, stub("anthropic_text.txt"))
-  end
-  sdk.session({ adapter = sdk.adapter("anthropic") }):prompt({ content = "hi" }):wait(1000)
 
-  local sent = fake.calls[1].body
-  eq(sent.user, "id-" .. key)
+  eq(masked, '{"user":"id-${api_key}"}')
+end
 
-  local bodies = logged(entries, "http body")
-  eq(#bodies, 1)
-  eq(vim.json.decode(bodies[1][2]), vim.tbl_extend("force", sent, { user = "id-${api_key}" }))
+T["a credential that contains another is masked whole"] = function()
+  local masked = Client.mask_credentials({
+    adapter = { env_replaced = { api_key = "dummy-key", prefix = "dummy" } },
+    body = '{"team":"dummy","user":"dummy-key"}',
+  })
+
+  eq(masked, '{"team":"${prefix}","user":"${api_key}"}')
 end
 
 T["a key in the URL stays out of the debug log when the models are fetched"] = function()
