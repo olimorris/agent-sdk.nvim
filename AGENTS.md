@@ -20,6 +20,12 @@ The SDK ships one adapter per API format, never one per provider, and a provider
 
 A file in `tests/contracts/` is what a released version promised plugins. When one fails, fix the SDK and never the contract, even when your change is what the user asked for. To add to the API or change it, follow "Change the API" in [`CONTRIBUTING.md`](CONTRIBUTING.md). See [ADR 0035](doc/adr/0035-frozen-contracts-hold-the-sdk-to-each-released-version.md).
 
+## Test logic directly
+
+When a `local` function has several cases to test, put it on its module, as `Client.merge_body()` is in `lua/agentsdk/http/init.lua`, and test each case by calling it with an input and checking what it returns. Then keep one test that goes through a session or request, to prove the function is used where it should be. A function on an internal module isn't part of the plugin API, so leave it out of the docs and contracts.
+
+Behaviour a plugin relies on is still tested through the public API, and a simple helper stays `local`.
+
 ## Code style
 
 `make lint` checks these, and CI runs it:
