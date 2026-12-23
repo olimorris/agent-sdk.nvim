@@ -22,9 +22,10 @@ AgentSDK uses version 1 of ACP. This page was last checked against version 1.39.
 | [MCP servers](https://agentclientprotocol.com/protocol/v1/session-setup#mcp-servers) | ✅ | The ones the user [gives your plugin](/configure/mcp-servers), and any in the adapter's [`defaults.mcpServers`](/configure/providers#other-acp-agents) |
 | [MCP over ACP](https://agentclientprotocol.com/rfds/mcp-over-acp) | 🟡 | A draft. Gives your plugin's tools to an agent that can call them, such as Claude Code and Codex. See [Tool calls](/reference/tool-calls#acp-agents) |
 | [Session list](https://agentclientprotocol.com/protocol/v1/session-list) | ✅ | See [Resume a past session](/reference/sessions#resume-a-past-session) |
-| [Session delete](https://agentclientprotocol.com/protocol/v1/session-delete) and [titles](https://agentclientprotocol.com/protocol/v1/session-titles) | ❌ | |
+| [Session delete](https://agentclientprotocol.com/protocol/v1/session-delete) | ❌ | |
+| [Session titles](https://agentclientprotocol.com/protocol/v1/session-titles) | 🟡 | The agent's own title, in [`title`](/reference/api#title). Your plugin can't set one |
 | [Prompt turn](https://agentclientprotocol.com/protocol/v1/prompt-turn) | ✅ | Sends a prompt, streams the reply, and stops it. See [Sessions](/reference/sessions) |
-| [Usage](https://agentclientprotocol.com/protocol/v1/prompt-turn#session-usage-updates) | 🟡 | The counts for each prompt, in [`usage`](/reference/api#usage). Not the context window or cost |
+| [Usage](https://agentclientprotocol.com/protocol/v1/prompt-turn#session-usage-updates) | 🟡 | The counts for each prompt, in [`usage`](/reference/api#usage), and how full the context is, in [`context_usage`](/reference/api#context_usage). Not the cost |
 | [Content](https://agentclientprotocol.com/protocol/v1/content) | 🟡 | Prompts take text and images. An image is left out when the agent can't take it. Replies are text only |
 | [Tool calls](https://agentclientprotocol.com/protocol/v1/tool-calls) | ✅ | See [Tool calls](/reference/tool-calls#acp-agents) |
 | [Permission requests](https://agentclientprotocol.com/protocol/v1/tool-calls#requesting-permission) | ✅ | See [Permissions](/reference/permissions) |
@@ -32,7 +33,7 @@ AgentSDK uses version 1 of ACP. This page was last checked against version 1.39.
 | [Terminals](https://agentclientprotocol.com/protocol/v1/terminals) | ❌ | On purpose. See [Terminals](#terminals) |
 | [Session config options](https://agentclientprotocol.com/protocol/v1/session-config-options) | 🟡 | Only options with a list of values. Set when the session starts by [parameters](/configure/parameters), and during it by [`session:set_option()`](/reference/sessions#change-the-model-or-mode) |
 | [Session modes](https://agentclientprotocol.com/protocol/v1/session-modes) | ❌ | The mode is set as a session config option instead |
-| [Slash commands](https://agentclientprotocol.com/protocol/v1/slash-commands) | ❌ | AgentSDK doesn't list them, but the user can still type one in a prompt |
+| [Slash commands](https://agentclientprotocol.com/protocol/v1/slash-commands) | ✅ | Listed in [`available_commands`](/reference/api#available_commands). Send one as a prompt to run it |
 | [Agent plan](https://agentclientprotocol.com/protocol/v1/agent-plan) | ❌ | |
 | [Elicitation](https://agentclientprotocol.com/protocol/v1/elicitation) | ❌ | The agent can't ask the user a question, other than for permission |
 | [Subagents](https://agentclientprotocol.com/protocol/v1/subagents) | ❌ | Not as sessions of their own. Claude Code's subagents still show up as [tool calls](/reference/tool-calls#acp-agents) |
@@ -101,6 +102,9 @@ An agent reports its progress in `session/update`, and each kind of update has a
 | `agent_thought_chunk` | ✅ | `reasoning`. Text only |
 | `tool_call` | ✅ | `request.tool_call` |
 | `tool_call_update` | ✅ | `tool_update` |
+| `available_commands_update` | ✅ | `available_commands` |
+| `session_info_update` | 🟡 | `title`. Not `updatedAt` |
+| `usage_update` | 🟡 | `context_usage`. Not the cost |
 | `config_option_update` | 🟡 | `options`. Leaves out any option without a list of values |
 
 Every other update is ignored.

@@ -45,6 +45,9 @@ Each request takes the next reply in the list, whichever session sends it. When 
 | `usage` | `input_tokens`, `output_tokens`. Optionally `cache_read_input_tokens` and `cache_creation_input_tokens`, which are part of `input_tokens` |
 | `tool_call` | `id`, `name`, `arguments`. For an agent, also `title` and `kind` |
 | `tool_update` | `id`, `status`, `output`. Only for an agent, as the SDK sends it on HTTP |
+| `title` | `title`, or `nil` to clear it. Only for an agent, as the SDK works it out on HTTP |
+| `context_usage` | `used`, and `context_window` if it's known. Only for an agent, as the SDK works it out from `usage` on HTTP |
+| `available_commands` | `available_commands`, the whole list. Each has `name`, `description`, and optionally `input.hint`. Only for an agent |
 | `permission_request` | `tool_call`, `options`. See [Test a permission policy](#test-a-permission-policy) |
 | `read_file`, `write_file` | As in [File requests](/reference/files), with your own `respond` and `fail`. See [Test file handlers](#test-file-handlers) |
 | `done` | None |

@@ -299,4 +299,54 @@ T["the test adapter scripts past sessions and what reopening one replays"] = fun
   eq(scripted.requests, { { resume = "a" } })
 end
 
+T["resume"]["commands, a title and context usage reach the plugin with the old conversation"] = function()
+  agent.past = {
+    PAST[1],
+    { sessionUpdate = "session_info_update", title = "Leader key" },
+    { sessionUpdate = "available_commands_update", availableCommands = { { name = "plan", description = "Plan" } } },
+    { sessionUpdate = "usage_update", used = 10, size = 100 },
+    PAST[2],
+    PAST[6],
+  }
+  local seen, on = recorder()
+  for _, name in ipairs({ "title", "available_commands", "context_usage" }) do
+    on[name] = function(data)
+      seen[#seen + 1] = { name, data }
+    end
+  end
+  local session = sdk.session({ adapter = adapter() })
+  session:resume({ id = "s1", on = on }):wait(1000)
+
+  local commands = { { name = "plan", description = "Plan" } }
+  eq(seen, {
+    { "title", { title = "Leader key" } },
+    { "available_commands", { available_commands = commands } },
+    { "context_usage", { used = 10, context_window = 100 } },
+    { "prompt", "Read init.lua" },
+    { "text", "It sets the leader key" },
+    { "done", "It sets the leader key" },
+  })
+  eq({ session.title, session.available_commands }, { "Leader key", commands })
+  eq(session.context_usage, { used = 10, context_window = 100 })
+end
+
+T["resume"]["a failure forgets what the agent said about the past session"] = function()
+  agent.past = {}
+  agent.load_error = "Session not found"
+  agent.silent["session/load"] = true
+  local session = sdk.session({ adapter = adapter() })
+  local task = session:resume({ id = "s1" })
+  vim.wait(1000, function()
+    return #agent.methods("session/load") == 1
+  end)
+  agent.update({ sessionUpdate = "session_info_update", title = "Leader key" })
+  vim.wait(1000, function()
+    return session.title ~= nil
+  end)
+  eq(session.title, "Leader key")
+  agent.exit(1)
+  task:wait(1000)
+  eq(session.title, nil)
+end
+
 return T

@@ -22,6 +22,8 @@ Your users set up their adapters, and the credentials each one needs, in `agents
 
 A session is one conversation. It holds the adapter, your handlers, and the history, so each prompt carries on from the last. A chat window is one session. Closing the window should close the session. See [Sessions](/reference/sessions).
 
+A session also has a title, to name the chat, and its context usage, to show how much of the conversation the model can still hold. An agent adds its slash commands, like `/plan`. See [Title, context usage, and slash commands](/reference/sessions#title-context-usage-and-slash-commands).
+
 ## Prompts and replies
 
 A prompt is what your plugin sends: the user's question, some code, or both. The reply is everything that comes back: the answer, any reasoning, any tool calls, and how many tokens it used.
@@ -49,6 +51,6 @@ Before an agent changes anything, like writing a file or running a command, it a
 
 ## Handlers
 
-Your plugin hears about this through handlers, functions you give the session. Each one receives a table, `data`. Most only tell your plugin something: `text`, `reasoning`, `usage`, `tool_update`, `done`, and `error`. The ones under `request`, like `tool_call` and `permission`, ask your plugin for something, and the reply waits until you answer.
+Your plugin hears about this through handlers, functions you give the session. Each one receives a table, `data`. Most only tell your plugin something, like `text`, `reasoning`, `usage`, `title`, `done`, and `error`. The ones under `request`, like `tool_call` and `permission`, ask your plugin for something, and the reply waits until you answer.
 
 Every handler is listed in the [API reference](/reference/api#handlers).

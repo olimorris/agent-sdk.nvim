@@ -44,6 +44,10 @@ Some differences can't be hidden, because one side can't do what the other does.
 | `data.name` | The name from your tool's definition | The same for your plugin's tools. Otherwise the agent's own name for the tool, or `nil` if it sends none. Show the user `data.title` for the agent's own tools |
 | `mcp_servers` | The SDK runs the user's [MCP servers](/configure/mcp-servers). A tool the user hasn't allowed always goes to your permission handler | The agent runs them, and decides when to ask |
 | Files and commands | Only through your plugin's tools | The agent reads files, writes files, and runs commands itself, behind [permission requests](/reference/permissions). It reads and writes through your plugin only with [file handlers](/reference/files) |
+| [Slash commands](/reference/sessions#title-context-usage-and-slash-commands) | None. `session.available_commands` is always `{}` | The agent's own, once it sends them |
+| Title | The first line of the first prompt | The agent's own, and `nil` until it sends one |
+| `context_usage.used` | The latest request's `input_tokens` plus `output_tokens` | What the agent reports, if it does |
+| `context_usage.context_window` | From the model's entry in the adapter's [`models`](/configure/adapters#models). `nil` when the entry has none, as with the built-in `anthropic` models, or the model isn't listed | What the agent reports. `nil` when the agent doesn't know |
 | Subagents | None, so `data.parent_id` is always `nil` | `data.parent_id` names the call that [started the subagent](/reference/tool-calls#subagent-calls), when the agent reports it |
 | `usage.output_tokens` | Includes the model's reasoning | Can leave it out, as Gemini CLI does |
 | First reply | Sent straight away | Slower, as the SDK starts the agent's process first, unless the session has already connected |
@@ -54,7 +58,7 @@ An ACP agent reads files, writes files, and runs commands itself, so it doesn't 
 
 ### ACP features
 
-Some of what an agent offers doesn't reach your plugin yet, such as its slash commands and its plan. See [ACP support](/reference/acp) for the full list.
+Some of what an agent offers doesn't reach your plugin yet, such as its plan. See [ACP support](/reference/acp) for the full list.
 
 ### Agent exits
 

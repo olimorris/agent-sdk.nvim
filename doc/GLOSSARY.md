@@ -151,6 +151,18 @@ _Avoid_: Failed request, failed message
 The messages in a **session** so far. The SDK owns it over HTTP, and the **agent** owns it over ACP.
 _Avoid_: Context, transcript, memory
 
+**Title**:
+A short name for a **session**, to show the **user**. An **agent** writes its own. Over HTTP, it's the first line of the first **prompt**.
+_Avoid_: Name, summary, label
+
+**Context usage**:
+How many tokens are in a **session's** context now, and the most it can hold. It isn't a **reply's** `usage`, which counts the tokens one **prompt** spent, added up over its HTTP requests.
+_Avoid_: Usage, token usage, token count
+
+**Slash command**:
+A command an **agent** offers, such as `/plan`, which the **user** runs by sending it as a **prompt**. The field is `available_commands`, ACP's name for the list.
+_Avoid_: Prompt template, action, using "command" alone where it could mean a shell command
+
 ### Handlers
 
 **Handler**:
