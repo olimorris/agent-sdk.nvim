@@ -88,6 +88,60 @@ T["at debug, ACP messages are logged both ways"] = function()
   )
 end
 
+T["MCP servers' credentials"] = MiniTest.new_set({ parametrize = { { "session/new" }, { "session/load" } } })
+
+T["MCP servers' credentials"]["reach the agent, and only the servers' names are logged"] = function(method)
+  local command = vim.fn.exepath(vim.v.progpath)
+  local mine = {
+    name = "mine",
+    command = "mine",
+    args = { "--key", "secret-in-args" },
+    env = { { name = "TOKEN", value = "secret-in-defaults" } },
+  }
+  agentsdk.setup({
+    adapters = {
+      agent = { base = "acp", commands = { default = { "some-agent" } }, defaults = { mcpServers = { mine } } },
+    },
+    log_level = "trace",
+    mcp_servers = { db = { command = { vim.v.progpath, "--serve" }, env = { TOKEN = "secret-in-setup" } } },
+  })
+  agent.on_prompt = function(message)
+    agent.send({ id = message.id, result = { stopReason = "end_turn" } })
+  end
+  local session = sdk.session({ adapter = sdk.adapter("agent"), mcp_servers = { "db" } })
+  if method == "session/load" then
+    agent.past = {}
+    session:resume({ id = "s1" }):wait(1000)
+  else
+    session:prompt({ content = "hi" }):wait(1000)
+  end
+
+  local received = agent.methods(method)
+  eq(#received, 1)
+  eq(received[1].params.mcpServers, {
+    { name = "db", command = command, args = { "--serve" }, env = { { name = "TOKEN", value = "secret-in-setup" } } },
+    mine,
+  })
+
+  local everything = vim.inspect(entries)
+  for _, secret in ipairs({ "secret-in-args", "secret-in-defaults", "secret-in-setup" }) do
+    eq(everything:find(secret, 1, true), nil)
+  end
+
+  local logged = vim
+    .iter(entries)
+    :map(function(entry)
+      return entry.args[2]
+    end)
+    :filter(function(message)
+      return type(message) == "table" and message.method == method
+    end)
+    :totable()
+  local expected = vim.deepcopy(received[1])
+  expected.params.mcpServers = { { name = "db" }, { name = "mine" } }
+  eq(logged, { expected })
+end
+
 T["a failed prompt is logged as an error, and nothing below warn by default"] = function()
   agentsdk.setup({ adapters = { agent = { base = "acp" } }, log_level = "warn" })
   sdk.session({ adapter = sdk.adapter("agent") }):prompt({ content = "hi" }):wait(1000)

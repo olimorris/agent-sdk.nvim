@@ -35,7 +35,7 @@ Everything goes in one file, `lua/your_plugin.lua`.
     })
     ```
 
-    `claude_code` is their name for the adapter. The token comes from their password manager. Your plugin never sees this config, so it works with any adapter AgentSDK supports, HTTP or ACP, and never touches a credential.
+    `claude_code` is their name for the adapter. The token comes from their password manager. Your plugin doesn't need to read this config or handle a credential, so it works with any adapter AgentSDK supports, HTTP or ACP.
 
     All your plugin needs is an `adapter` option for the user to name the one they want. It has no default, as your plugin can't know which adapters the user has set up:
 

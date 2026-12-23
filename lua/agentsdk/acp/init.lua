@@ -71,6 +71,23 @@ end
 -- JSON-RPC over the agent's stdio
 --=============================================================================
 
+---Copy a message for the log, keeping only the name of each MCP server
+---@param message table
+---@return table
+local function loggable(message)
+  local servers = vim.tbl_get(message, "params", "mcpServers")
+  if not servers then
+    return message
+  end
+  -- Any other field can hold a credential, and the SDK can't tell which do
+  local names = vim.tbl_map(function(server)
+    return { name = server.name }
+  end, servers)
+  return vim.tbl_extend("force", message, {
+    params = vim.tbl_extend("force", message.params, { mcpServers = names }),
+  })
+end
+
 ---@param message table
 ---@return boolean
 function Connection:write(message)
@@ -78,7 +95,7 @@ function Connection:write(message)
     return false
   end
   message.jsonrpc = "2.0"
-  log.debug("acp send", message)
+  log.debug("acp send", loggable(message))
   return (pcall(self._process.write, self._process, vim.json.encode(message) .. "\n"))
 end
 
