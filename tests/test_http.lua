@@ -55,6 +55,15 @@ T["the key from the user's cmd: reaches the headers, not the command line"] = fu
   eq(call.opts.url, "https://api.anthropic.com/v1/messages")
 end
 
+T["a ${name} nested inside the parameters is sent as written"] = function()
+  fake.on_call = function(call)
+    fake_http.deliver(call, stub("anthropic_text.txt"))
+  end
+  make(nil, anthropic({ parameters = { metadata = { user_id = "${api_key}" } } })):prompt({ content = "hi" }):wait(1000)
+
+  eq(fake.calls[1].body.metadata, { user_id = "${api_key}" })
+end
+
 ---Collect the log's entries until the test ends
 local function capture_log()
   local log = require("agentsdk.log")

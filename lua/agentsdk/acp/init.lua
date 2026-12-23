@@ -33,6 +33,7 @@ local tools = require("agentsdk.acp.tools")
 ---@field _stderr string[]
 ---@field _stdout string
 ---@field _waiting fun(ok: boolean, err: string|nil)[]|nil
+---@field _written_names table<string, string> MCP servers' names as the user wrote them, by their filled-in names
 local Connection = {}
 Connection.__index = Connection
 
@@ -64,6 +65,7 @@ function Connection.new(args)
     _idle = {},
     _stderr = {},
     _stdout = "",
+    _written_names = {},
   }, Connection)
 end
 
@@ -73,15 +75,17 @@ end
 
 ---Copy a message for the log, keeping only the name of each MCP server
 ---@param message table
+---@param written_names table<string, string>
 ---@return table
-local function loggable(message)
+local function loggable(message, written_names)
   local servers = vim.tbl_get(message, "params", "mcpServers")
   if not servers then
     return message
   end
   -- Any other field can hold a credential, and the SDK can't tell which do
   local names = vim.tbl_map(function(server)
-    return { name = server.name }
+    -- A name can have a credential filled in too, so log it as the user wrote it
+    return { name = written_names[server.name] or server.name }
   end, servers)
   return vim.tbl_extend("force", message, {
     params = vim.tbl_extend("force", message.params, { mcpServers = names }),
@@ -95,7 +99,7 @@ function Connection:write(message)
     return false
   end
   message.jsonrpc = "2.0"
-  log.debug("acp send", loggable(message))
+  log.debug("acp send", loggable(message, self._written_names))
   return (pcall(self._process.write, self._process, vim.json.encode(message) .. "\n"))
 end
 
@@ -329,6 +333,28 @@ end
 -- The agent's process
 --=============================================================================
 
+---Fill in the credentials in the adapter's MCP servers
+---@param adapter agentsdk.ACPAdapter
+---@return table|nil servers, table<string, string> written_names
+local function fill_mcp_servers(adapter)
+  local servers, written_names = adapter.defaults.mcpServers, {}
+  if type(servers) ~= "table" then
+    return adapter_utils.set_env_vars({ adapter = adapter, object = servers }), written_names
+  end
+
+  local filled = {}
+  for key, server in pairs(servers) do
+    if type(server) == "function" then
+      server = server(adapter)
+    end
+    filled[key] = adapter_utils.set_nested_env_vars({ adapter = adapter, object = server })
+    if type(server) == "table" and server.name ~= filled[key].name then
+      written_names[filled[key].name] = server.name
+    end
+  end
+  return filled, written_names
+end
+
 ---Copy the adapter and resolve its environment variables
 ---@return agentsdk.ACPAdapter|nil adapter, string|nil err
 function Connection:resolve_adapter()
@@ -340,7 +366,7 @@ function Connection:resolve_adapter()
   adapter.initialize = adapter_utils.set_env_vars({ adapter = adapter, object = adapter.initialize })
   adapter.defaults.auth_method =
     adapter_utils.set_env_vars({ adapter = adapter, object = adapter.defaults.auth_method })
-  adapter.defaults.mcpServers = adapter_utils.set_env_vars({ adapter = adapter, object = adapter.defaults.mcpServers })
+  adapter.defaults.mcpServers, self._written_names = fill_mcp_servers(adapter)
   local commands = adapter.commands or {}
   local command = commands.selected or commands.default
   if type(command) ~= "table" or #command == 0 then
