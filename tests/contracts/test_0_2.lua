@@ -217,6 +217,90 @@ T["acp needs the user's config"] = function()
 end
 
 --=============================================================================
+-- Listing adapters
+--=============================================================================
+
+T["sdk.adapters() lists the adapters that need no setup"] = function()
+  agentsdk.setup({})
+  local entries = sdk.adapters()
+  eq(entries, {
+    { name = "anthropic", formatted_name = "Anthropic", type = "http", source = "sdk" },
+    { name = "copilot", formatted_name = "Copilot", type = "http", source = "sdk" },
+    { name = "gemini", formatted_name = "Gemini", type = "http", source = "sdk" },
+    { name = "openai", formatted_name = "OpenAI", type = "http", source = "sdk" },
+    { name = "openai_responses", formatted_name = "OpenAI Responses", type = "http", source = "sdk" },
+  })
+  for _, entry in ipairs(entries) do
+    eq(assert(sdk.adapter(entry.name)).type, entry.type)
+  end
+end
+
+T["sdk.adapters() lists the user's adapters first, and a reused name once"] = function()
+  agentsdk.setup({
+    adapters = {
+      deepseek = { base = "openai" },
+      claude_code = { base = "acp", commands = { default = { "some-agent" } }, formatted_name = "Claude Code" },
+      anthropic = { base = "anthropic" },
+    },
+  })
+  local entries = sdk.adapters()
+  eq(vim.list_slice(entries, 1, 3), {
+    { name = "anthropic", formatted_name = "anthropic", type = "http", source = "user" },
+    { name = "claude_code", formatted_name = "Claude Code", type = "acp", source = "user" },
+    { name = "deepseek", formatted_name = "deepseek", type = "http", source = "user" },
+  })
+  local rest = {}
+  for i = 4, #entries do
+    eq(entries[i].source, "sdk")
+    rest[#rest + 1] = entries[i].name
+  end
+  eq(rest, { "copilot", "gemini", "openai", "openai_responses" })
+end
+
+T["sdk.adapters() leaves out a broken adapter, and sdk.adapter() returns its error"] = function()
+  for _, broken in ipairs({ { base = "missing" }, 1, false }) do
+    agentsdk.setup({ adapters = { broken = broken, mine = { base = "openai" } } })
+    local names = {}
+    for _, entry in ipairs(sdk.adapters()) do
+      names[#names + 1] = entry.name
+    end
+    eq(names, { "mine", "anthropic", "copilot", "gemini", "openai", "openai_responses" })
+    local adapter, err = sdk.adapter("broken")
+    eq({ adapter, type(err) }, { nil, "string" })
+  end
+end
+
+T["sdk.adapters() starts no agent, sends no request and reads no credentials"] = function()
+  local agent = fake_acp.install()
+  MiniTest.finally(agent.restore)
+  local fake = fake_http.install()
+  MiniTest.finally(fake.restore)
+  local reads = 0
+  local env = {
+    api_key = function()
+      reads = reads + 1
+      return "key"
+    end,
+  }
+  agentsdk.setup({
+    adapters = {
+      agent = { base = "acp", commands = { default = { "some-agent" } }, env = env },
+      api = { base = "openai", env = env },
+    },
+  })
+  local entries = sdk.adapters()
+  -- Anything it had scheduled would run here
+  vim.wait(20)
+  eq({ entries[1].name, entries[2].name }, { "agent", "api" })
+  eq({ #agent.spawns, #fake.gets, #fake.calls, reads }, { 0, 0, 0, 0 })
+
+  -- The same adapter does read it for a prompt, so the count above means something
+  local session = sdk.session({ adapter = assert(sdk.adapter("api")), on = {} })
+  session:connect():wait(1000)
+  MiniTest.expect.no_equality(reads, 0)
+end
+
+--=============================================================================
 -- Session options
 --=============================================================================
 

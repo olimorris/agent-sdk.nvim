@@ -232,4 +232,89 @@ T["session errors without connect"] = function()
   end, "connect")
 end
 
+---The names in the list from one source, in order
+local function listed(source)
+  local names = {}
+  for _, entry in ipairs(sdk.adapters()) do
+    if entry.source == source then
+      names[#names + 1] = entry.name
+    end
+  end
+  return names
+end
+
+T["adapters() lists the SDK's adapters before setup() is ever called"] = function()
+  local loaded = package.loaded["agentsdk.adapters"]
+  MiniTest.finally(function()
+    package.loaded["agentsdk.adapters"] = loaded
+  end)
+  package.loaded["agentsdk.adapters"] = nil
+  eq(require("agentsdk.adapters").list(), {
+    { formatted_name = "Anthropic", name = "anthropic", source = "sdk", type = "http" },
+    { formatted_name = "Copilot", name = "copilot", source = "sdk", type = "http" },
+    { formatted_name = "Gemini", name = "gemini", source = "sdk", type = "http" },
+    { formatted_name = "OpenAI", name = "openai", source = "sdk", type = "http" },
+    { formatted_name = "OpenAI Responses", name = "openai_responses", source = "sdk", type = "http" },
+  })
+end
+
+T["adapters() takes formatted_name only from the user's own table"] = function()
+  agentsdk.setup({
+    adapters = {
+      a = "openai",
+      b = { base = "openai" },
+      c = { base = require("agentsdk.extensions.copilot") },
+      d = { base = "openai", formatted_name = "Mine" },
+      e = require("agentsdk.extensions.copilot"),
+      f = { base = "openai", formatted_name = 1 },
+    },
+  })
+  local shown = {}
+  for _, entry in ipairs(sdk.adapters()) do
+    if entry.source == "user" then
+      shown[entry.name] = entry.formatted_name
+    end
+  end
+  eq(shown, { a = "a", b = "b", c = "c", d = "Mine", e = "Copilot", f = "f" })
+end
+
+T["adapters() leaves out every kind of broken adapter"] = function()
+  local broken = {
+    { base = "no_such_builtin" },
+    { base = { base = "no_such_builtin" } },
+    { base = 1 },
+    "no_such_builtin",
+    false,
+    1,
+    {},
+    { type = "websocket" },
+    { base = "openai", opts = 1 },
+    { base = "openai", capabilities = 1 },
+  }
+  for _, value in ipairs(broken) do
+    agentsdk.setup({ adapters = { a = "openai", broken = value, z = "acp" } })
+    eq(listed("user"), { "a", "z" })
+    eq(#listed("sdk"), 5)
+  end
+end
+
+T["adapters() doesn't list the SDK's adapter in place of a broken one"] = function()
+  agentsdk.setup({ adapters = { anthropic = false, openai = { base = "no_such_builtin" } } })
+  eq({ listed("user"), listed("sdk") }, { {}, { "copilot", "gemini", "openai_responses" } })
+end
+
+T["adapters() skips a config with no name"] = function()
+  agentsdk.setup({ adapters = { "openai", mine = "openai" } })
+  eq(listed("user"), { "mine" })
+end
+
+T["changing the list from adapters() leaves the next one untouched"] = function()
+  agentsdk.setup({ adapters = { mine = { base = "openai", formatted_name = "Mine" } } })
+  local before = sdk.adapters()
+  local first = sdk.adapters()
+  first[1].formatted_name = "changed"
+  first[2] = nil
+  eq(sdk.adapters(), before)
+end
+
 return T

@@ -13,6 +13,12 @@ function M.adapter(name)
   return adapters.resolve(name)
 end
 
+---List the adapters the user can pick, theirs first and then the SDK's own
+---@return agentsdk.AdapterEntry[]
+function M.adapters()
+  return adapters.list()
+end
+
 ---List the sessions an agent kept for the current directory
 ---@async
 ---@param adapter agentsdk.Adapter

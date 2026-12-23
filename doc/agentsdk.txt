@@ -611,6 +611,17 @@ built-in adapter it starts from, and the rest of the table overrides any part
 of it. A string, like `claude = "anthropic"`, uses a built-in adapter as it
 ships, under your own name.
 
+A plugin can list your adapters in a menu. Set `formatted_name` to choose how
+one is shown. Without it, the menu shows your name for the adapter:
+
+>lua
+    claude_code = {
+      base = "acp",
+      formatted_name = "Claude Code",
+      commands = { default = { "claude-agent-acp" } },
+    },
+<
+
 A plugin never adds an adapter itself. To use a third-party adapter, add it to
 your own setup:
 
@@ -818,6 +829,30 @@ FOR PLUGIN AUTHORS                      *agentsdk-adapters-for-plugin-authors*
 Take an `adapter` option from the user, and resolve the name they give with
 `sdk.adapter()`. The chat plugin walkthrough
 <https://agentsdk.olimorris.dev/walkthroughs/chat-plugin> shows how.
+
+
+LET THE USER PICK AN ADAPTER ~
+
+`sdk.adapters()` lists every adapter the user can pick, so your plugin can
+offer them in a menu. It needs AgentSDK 0.2, so set `version`
+(|agentsdk-installation-set-the-version|) to at least `"0.2"`:
+
+>lua
+    vim.ui.select(sdk.adapters(), {
+      prompt = "Adapter",
+      format_item = function(entry)
+        return entry.formatted_name
+      end,
+    }, function(entry)
+      if entry then
+        start_chat(entry.name)
+      end
+    end)
+<
+
+`start_chat` is your plugin's own function, which passes the name to
+`sdk.adapter()`. See List adapters (|agentsdk-api-adapters|) for each entry's
+fields.
 
 
 LET THE USER PICK A MODEL ~
@@ -2313,6 +2348,42 @@ session connects, and so does an adapter that extends it without its own
 `sdk.session()`. If that request fails, the list stays as it was. `has_model()`
 never returns `false` for a model it can't check yet, so a plugin never warns
 the user wrongly.
+
+
+LIST ADAPTERS ~
+
+`sdk.adapters()` lists the adapters the user can pick, for a menu or for
+completing names on the command line. Added in 0.2. It takes no arguments:
+
+>lua
+    for _, entry in ipairs(sdk.adapters()) do
+      print(entry.name, entry.formatted_name) -- anthropic  Anthropic
+    end
+<
+
+  -----------------------------------------------------------------------
+  Field                               
+  ----------------------------------- -----------------------------------
+  name                                The name to pass to sdk.adapter()
+
+  formatted_name                      The name to show. For the user's
+                                      adapter, it's the formatted_name in
+                                      its own table, or else its name. It
+                                      never comes from the base
+
+  type                                "http" or "acp"
+
+  source                              "user" for an adapter from setup(),
+                                      "sdk" for one that needs no setup
+  -----------------------------------------------------------------------
+The user's adapters come first, then the SDK's, each sorted by `name`. When the
+user sets up a name the SDK also has, it's listed once, as theirs.
+
+An adapter with a mistake in its config is left out, and the rest are still
+listed. `sdk.adapter(name)` returns its error.
+
+Listing starts no agent, sends no request, and reads no credentials. An adapter
+on the list can still be missing its API key or login.
 
 
 SESSIONS                                               *agentsdk-api-sessions*
