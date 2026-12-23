@@ -1,13 +1,13 @@
 ---
 title: "Build a to-do list that asks before each change"
 sidebarTitle: "Build a to-do list that asks"
-description: "Build a Neovim to-do list on AgentSDK in 166 lines of Lua. The model changes it with tools, and the user allows or rejects each tool call first."
+description: "Build a Neovim to-do list on AgentSDK in 175 lines of Lua. The model changes it with tools, and the user allows or rejects each tool call first."
 keywords: ["walkthrough", "plugin", "permission", "tool call", "ask", "allow", "reject", "vim.ui.select"]
 ---
 
-This page builds a to-do list that a model can change, but only with the user's say-so, in **166 lines of Lua**.
+This page builds a to-do list that a model can change, but only with the user's say-so, in **175 lines of Lua**.
 
-`:Todo` opens a list in a scratch buffer. The user presses `<CR>` and types what they want:
+`:Todo` opens a sample to-do list in a scratch buffer, with the keys to press shown above it. The user presses `<CR>` and types what they want:
 
 ```text
 Tick off the milk, rename the dentist one to "Book a check-up", and delete the rest
@@ -99,16 +99,29 @@ Everything goes in one file, `lua/your_plugin.lua`.
     `find_row` raises an error if the item has gone. A later step passes that error to the model.
   </Step>
   <Step title="Open the list">
-    `:Todo` opens an empty scratch buffer. Three variables track the prompt in progress:
+    `:Todo` opens a scratch buffer with a sample list, so the user has something to change straight away:
 
     ```lua
+    local sample_list = {
+      "- [ ] Buy milk",
+      "- [ ] Book the dentist",
+      "- [ ] Call the bank",
+      "- [ ] Return library books",
+    }
+
     local function open(name)
       local adapter = assert(sdk.adapter(name))
       vim.cmd("new | setlocal buftype=nofile bufhidden=wipe filetype=markdown")
       local buf = vim.api.nvim_get_current_buf()
+      vim.api.nvim_buf_set_lines(buf, 0, -1, false, sample_list)
+      vim.wo[0][0].winbar = "<CR> ask for a change | <C-c> stop"
 
       local waiting, allow_all, task = {}, false, nil
     ```
+
+    The [`winbar`](https://neovim.io/doc/user/options.html#'winbar') shows which keys to press. It isn't part of the buffer's text, so the model never reads it as an item.
+
+    Three variables track the prompt in progress:
 
     - `waiting` holds the requests the user hasn't answered, with the one on screen first
     - `allow_all` is `true` once the user picks "Allow all"
@@ -348,10 +361,19 @@ local function change(buf, name, args)
   end
 end
 
+local sample_list = {
+  "- [ ] Buy milk",
+  "- [ ] Book the dentist",
+  "- [ ] Call the bank",
+  "- [ ] Return library books",
+}
+
 local function open(name)
   local adapter = assert(sdk.adapter(name))
   vim.cmd("new | setlocal buftype=nofile bufhidden=wipe filetype=markdown")
   local buf = vim.api.nvim_get_current_buf()
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, sample_list)
+  vim.wo[0][0].winbar = "<CR> ask for a change | <C-c> stop"
 
   local waiting, allow_all, task = {}, false, nil
 
@@ -474,6 +496,10 @@ return M
 
 ## Try it
 
+This checks that the plugin asks you before the model changes the list.
+
+Save [the whole plugin](#the-whole-plugin) as `lua/your_plugin.lua` in your Neovim config folder.
+
 Set up your plugin in your Neovim config, and name an adapter:
 
 ```lua
@@ -504,25 +530,53 @@ require("agentsdk").setup({
 require("your_plugin").setup({ adapter = "claude_code" })
 ```
 
-1. Run `:Todo` and paste this list:
+### Allow one change and reject another
 
-    ```markdown
-    - [ ] Buy milk
-    - [ ] Book the dentist
-    - [ ] Call the bank
-    - [ ] Return library books
-    ```
-
-2. Press `<CR>` in normal mode and paste this prompt:
+1. Restart Neovim. It opens as normal, with your plugin loaded
+2. Run `:Todo`. A window opens with four items, and the keys to press above them
+3. Press `<CR>`, the Enter key. `Change the list:` appears at the bottom of the screen
+4. Type this and press `<CR>`. After a few seconds, a question appears:
 
     ```text
-    Tick off the milk, rename the dentist one to "Book a check-up", and delete the rest
+    Tick off the milk and delete the bank one
     ```
 
-3. Allow the first change, reject the second, then pick "Allow all"
-4. Press `<CR>` again and ask for another change. The plugin asks again, as "Allow all" ended with the last prompt
+5. At `Tick off "Buy milk"?`, pick "Allow". In Neovim's built-in picker, type `1` and press `<CR>`. The next question appears
+6. At `Delete "Call the bank"?`, pick "Reject". In the built-in picker, type `3` and press `<CR>`. The model's answer appears as a message
+7. If Neovim says `Press ENTER`, press `<CR>`. The message closes, and you can see the whole list again
 
-With Claude Code, also try `Tick off the dentist, then run "touch hello.txt" in the shell`. Pick "Allow all" for the first question, and it still asks about the command. The user's own Claude Code settings can allow a command without asking, and then your plugin gets no request.
+**It worked if** "Buy milk" is ticked and "Call the bank" is still there:
+
+```markdown
+- [x] Buy milk
+- [ ] Book the dentist
+- [ ] Call the bank
+- [ ] Return library books
+```
+
+The model decides what to ask for, so the questions can come in a different order. If it asks for a change you didn't want, pick "Reject".
+
+### Allow every change in a prompt (optional)
+
+1. Run `:Todo` again. A new window opens with a fresh list
+2. Press `<CR>`, then send `Tick off the dentist and delete the library books`. The first question appears
+3. Pick "Allow all". Both changes are made, with no second question
+
+### Check that the next prompt asks again (optional)
+
+1. In the same window, press `<CR>`, then send `Delete the milk`. A question appears, as "Allow all" ended with the last prompt
+2. Pick "Reject". The milk is still there
+
+### Check that Claude Code asks before a command (optional)
+
+This one needs the `claude_code` setup.
+
+1. Run `:Todo` again. A new window opens with a fresh list
+2. Press `<CR>`, then send `Tick off the milk, then run "touch hello.txt" in the shell`. The first question is about the milk
+3. Pick "Allow all". The milk is ticked, but a question about the command still appears
+4. Pick "Reject". Claude Code tells you that the command didn't run
+
+If no question about the command appears, your own Claude Code settings may allow it without asking. The plugin only hears about a command when the agent asks.
 
 <Note>
 This works with any HTTP adapter that supports tools, and with Claude Code and Codex. Gemini CLI and OpenCode can't call a plugin's tools, so they can't read or change the list.

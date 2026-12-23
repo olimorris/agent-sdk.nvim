@@ -52,11 +52,11 @@
       {
         "group": "Walkthroughs",
         "pages": [
-          "walkthroughs/ask-permission",
           "walkthroughs/chat-plugin",
           "walkthroughs/code-review",
           "walkthroughs/fix-spelling",
-          "walkthroughs/summarize-page"
+          "walkthroughs/summarize-page",
+          "walkthroughs/ask-permission"
         ]
       },
       {
