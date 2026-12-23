@@ -29,7 +29,7 @@ require("agentsdk").setup({
 
 `log_level` also takes a `vim.log.levels` value. An unknown level makes `setup()` return `false` and the error.
 
-At `debug` and `trace`, the log holds your prompts and the replies. It never holds headers or `env`, so API keys and tokens stay out of it.
+At `debug` and `trace`, the log holds your prompts and the replies. It never holds headers or `env`, so API keys and tokens stay out of it. For the MCP servers given to an agent, it shows only their names.
 
 ## Read the log
 

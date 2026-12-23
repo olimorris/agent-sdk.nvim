@@ -57,7 +57,7 @@ An agent decides for itself when to ask. In some modes it runs any tool without 
 
 ## Credentials
 
-`env` takes the same values as an adapter's, so a credential can come from an environment variable, a file, or a password manager. See [Credentials](/configure/credentials#credential-sources). A plugin never sees them.
+`env` takes the same values as an adapter's, so a credential can come from an environment variable, a file, or a password manager. See [Credentials](/configure/credentials#credential-sources). A plugin doesn't need to handle them, but it [isn't sandboxed from them](/configure/credentials#security).
 
 ## Give a server to one agent
 

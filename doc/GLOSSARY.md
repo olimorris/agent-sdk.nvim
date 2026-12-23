@@ -102,7 +102,7 @@ What an **adapter** says it supports: tools, vision, reasoning, and a list of mo
 _Avoid_: Features, supports
 
 **Credential**:
-An API key or token that an **adapter** needs. The **user** says where it lives, and a **plugin** never handles it.
+An API key or token that an **adapter** needs. The **user** says where it lives, and a **plugin** doesn't need to handle it.
 _Avoid_: Secret, auth
 
 ### Sessions
