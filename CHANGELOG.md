@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.2](https://github.com/olimorris/agentsdk.nvim/compare/v0.2.1...v0.2.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* fix file, saved session and MCP server cleanup bugs ([#121](https://github.com/olimorris/agentsdk.nvim/issues/121)) ([ebcf37e](https://github.com/olimorris/agentsdk.nvim/commit/ebcf37ef7765419206981538849570203208c941))
+* leftover request files, reused credential results and open session files ([#123](https://github.com/olimorris/agentsdk.nvim/issues/123)) ([08501c1](https://github.com/olimorris/agentsdk.nvim/commit/08501c1a5097b5f2a0b552497623d90f6db88fd1))
+
 ## [0.2.1](https://github.com/olimorris/agentsdk.nvim/compare/v0.2.0...v0.2.1) (2026-12-23)
 
 
