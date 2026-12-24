@@ -70,6 +70,34 @@ T["cmd: started by two tasks at once runs once"] = function()
   eq(#vim.fn.readfile(counter), 1)
 end
 
+T["cmd: runs again after a failed run whose only caller was closed"] = function()
+  local counter = vim.fn.tempname()
+  local command = ("cmd:echo x >> %s; test $(wc -l < %s) -gt 1 && printf secret"):format(counter, counter)
+  local system = vim.system
+  MiniTest.finally(function()
+    vim.system = system
+  end)
+  local exit_code
+  vim.system = function(cmd, opts, on_exit)
+    return system(cmd, opts, function(result)
+      exit_code = result.code
+      on_exit(result)
+    end)
+  end
+
+  local closed = vim.async.run(utils.get_env_vars, { adapter = { env = { key = command } } })
+  closed:close()
+  vim.wait(2000, function()
+    return exit_code ~= nil
+  end)
+  eq(exit_code, 1)
+  -- The run's task ends on the main loop, just after the command does
+  vim.wait(50)
+
+  eq(env_replaced({ key = command }), { key = "secret" })
+  eq(#vim.fn.readfile(counter), 2)
+end
+
 T["cmd: doesn't block Neovim while it runs"] = function()
   local ticked = false
   vim.defer_fn(function()

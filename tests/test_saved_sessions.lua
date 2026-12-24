@@ -319,6 +319,40 @@ T["a session is listed while its file is still being written"] = function()
   eq({ past[1].id, past[1].title }, { "ab", "Hi" })
 end
 
+T["closing a past_sessions() task as it opens a file still closes the file"] = function()
+  local claude = adapter()
+  store.save({ adapter = "claude", cwd = cwd, id = "ab", messages = { { role = "user", content = "Hi" } } })
+  store.flush()
+
+  local fs_close, fs_open = vim.uv.fs_close, vim.uv.fs_open
+  MiniTest.finally(function()
+    vim.uv.fs_close, vim.uv.fs_open = fs_close, fs_open
+  end)
+  local closed, opened = {}, {}
+  vim.uv.fs_open = function(path, flags, mode, callback)
+    return fs_open(path, flags, mode, function(err, fd)
+      table.insert(opened, fd)
+      callback(err, fd)
+    end)
+  end
+  vim.uv.fs_close = function(fd, callback)
+    table.insert(closed, fd)
+    return fs_close(fd, callback)
+  end
+
+  vim.async
+    .run(function()
+      return sdk.past_sessions(claude)
+    end)
+    :close()
+  vim.wait(1000, function()
+    return #closed > 0
+  end)
+
+  eq(#opened, 1)
+  eq(closed, opened)
+end
+
 ---Check that a second save, which fails, leaves only the first copy
 ---@param write_partly fun(fs_write: function): function
 local function check_failed_save(write_partly)
