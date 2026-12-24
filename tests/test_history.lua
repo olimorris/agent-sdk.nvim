@@ -91,6 +91,15 @@ T["reply"]["a call's opaque data is kept in the history alone"] = function()
   eq(event._data, { signature = "sig" })
 end
 
+T["reply"]["changing the returned call changes neither the history nor the reply"] = function()
+  local addition = new_prompt("http")
+  local added = addition:add_tool_call(tool_call("a"))
+  added.tool_call.arguments.path = "changed"
+  addition:end_reply_part(DONE)
+  eq(addition.messages[2], llm_message({ "a" }))
+  eq(addition:build_reply().tool_calls[1].arguments, { path = "a" })
+end
+
 T["reply"]["an update changes only the call it names"] = function()
   local addition = new_prompt("acp")
   add_tool_calls(addition, { "a", "b" })
@@ -261,12 +270,28 @@ over_http["an earlier finished request stays when the next reply is cut off"] = 
   eq(addition:fail(), FIRST_REQUEST_KEPT)
 end
 
-over_http["a reply cut off partway is dropped, with any call already answered"] = function()
+over_http["a reply cut off partway is dropped when no call was answered"] = function()
   local addition = new_prompt("http")
   addition:add_text({ type = "text", text = "half an ans" })
-  local indexes = add_tool_calls(addition, { "a" })
-  addition:add_result({ content = "A", index = indexes.a })
+  add_tool_calls(addition, { "a" })
   eq(addition:fail(), NOTHING_KEPT)
+end
+
+over_http["a reply cut off partway keeps its calls once one is answered, without its text or reasoning"] = function()
+  local addition = new_prompt("http")
+  addition:add_reasoning({ type = "reasoning", text = "hm" })
+  addition:add_text({ type = "text", text = "half an ans" })
+  local indexes = add_tool_calls(addition, { "a", "b" })
+  addition:add_result({ content = "A", index = indexes.a })
+  eq(addition:fail(), {
+    messages = {
+      GO,
+      llm_message({ "a", "b" }),
+      tool_message("a", "A"),
+      tool_message("b", history.UNANSWERED, true),
+    },
+    retry = history.CONTINUE,
+  })
 end
 
 T["failed prompt over ACP"] = MiniTest.new_set()

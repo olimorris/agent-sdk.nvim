@@ -1,6 +1,7 @@
 local agentsdk = require("agentsdk")
 local sdk = agentsdk.use({ plugin = "tests" })
 local test = require("agentsdk.test")
+local fake_http = dofile("tests/fake_http.lua")
 
 local eq = MiniTest.expect.equality
 
@@ -414,6 +415,35 @@ T["a tool call is answered and the same prompt carries on to one done"] = functi
   eq(scripted.requests[2].messages, vim.list_slice(session.messages, 1, 3))
 end
 
+T["a handler that changes a call's arguments leaves the history as the model sent it"] = function()
+  for _, transport in ipairs({ "http", "acp" }) do
+    local call = read_file_call("a")
+    call.arguments.range = { first = 1 }
+    local replies = transport == "http" and { { call, DONE }, { text("ok"), DONE } } or { { call, DONE } }
+    local scripted, session = make({ type = transport, replies = replies })
+    session
+      :prompt({
+        content = "go",
+        on = {
+          request = {
+            tool_call = function(data)
+              data.arguments.path = "/project/a.lua"
+              data.arguments.range.first = 99
+              data.respond("A")
+            end,
+          },
+        },
+      })
+      :wait(1000)
+
+    local sent = { path = "a.lua", range = { first = 1 } }
+    eq(vim.json.decode(session.messages[2].tools.calls[1]["function"].arguments), sent)
+    if transport == "http" then
+      eq(vim.json.decode(scripted.requests[2].messages[2].tools.calls[1]["function"].arguments), sent)
+    end
+  end
+end
+
 T["nothing is sent until every tool call is answered, and results keep call order"] = function()
   local scripted, session = make({
     replies = { { read_file_call("a"), read_file_call("b"), DONE }, { text("ok"), DONE } },
@@ -527,6 +557,71 @@ T["stopping with some tool calls answered pairs the rest with an error"] = funct
   eq(roles(session.messages), { "user", "llm", "tool", "tool" })
   eq(session.messages[3], { role = "tool", content = "A", tools = { call_id = "a" } })
   eq(session.messages[4].tools, { call_id = "b", is_error = true })
+end
+
+---Stop a prompt over HTTP from its second tool call, with the first answered
+---@param stop fun(session: table, task: table)
+local function stop_in_second_handler(stop)
+  local fake = fake_http.install()
+  MiniTest.finally(fake.restore)
+  fake.on_call = function(call)
+    local calls = {}
+    for index, id in ipairs({ "a", "b" }) do
+      calls[index] = {
+        id = id,
+        type = "function",
+        ["function"] = { name = "read_file", arguments = ('{"path":"%s.lua"}'):format(id) },
+      }
+    end
+    local message = { role = "assistant", content = "Reading. ", tool_calls = calls }
+    fake_http.deliver(call, vim.json.encode({ choices = { { index = 0, message = message } } }))
+  end
+
+  agentsdk.setup({ adapters = { openai = { base = "openai", env = { api_key = "cmd:printf dummy-key" } } } })
+  local session = sdk.session({ adapter = sdk.adapter("openai") })
+  local task, err
+  task = session:prompt({
+    content = "go",
+    on = {
+      error = function(data)
+        err = data
+      end,
+      request = {
+        tool_call = function(call)
+          if call.id == "a" then
+            return call.respond("A")
+          end
+          stop(session, task)
+        end,
+      },
+    },
+  })
+  vim.wait(1000, function()
+    return err ~= nil
+  end)
+  eq(#fake.calls, 1)
+  return session, err
+end
+
+local STOPS = {
+  ["closing the task"] = function(_, task)
+    task:close()
+  end,
+  ["closing the session"] = function(session)
+    session:close()
+  end,
+}
+
+for name, stop in pairs(STOPS) do
+  T[name .. " from a tool_call handler over HTTP keeps a call already answered"] = function()
+    local session, err = stop_in_second_handler(stop)
+    eq(err.cancelled, true)
+    eq(roles(session.messages), { "user", "llm", "tool", "tool" })
+    eq(session.messages[2].content, "")
+    eq(session.messages[3], { role = "tool", content = "A", tools = { call_id = "a" } })
+    eq(session.messages[4].tools, { call_id = "b", is_error = true })
+    eq(err.retry ~= "go", true)
+  end
 end
 
 T["on acp, a failed prompt records a finished tool call and retry doesn't repeat the prompt"] = function()
@@ -1340,7 +1435,6 @@ T["an adapter can say something about its session with no reply in progress"] = 
 end
 
 over_http["the context window follows the model when it's switched"] = function()
-  local fake_http = dofile("tests/fake_http.lua")
   local fake = fake_http.install()
   MiniTest.finally(fake.restore)
   fake.on_call = function(call)
