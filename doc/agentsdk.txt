@@ -1,4 +1,4 @@
-*agentsdk.txt* *agentsdk* For NVIM v0.13          Last change: 2026 December 23
+*agentsdk.txt* *agentsdk* For NVIM v0.13          Last change: 2026 December 24
 
 ==============================================================================
 Table of Contents                                 *agentsdk-table-of-contents*
@@ -547,7 +547,7 @@ and start chatting:
   ----------------------------------- --------------------------------------------------
   anthropic                           ANTHROPIC_API_KEY in your environment
 
-  copilot                             A GitHub Copilot login
+  copilot                             GitHub Copilot login
                                       (|agentsdk-providers-and-agents-github-copilot|)
 
   gemini                              GEMINI_API_KEY in your environment

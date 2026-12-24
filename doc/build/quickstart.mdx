@@ -8,12 +8,27 @@ keywords: ["quickstart", "plugin", "coding agent", "prompt", "claude code"]
 Build a plugin by handing the docs to your coding agent and telling it what you want. It's the quickest way to start.
 
 <Steps>
-  <Step title="Set up an adapter">
+  <Step title="Give your agent this prompt">
+    Paste it into Claude Code, or any coding agent:
+
+    ```text Prompt wrap
+    Build a Neovim plugin with AgentSDK. Follow the guide at https://agentsdk.olimorris.dev/llms.txt
+    ```
+  </Step>
+  <Step title="Describe what you want to build">
+    Tell your agent what the plugin should do. For example:
+
+    - Open a chat buffer, stream each reply into it, and let me stop a reply with `<C-c>`
+    - Explain the visual selection in a floating window
+    - Review my staged diff and list the problems in the quickfix list
+    - Write a commit message from my staged changes
+  </Step>
+  <Step title="Pick an adapter">
     Your plugin uses whichever adapter your user names, so you need one of your own to try it. These names need no setup:
 
     | Name | Needs |
     | --- | --- |
-    | `copilot` | A [Copilot login](/configure/providers#github-copilot) |
+    | `copilot` | [GitHub Copilot login](/configure/providers#github-copilot) |
     | `anthropic` | `ANTHROPIC_API_KEY` in your environment |
     | `openai` | `OPENAI_API_KEY` in your environment |
     | `gemini` | `GEMINI_API_KEY` in your environment |
@@ -31,23 +46,8 @@ Build a plugin by handing the docs to your coding agent and telling it what you 
     })
     ```
   </Step>
-  <Step title="Give your agent this prompt">
-    Paste it into Claude Code, or any coding agent:
-
-    ```text Prompt wrap
-    Build a Neovim plugin with AgentSDK. Follow the guide at https://agentsdk.olimorris.dev/llms.txt
-    ```
-  </Step>
-  <Step title="Describe what you want to build">
-    Tell your agent what the plugin should do. For example:
-
-    - Open a chat buffer, stream each reply into it, and let me stop a reply with `<C-c>`
-    - Explain the visual selection in a floating window
-    - Review my staged diff and list the problems in the quickfix list
-    - Write a commit message from my staged changes
-  </Step>
   <Step title="Try it">
-    Set up your plugin in your Neovim config with the adapter you picked in the first step, then run it:
+    Set up your plugin in your Neovim config with the adapter you picked in the previous step, then run it:
 
     ```lua
     require("your_plugin").setup({ adapter = "copilot" })
