@@ -1,7 +1,7 @@
 ---
 date: 2026-12-22
 topics: ["history", "sessions", "tools"]
-paths: ["lua/agentsdk/session.lua", "lua/agentsdk/http/init.lua", "doc/reference/sessions.mdx"]
+paths: ["lua/agentsdk/session.lua", "lua/agentsdk/history.lua", "lua/agentsdk/http/init.lua", "doc/reference/sessions.mdx"]
 supersedes: [8]
 amends: [5, 7]
 ---

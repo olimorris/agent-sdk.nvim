@@ -1,3 +1,4 @@
+local history = require("agentsdk.history")
 local log = require("agentsdk.log")
 local mcp_servers = require("agentsdk.mcp.servers")
 local parameters = require("agentsdk.adapters.parameters")
@@ -156,11 +157,6 @@ local function close_all_on_exit()
   })
 end
 
--- What a plugin sends to retry a prompt whose finished tool calls are already in the history
-local CONTINUE = "The last reply was cut off. Continue from where it stopped, without repeating finished tool calls."
-
-local UNANSWERED = "The prompt ended before this tool call was answered, so it may not have finished"
-
 local function stopped_event()
   return { type = "error", message = "The reply was stopped", cancelled = true }
 end
@@ -217,10 +213,6 @@ local function normalise(content)
   return content
 end
 
-local function new_round()
-  return { text = {}, reasoning = {}, tool_calls = {}, results = {}, mcp_calls = {}, owed = 0, answered = 0 }
-end
-
 -- Reopens a past session, whose events are the old conversation rather than a reply
 ---@param opts agentsdk.ResumeOpts
 ---@return table
@@ -232,11 +224,7 @@ local function new_resume(opts)
     finished = false,
     stopping = false,
     held = {},
-    text = {},
-    reasoning = {},
-    tool_calls = {},
-    round = new_round(),
-    messages = {},
+    history = history.new_resume(),
   }
 end
 
@@ -261,11 +249,8 @@ local function new_turn(opts, session)
     finished = false,
     stopping = false,
     held = {},
-    text = {},
-    reasoning = {},
-    tool_calls = {},
-    round = new_round(),
-    messages = { { role = "user", content = opts.content } },
+    history = history.new_prompt({ prompt = opts.content, transport = session.adapter.type }),
+    mcp_calls = {},
     mcp_tasks = {},
   }
   turn.request = {
@@ -279,18 +264,9 @@ local function new_turn(opts, session)
   }
   if session.adapter.type == "http" then
     turn.request.messages = vim.deepcopy(session.messages)
-    vim.list_extend(turn.request.messages, vim.deepcopy(turn.messages))
+    vim.list_extend(turn.request.messages, vim.deepcopy(turn.history.messages))
   end
   return turn
-end
-
-local function build_reply(turn)
-  return {
-    text = table.concat(turn.text),
-    reasoning = #turn.reasoning > 0 and table.concat(turn.reasoning) or nil,
-    usage = turn.usage,
-    tool_calls = turn.tool_calls,
-  }
 end
 
 local requests =
@@ -385,63 +361,6 @@ local function flush(session, turn)
   end
 end
 
----@param round table
----@param reasoning table? The adapter's own form of the reasoning, which replaces the plain text
----@return table
-local function assistant_message(round, reasoning)
-  local assistant = { role = "llm", content = table.concat(round.text) }
-  if #round.reasoning > 0 then
-    assistant.reasoning = { content = table.concat(round.reasoning) }
-  end
-  if reasoning then
-    assistant.reasoning = reasoning
-  end
-  if #round.tool_calls > 0 then
-    assistant.tools = {
-      calls = {},
-    }
-    for index, tool_call in ipairs(round.tool_calls) do
-      assistant.tools.calls[index] = {
-        id = tool_call.id,
-        type = "function",
-        ["function"] = {
-          name = tool_call.name,
-          arguments = vim.json.encode(tool_call.arguments or vim.empty_dict()),
-        },
-        _data = round.data and round.data[index] or nil,
-      }
-    end
-  end
-  return assistant
-end
-
----Cut a failed prompt's messages back to its finished tool calls
----@return boolean kept false when no tool call finished, so nothing belongs in the history
-local function keep_finished_tools(session, turn)
-  -- Finished tool calls may have changed the user's files, so the history must still show them
-  local round = turn.round
-  if session.adapter.type ~= "http" then
-    for _, tool_call in ipairs(turn.tool_calls) do
-      if tool_call.status == "completed" or tool_call.status == "failed" then
-        turn.messages[#turn.messages + 1] = assistant_message(round)
-        return true
-      end
-    end
-    return false
-  end
-
-  if round.ended and round.answered == 0 then
-    turn.messages[#turn.messages] = nil
-  elseif round.ended then
-    -- Providers reject a call with no result, so one the plugin never answered gets an error
-    for index, tool_call in ipairs(round.tool_calls) do
-      turn.messages[#turn.messages + 1] = round.results[index]
-        or { role = "tool", content = UNANSWERED, tools = { call_id = tool_call.id, is_error = true } }
-    end
-  end
-  return #turn.messages > 1
-end
-
 ---Save the session, if the plugin asked and the adapter doesn't keep its own
 local function save(session)
   local place = session.saved_as
@@ -516,7 +435,7 @@ end
 ---@param reply? agentsdk.Reply
 local function finish_resume(session, turn, err, reply)
   if reply then
-    vim.list_extend(session.messages, turn.messages)
+    vim.list_extend(session.messages, turn.history.messages)
     if session.saved_as then
       session.saved_as.id = turn.resume
     end
@@ -546,7 +465,7 @@ local function finish(session, turn, err, reply)
   if turn.resume then
     finish_resume(session, turn, err, reply)
   elseif reply then
-    vim.list_extend(session.messages, turn.messages)
+    vim.list_extend(session.messages, turn.history.messages)
     save(session)
     flush(session, turn)
     local handler = handler_for("done", session, turn)
@@ -555,12 +474,12 @@ local function finish(session, turn, err, reply)
     end
     fire({ reply = reply }, "Done", session)
   else
-    local kept = keep_finished_tools(session, turn)
-    if kept then
-      vim.list_extend(session.messages, turn.messages)
+    local kept = turn.history:fail()
+    if #kept.messages > 0 then
+      vim.list_extend(session.messages, kept.messages)
       save(session)
     end
-    err = vim.tbl_extend("force", err, { prompt = turn.prompt, retry = kept and CONTINUE or turn.prompt })
+    err = vim.tbl_extend("force", err, { prompt = turn.prompt, retry = kept.retry })
     deliver(err, session, turn)
     local fields = vim.tbl_extend("force", {}, err)
     fields.type = nil
@@ -623,28 +542,17 @@ local function send(session, turn)
 end
 
 local function send_tool_results(session, turn)
-  local round = turn.round
-  if round.sent or not round.ended or round.answered < round.owed or turn.finished or turn.stopping then
+  if turn.finished or turn.stopping then
     return
   end
-  round.sent = true
-
-  local results = {}
-  for index in ipairs(round.tool_calls) do
-    local message = round.results[index]
-    turn.messages[#turn.messages + 1] = message
-    results[#results + 1] = {
-      type = "tool_result",
-      tool_call_id = message.tools.call_id,
-      content = message.content,
-      is_error = message.tools.is_error,
-    }
+  local results = turn.history:take_results()
+  if not results then
+    return
   end
 
-  turn.round = new_round()
   turn.request = {
     content = results,
-    messages = vim.list_extend(vim.deepcopy(session.messages), vim.deepcopy(turn.messages)),
+    messages = vim.list_extend(vim.deepcopy(session.messages), vim.deepcopy(turn.history.messages)),
     mode = session.mode,
     model = session.model,
     stream = turn.stream,
@@ -655,64 +563,23 @@ local function send_tool_results(session, turn)
   send(session, turn)
 end
 
----Add a replayed reply to the conversation, if there's anything in it
----@param turn table
-local function end_replayed_reply(turn)
-  local round = turn.round
-  if #round.text > 0 or #round.reasoning > 0 or #round.tool_calls > 0 then
-    turn.messages[#turn.messages + 1] = assistant_message(round)
-  end
-end
-
----Move a replayed conversation on to the user's next prompt
+---Finish the prompt, or carry on with its tool calls
 ---@param raw table
+---@param session agentsdk.Session
 ---@param turn table
-local function next_replayed_prompt(raw, turn)
-  end_replayed_reply(turn)
-  turn.messages[#turn.messages + 1] = { role = "user", content = raw.prompt }
-  turn.text, turn.reasoning, turn.tool_calls, turn.usage = {}, {}, {}, nil
-  turn.round = new_round()
-end
-
-local function end_round(raw, session, turn)
-  if turn.resume then
-    end_replayed_reply(turn)
-    -- Saved messages hold what the events can't, such as a provider's reasoning signatures
-    turn.messages = raw.messages or turn.messages
-    return finish(session, turn, nil, build_reply(turn))
-  end
-  local round = turn.round
-  round.ended = true
+local function end_http_request(raw, session, turn)
   turn.cancel = nil
-
-  for field, value in pairs(round.usage or {}) do
-    turn.usage = turn.usage or {}
-    turn.usage[field] = type(value) == "number" and (turn.usage[field] or 0) + value or value
-  end
-
-  turn.messages[#turn.messages + 1] = assistant_message(round, raw.reasoning)
-
-  if round.owed == 0 then
-    return finish(session, turn, nil, build_reply(turn))
+  if turn.history:end_http_request(raw) then
+    return finish(session, turn, nil, turn.history:build_reply())
   end
   flush(session, turn)
   -- After the flush, so the plugin hears about a call before it's asked to allow it
-  for _, start_call in ipairs(round.mcp_calls) do
+  local mcp_calls = turn.mcp_calls
+  turn.mcp_calls = {}
+  for _, start_call in ipairs(mcp_calls) do
     start_call()
   end
   send_tool_results(session, turn)
-end
-
-local function update_tool_call(turn, update)
-  for _, tool_call in ipairs(turn.tool_calls) do
-    if tool_call.id == update.id then
-      for field, value in pairs(update) do
-        if field ~= "type" then
-          tool_call[field] = value
-        end
-      end
-    end
-  end
 end
 
 local request_permission
@@ -764,10 +631,7 @@ local function run_mcp_call(opts, session, turn)
 end
 
 local function tool_call_event(raw, session, turn)
-  -- The adapter's opaque `_data` goes back in the history's call, and never to the plugin
-  local data = raw._data
   raw = vim.tbl_extend("force", {}, raw)
-  raw._data = nil
   -- An agent's call to one of the plugin's tools carries its own way to answer
   local respond, fail = raw.respond, raw.fail
   raw.respond, raw.fail = nil, nil
@@ -777,37 +641,22 @@ local function tool_call_event(raw, session, turn)
     -- What agents send for an MCP tool
     raw.kind, raw.title = "other", ("%s: %s"):format(mcp_tool.client.name, mcp_tool.name)
   end
-  local tool_call = vim.tbl_extend("force", {}, raw)
-  tool_call.type = nil
-  local round = turn.round
-  local index = #round.tool_calls + 1
-  round.tool_calls[index] = tool_call
-  round.data = round.data or {}
-  round.data[index] = data
-  turn.tool_calls[#turn.tool_calls + 1] = vim.deepcopy(tool_call)
+  local added = turn.history:add_tool_call(raw)
+  local event = vim.tbl_extend("force", { type = "tool_call" }, added.tool_call)
 
   local function ignore() end
   -- A replayed call has already run, so running it again could change the user's files
   if turn.resume or (not http and not respond) then
-    return vim.tbl_extend("force", raw, { needs_result = false, respond = ignore, fail = ignore })
+    return vim.tbl_extend("force", event, { needs_result = false, respond = ignore, fail = ignore })
   end
 
-  if http then
-    round.owed = round.owed + 1
-  end
   local answered = false
   local function answer(content, is_error)
     if answered or turn.finished or turn.stopping then
       return
     end
     answered = true
-    if http then
-      round.results[index] = { role = "tool", content = content, tools = { call_id = raw.id, is_error = is_error } }
-      round.answered = round.answered + 1
-    end
-    local update =
-      { type = "tool_update", id = raw.id, status = is_error and "failed" or "completed", output = content }
-    update_tool_call(turn, update)
+    local update = turn.history:add_result({ content = content, index = added.index, is_error = is_error })
     deliver(update, session, turn)
     if http then
       send_tool_results(session, turn)
@@ -819,13 +668,13 @@ local function tool_call_event(raw, session, turn)
   end
 
   if mcp_tool then
-    table.insert(round.mcp_calls, function()
-      run_mcp_call({ answer = answer, call = tool_call, tool = mcp_tool }, session, turn)
+    table.insert(turn.mcp_calls, function()
+      run_mcp_call({ answer = answer, call = added.tool_call, tool = mcp_tool }, session, turn)
     end)
-    return vim.tbl_extend("force", raw, { needs_result = false, respond = ignore, fail = ignore })
+    return vim.tbl_extend("force", event, { needs_result = false, respond = ignore, fail = ignore })
   end
 
-  return vim.tbl_extend("force", raw, {
+  return vim.tbl_extend("force", event, {
     needs_result = true,
     respond = function(content)
       answer(content)
@@ -897,7 +746,7 @@ local function process(raw, session, turn)
 
   local kind = raw.type
   if kind == "done" then
-    return end_round(raw, session, turn)
+    return end_http_request(raw, session, turn)
   elseif kind == "error" then
     return finish(session, turn, raw)
   elseif kind == "permission_request" then
@@ -907,27 +756,22 @@ local function process(raw, session, turn)
   end
 
   local event = raw
-  local round = turn.round
   if kind == "prompt" then
-    next_replayed_prompt(raw, turn)
+    turn.history:add_prompt(raw)
   elseif kind == "text" then
-    turn.text[#turn.text + 1] = raw.text
-    round.text[#round.text + 1] = raw.text
+    turn.history:add_text(raw)
   elseif kind == "reasoning" then
-    turn.reasoning[#turn.reasoning + 1] = raw.text
-    round.reasoning[#round.reasoning + 1] = raw.text
+    turn.history:add_reasoning(raw)
   elseif kind == "usage" then
-    local fields = vim.tbl_extend("force", {}, raw)
-    fields.type = nil
-    round.usage = vim.tbl_extend("force", round.usage or {}, fields)
-    local input, output = round.usage.input_tokens, round.usage.output_tokens
-    if session.adapter.type == "http" and (input or output) then
-      measure_context(session, (input or 0) + (output or 0), turn)
+    turn.history:add_usage(raw)
+    local used = session.adapter.type == "http" and turn.history:count_tokens()
+    if used then
+      measure_context(session, used, turn)
     end
   elseif kind == "tool_call" then
     event = tool_call_event(raw, session, turn)
   elseif kind == "tool_update" then
-    update_tool_call(turn, raw)
+    turn.history:update_tool_call(raw)
   end
 
   if turn.stream then
@@ -1331,7 +1175,7 @@ local function run(session, turn)
   -- A handler could run before the plugin has the task if the request started here
   vim.schedule(function()
     if not turn.resume and not turn.finished and not turn.stopping then
-      retitle(vim.list_extend(vim.list_extend({}, session.messages), turn.messages), session, turn)
+      retitle(vim.list_extend(vim.list_extend({}, session.messages), turn.history.messages), session, turn)
     end
     start(session, turn)
   end)
