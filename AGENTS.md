@@ -6,7 +6,7 @@
 
 ## Name things for a reader new to the code
 
-A name says what the value holds, or what the function does, to someone who hasn't read the code around it. `_written_names` fails, as every name is written by someone. When a name needs a comment to explain it, look first for a simpler design that doesn't need the value, then for a more specific name.
+A name says what the value holds, or what the function does, to someone who hasn't read the code around it. `_written_names` fails, as every name is written by someone. When a name needs a comment to explain it, look first for a simpler design that doesn't need the value, then for a more specific name. Functions start with a verb, and booleans read as a question, like `is_visible`.
 
 ## Golden rule: HTTP and ACP are interchangeable
 
@@ -26,6 +26,23 @@ When a `local` function has several cases to test, put it on its module, as `Cli
 
 Behaviour a plugin relies on is still tested through the public API, and a simple helper stays `local`.
 
+## Fix only what you can show is broken
+
+Before fixing a bug you found by reading, write the test that fails because of it. If you can't run Neovim, check its docs or source (`$VIMRUNTIME`), as a fake you wrote holds the same wrong assumption you do. If you still can't confirm the bug, report it and leave the code alone.
+
+## Async work can be stopped at any point
+
+- A top-level `vim.async` task starts at once. One started inside another waits until its parent next awaits
+- A task resumes wherever its callback fired, often where the editor's API can't be called. Run `vim.async.await(vim.schedule)` before touching the editor
+- After every await, check that the work is still wanted. The user may have closed the session or stopped the prompt
+- `task:close()` takes effect at the next await, so cleanup after that await is skipped. Put work that has to finish in a detached task: `vim.async.await(vim.async.run(fn):detach())`
+- A failed task that nothing awaits says nothing. Call `:raise_on_error()` on it, or turn the failure into the error the plugin expects
+- For each process, timer and file you open, find what closes it on success, on error, and when the user stops early
+
+## Check values from outside
+
+When something from a user, plugin, agent or provider becomes a path, a name or a command, ask what an empty value, an absolute path or odd characters would do. Don't guard against what no caller can send.
+
 ## Code style
 
 `make lint` checks these, and CI runs it:
@@ -33,6 +50,12 @@ Behaviour a plugin relies on is still tested through the public API, and a simpl
 - A function's docblock describes it in one sentence on one line, ideally under 80 characters and never over 120. Reasons and caveats go in `--` comments inside the function
 - Params are alphabetical: `self` first, then required, then optional, then callbacks. `@field` lines and the keys of a table type are alphabetical too
 - A function on a module or class takes one param, and only a `local` function can take several. When it needs more than one value, that param is an `opts` table. See [ADR 0029](doc/adr/0029-module-functions-take-one-opts-table.md)
+
+It can't check these:
+
+- Default to no comment. Where one is needed, say why, never what
+- Return `nil, err` for a failure the caller can expect, and call `error()` for a programmer's mistake
+- Return several related values as one table with named fields
 
 ## Decisions
 
