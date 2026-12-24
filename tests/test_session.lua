@@ -75,35 +75,6 @@ T["streams text then done with the full reply"] = function()
   eq(err, nil)
 end
 
-T["accumulates reasoning, usage and tool calls"] = function()
-  local _, session = make({
-    type = "acp",
-    replies = {
-      {
-        { type = "reasoning", text = "think " },
-        { type = "reasoning", text = "more" },
-        { type = "usage", input = 1, output = 2 },
-        { type = "usage", output = 5 },
-        { type = "tool_call", id = "t1", title = "Read", kind = "read" },
-        text("x"),
-        DONE,
-      },
-    },
-  })
-  local reply = session:prompt({ content = "hi" }):wait(1000)
-  eq(reply.reasoning, "think more")
-  eq(reply.usage, { input = 1, output = 5 })
-  eq(reply.tool_calls, { { id = "t1", title = "Read", kind = "read" } })
-end
-
-T["reply fields are nil or empty when absent"] = function()
-  local _, session = make({ replies = { { text("x"), DONE } } })
-  local reply = session:prompt({ content = "hi" }):wait(1000)
-  eq(reply.reasoning, nil)
-  eq(reply.usage, nil)
-  eq(reply.tool_calls, {})
-end
-
 T["needs_result is true on http and false on acp"] = function()
   for type_, expected in pairs({ http = true, acp = false }) do
     local _, session = make({
@@ -500,17 +471,6 @@ T["without a tool_call handler the session fails the call"] = function()
   eq(session.messages[3].tools.is_error, true)
 end
 
-T["usage adds up across the requests of one prompt"] = function()
-  local _, session = make({
-    replies = {
-      { { type = "usage", input_tokens = 10, output_tokens = 2 }, read_file_call("a"), DONE },
-      { { type = "usage", input_tokens = 30 }, { type = "usage", output_tokens = 5 }, text("ok"), DONE },
-    },
-  })
-  local reply = session:prompt({ content = "go", on = answering({}) }):wait(1000)
-  eq(reply.usage, { input_tokens = 40, output_tokens = 7 })
-end
-
 T["stream = false with a tool call delivers each request's events in order"] = function()
   local _, session = make({
     replies = { { text("Reading. "), read_file_call("a"), DONE }, { text("It moved."), DONE } },
@@ -545,12 +505,6 @@ T["an error after a finished tool call keeps the call, and retry carries on from
   eq(scripted.requests[3].messages[4].content ~= "go", true)
 end
 
-T["retry is the prompt itself when no tool call finished"] = function()
-  local _, session = make({ replies = { { text("a"), { type = "error", message = "bad" } } } })
-  local _, err = session:prompt({ content = "go" }):wait(1000)
-  eq(err.retry, "go")
-end
-
 T["stopping with some tool calls answered pairs the rest with an error"] = function()
   local _, session = make({ replies = { { read_file_call("a"), read_file_call("b"), DONE } } })
   local task = session:prompt({
@@ -573,27 +527,6 @@ T["stopping with some tool calls answered pairs the rest with an error"] = funct
   eq(roles(session.messages), { "user", "llm", "tool", "tool" })
   eq(session.messages[3], { role = "tool", content = "A", tools = { call_id = "a" } })
   eq(session.messages[4].tools, { call_id = "b", is_error = true })
-end
-
-T["a later round nobody answered is dropped, and the finished one stays"] = function()
-  local _, session = make({ replies = { { read_file_call("a"), DONE }, { read_file_call("b"), DONE } } })
-  local task = session:prompt({
-    content = "go",
-    on = {
-      request = {
-        tool_call = function(call)
-          if call.id == "a" then
-            call.respond("A")
-          end
-        end,
-      },
-    },
-  })
-  vim.wait(50)
-  task:close()
-  task:pwait(1000)
-  vim.wait(50)
-  eq(roles(session.messages), { "user", "llm", "tool" })
 end
 
 T["on acp, a failed prompt records a finished tool call and retry doesn't repeat the prompt"] = function()
@@ -1129,16 +1062,6 @@ T["invalid tools raise when the session is created"] = function()
   MiniTest.expect.error(function()
     sdk.session({ adapter = sdk.adapter("scripted"), tools = { { name = "read file", description = "d" } } })
   end, "tool 1 needs a name")
-end
-
-T["reasoning formed by the adapter is what the history keeps"] = function()
-  local formed = { content = "r", _data = { signature = "sig" } }
-  local _, session =
-    make({ replies = { { { type = "reasoning", text = "r" }, text("hi"), { type = "done", reasoning = formed } } } })
-  local reply = session:prompt({ content = "q" }):wait(1000)
-
-  eq(session.messages[2], { role = "llm", content = "hi", reasoning = formed })
-  eq(reply.reasoning, "r")
 end
 
 T["connect"] = MiniTest.new_set()

@@ -1,7 +1,7 @@
 ---
 date: 2026-12-22
 topics: ["sessions", "handlers", "history"]
-paths: ["lua/agentsdk/session.lua", "lua/agentsdk/acp/init.lua", "lua/agentsdk/init.lua"]
+paths: ["lua/agentsdk/session.lua", "lua/agentsdk/history.lua", "lua/agentsdk/acp/init.lua", "lua/agentsdk/init.lua"]
 ---
 
 # A past session replays through the plugin's handlers

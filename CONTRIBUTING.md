@@ -35,7 +35,8 @@ The tests need no API keys or agents.
 | `lua/agentsdk/init.lua` | `setup()`, which the user calls, and `use()`, where a plugin names its version |
 | `lua/agentsdk/plugin.lua` | The API a plugin gets, from `use()` or straight from `require("agentsdk")` |
 | `lua/agentsdk/version.lua` | The SDK's version, and the oldest one a plugin can be built for |
-| `lua/agentsdk/session.lua` | Sessions, prompts, handlers, and history |
+| `lua/agentsdk/session.lua` | Sessions, prompts, and handlers |
+| `lua/agentsdk/history.lua` | What a reply has gathered so far, and the rules for what goes in the history |
 | `lua/agentsdk/http/` | The HTTP transport |
 | `lua/agentsdk/acp/` | The ACP transport |
 | `lua/agentsdk/adapters/` | The built-in adapters, and how a user's config resolves to one |
