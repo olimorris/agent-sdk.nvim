@@ -6,6 +6,7 @@ local Prompt = require("agentsdk.acp.prompt")
 local acp_adapter = require("agentsdk.adapters.acp")
 local adapter_utils = require("agentsdk.adapters.utils")
 local async = require("agentsdk.utils.async")
+local json_rpc = require("agentsdk.utils.json_rpc")
 local log = require("agentsdk.log")
 local mcp_servers = require("agentsdk.mcp.servers")
 local options = require("agentsdk.acp.config_options")
@@ -26,12 +27,8 @@ local tools = require("agentsdk.acp.tools")
 ---@field _closed boolean|nil Whether the session has ended, so no agent may start
 ---@field _exited string|nil Why the agent's process exited after its session started
 ---@field _idle fun()[] Prompts waiting for a cancelled turn to end
----@field _next_id number
 ---@field _past { id: string, on_update: fun(update: table) }|nil The past session to reopen
----@field _pending table<number, fun(result: any, err: string|nil)>
----@field _process table|nil
----@field _stderr string[]
----@field _stdout string
+---@field _process agentsdk.JsonRpc.Process
 ---@field _waiting fun(ok: boolean, err: string|nil)[]|nil
 local Connection = {}
 Connection.__index = Connection
@@ -45,31 +42,6 @@ Connection.system = vim.system
 ---@field on_change? fun(event: table)
 ---@field system_prompt? string
 ---@field tools? agentsdk.Tool[]
-
----@param args agentsdk.ACP.ConnectionArgs
----@return agentsdk.ACP.Connection
-function Connection.new(args)
-  return setmetatable({
-    adapter = args.adapter,
-    allowed_tools = {},
-    mcp_servers = args.mcp_servers or {},
-    on_change = args.on_change or function() end,
-    resolved = args.adapter,
-    options = {},
-    serves_tools = false,
-    system_prompt = args.system_prompt,
-    tools = args.tools or {},
-    _next_id = 1,
-    _pending = {},
-    _idle = {},
-    _stderr = {},
-    _stdout = "",
-  }, Connection)
-end
-
---=============================================================================
--- JSON-RPC over the agent's stdio
---=============================================================================
 
 ---Copy a message for the log, keeping only the name of each MCP server
 ---@param message table
@@ -88,15 +60,85 @@ local function loggable(message)
   })
 end
 
+local LOG = {
+  received = function(message)
+    -- Streamed updates arrive once per chunk, so they'd bury everything else at debug
+    if message.method == "session/update" then
+      log.trace("acp recv", message)
+    else
+      log.debug("acp recv", message)
+    end
+  end,
+  sent = function(message)
+    log.debug("acp send", loggable(message))
+  end,
+  stderr = function(data)
+    log.debug("agent stderr", data)
+  end,
+  unreadable = function(line)
+    log.warn("acp unreadable line", line)
+  end,
+}
+
+---@param args agentsdk.ACP.ConnectionArgs
+---@return agentsdk.ACP.Connection
+function Connection.new(args)
+  local self = setmetatable({
+    adapter = args.adapter,
+    allowed_tools = {},
+    mcp_servers = args.mcp_servers or {},
+    on_change = args.on_change or function() end,
+    resolved = args.adapter,
+    options = {},
+    serves_tools = false,
+    system_prompt = args.system_prompt,
+    tools = args.tools or {},
+    _idle = {},
+  }, Connection)
+  self._process = json_rpc.new({
+    log = LOG,
+    on_exit = function(exit)
+      return self:_on_exit(exit)
+    end,
+    on_message = function(message)
+      self:_on_message(message)
+    end,
+  })
+  return self
+end
+
+--=============================================================================
+-- Messages to and from the agent
+--=============================================================================
+
+---@param err table
+---@return string
+local function error_message(err)
+  if type(err.data) == "table" and err.data.error then
+    return err.data.error
+  end
+  return err.message or "Unknown error"
+end
+
+---Say why a request to the agent has no result
+---@param failure agentsdk.JsonRpc.Failure
+---@param method string
+---@return string|nil
+local function describe_failure(failure, method)
+  if failure.reason == "error_reply" then
+    return error_message(failure.reply)
+  elseif failure.reason == "timeout" then
+    return ("%s timed out"):format(method)
+  elseif failure.reason == "not_running" then
+    return "the agent isn't running"
+  end
+  return failure.message
+end
+
 ---@param message table
 ---@return boolean
 function Connection:write(message)
-  if not self._process then
-    return false
-  end
-  message.jsonrpc = "2.0"
-  log.debug("acp send", loggable(message))
-  return (pcall(self._process.write, self._process, vim.json.encode(message) .. "\n"))
+  return self._process:write(message)
 end
 
 ---Send a request and call back with its result, or its error message
@@ -104,45 +146,21 @@ end
 ---@return number id
 function Connection:send(opts)
   local callback, method, params = opts.callback, opts.method, opts.params
-  local id = self._next_id
-  self._next_id = id + 1
-  self._pending[id] = callback
-  if not self:write({ id = id, method = method, params = params }) then
-    self._pending[id] = nil
-    vim.schedule(function()
-      callback(nil, "the agent isn't running")
-    end)
-  end
-  return id
+  return self._process:send({
+    callback = function(result, failure)
+      callback(result, failure and describe_failure(failure, method))
+    end,
+    method = method,
+    params = params,
+  })
 end
 
 ---Send a request and yield until its response arrives
 ---@param opts { method: string, params: table, timeout?: number }
 ---@return any result, string|nil err
 function Connection:request(opts)
-  local method, params, timeout = opts.method, opts.params, opts.timeout
-  local function send()
-    return vim.async.await(function(callback)
-      local id = self:send({ callback = callback, method = method, params = params })
-      return {
-        close = function(_, closed)
-          self._pending[id] = nil
-          if closed then
-            closed()
-          end
-        end,
-      }
-    end)
-  end
-  if not timeout then
-    return send()
-  end
-
-  local ok, result, err = async.timeout({ func = send, ms = timeout })
-  if not ok then
-    return nil, ("%s timed out"):format(method)
-  end
-  return result, err
+  local result, failure = self._process:request(opts)
+  return result, failure and describe_failure(failure, opts.method)
 end
 
 ---@param opts { id: number, result: table }
@@ -155,25 +173,6 @@ end
 function Connection:notify(opts)
   local method, params = opts.method, opts.params
   self:write({ method = method, params = params })
-end
-
----@param data string
-function Connection:on_stdout(data)
-  -- A message can arrive split across reads, so only complete lines are parsed
-  local lines = vim.split(self._stdout .. data, "\n", { plain = true })
-  self._stdout = table.remove(lines)
-  for _, line in ipairs(lines) do
-    self:dispatch(line)
-  end
-end
-
----@param err table
----@return string
-local function error_message(err)
-  if type(err.data) == "table" and err.data.error then
-    return err.data.error
-  end
-  return err.message or "Unknown error"
 end
 
 -- An agent can send `null` for a field it doesn't have
@@ -292,36 +291,19 @@ function Connection:_advertises(method)
   return type(capabilities.fs) == "table" and capabilities.fs[file.capability] == true
 end
 
----@param line string
-function Connection:dispatch(line)
-  local ok, message = pcall(vim.json.decode, line)
-  if not ok or type(message) ~= "table" then
-    log.warn("acp unreadable line", line)
-    return
-  end
-  -- Streamed updates arrive once per chunk, so they'd bury everything else at debug
-  if message.method == "session/update" then
-    log.trace("acp recv", message)
-  else
-    log.debug("acp recv", message)
-  end
-
-  if message.method then
-    local handler = self:_advertises(message.method) and DISPATCH[message.method] or nil
-    if handler and type(message.params) == "table" then
-      handler(self, message)
-    elseif message.id ~= nil then
-      -- An unanswered request leaves the agent waiting forever
-      self:write({
-        id = message.id,
-        error = handler and { code = -32602, message = "Invalid params" }
-          or { code = -32601, message = "Method not found: " .. tostring(message.method) },
-      })
-    end
-  elseif message.id and self._pending[message.id] then
-    local callback = self._pending[message.id]
-    self._pending[message.id] = nil
-    callback(message.result, message.error and error_message(message.error))
+---Answer a request from the agent, or act on its notification
+---@param message table
+function Connection:_on_message(message)
+  local handler = self:_advertises(message.method) and DISPATCH[message.method] or nil
+  if handler and type(message.params) == "table" then
+    handler(self, message)
+  elseif message.id ~= nil then
+    -- An unanswered request leaves the agent waiting forever
+    self:write({
+      id = message.id,
+      error = handler and { code = -32602, message = "Invalid params" }
+        or { code = -32601, message = "Method not found: " .. tostring(message.method) },
+    })
   end
 end
 
@@ -387,67 +369,39 @@ function Connection:spawn()
     return false, "the agent was stopped"
   end
 
-  self._stdout, self._stderr = "", {}
-  local process
-  local ok, result = pcall(
-    Connection.system,
-    adapter.command,
-    {
-      stdin = true,
-      cwd = vim.fn.getcwd(),
-      env = adapter.env_replaced or {},
-      stdout = vim.schedule_wrap(function(_, data)
-        if data then
-          self:on_stdout(data)
-        end
-      end),
-      stderr = function(_, data)
-        table.insert(self._stderr, data)
-        if data then
-          log.debug("agent stderr", data)
-        end
-      end,
-    },
-    vim.schedule_wrap(function(obj)
-      self:on_exit({ code = obj.code, process = process })
-    end)
-  )
-
-  if not ok then
-    return false, ("couldn't start %s: %s"):format(adapter.command[1], result)
+  local started, start_err = self._process:start({
+    command = adapter.command,
+    env = adapter.env_replaced or {},
+    system = Connection.system,
+  })
+  if not started then
+    return false, ("couldn't start %s: %s"):format(adapter.command[1], start_err)
   end
   -- Never log the filled-in command: it can hold the user's credentials
   log.info("agent started", adapter.commands.selected or adapter.commands.default)
-  process = result
-  self._process = process
   return true
 end
 
----Fail everything waiting on the agent and forget its session
+---End the agent's session, stop the agent if it's running, and fail its prompt
 ---@param message string
-function Connection:reset(message)
-  local pending, prompt = self._pending, self.active_prompt
-  self._process, self.session_id, self.active_prompt, self._pending = nil, nil, nil, {}
-
-  for _, callback in pairs(pending) do
-    pcall(callback, nil, message)
-  end
+function Connection:_end_session(message)
+  local prompt = self.active_prompt
+  self.session_id, self.active_prompt = nil, nil
+  -- Before the prompt fails, as its unanswered requests would otherwise be sent to the agent
+  self._process:stop(message)
   if prompt then
     prompt:fail(message)
   end
   self:_wake()
 end
 
----@param opts { code: number, process: table }
-function Connection:on_exit(opts)
-  local code, process = opts.code, opts.process
-  -- A process stopped by close may exit after its replacement has started
-  if process ~= self._process then
-    return
-  end
+---Say why the agent exited, and end its session
+---@param exit agentsdk.JsonRpc.Exit
+---@return string message
+function Connection:_on_exit(exit)
+  local code, last = exit.code, exit.last_stderr
   acp_adapter.call_handler({ adapter = self.resolved, args = { code = code }, name = "on_exit" })
 
-  local last = vim.trim(table.concat(self._stderr)):match("([^\n]*)$")
   local message = ("the agent exited with code %s%s"):format(tostring(code), last ~= "" and (": " .. last) or "")
   log.info(message)
   -- A new process would start with none of the agent's history, so the plugin must start a new session.
@@ -455,15 +409,13 @@ function Connection:on_exit(opts)
   if self.session_id and not self._waiting then
     self._exited = message
   end
-  self:reset(message)
+  self:_end_session(message)
+  return message
 end
 
 function Connection:close()
-  local handle = self._process
-  if handle then
-    self:reset("the agent was stopped")
-    -- Sends SIGTERM, then SIGKILL 2 seconds later to an agent that ignores it
-    handle:close()
+  if self._process:is_running() then
+    self:_end_session("the agent was stopped")
   end
 end
 

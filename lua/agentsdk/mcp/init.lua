@@ -3,7 +3,7 @@
 -- Ref: https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio
 --=============================================================================
 local adapter_utils = require("agentsdk.adapters.utils")
-local async = require("agentsdk.utils.async")
+local json_rpc = require("agentsdk.utils.json_rpc")
 local log = require("agentsdk.log")
 
 -- From this version on, every request says who's asking and there's no handshake
@@ -37,13 +37,9 @@ local EXIT_TIMEOUT = 2000
 ---@field config agentsdk.MCP.ServerConfig
 ---@field name string
 ---@field _legacy boolean Whether the server needed a handshake
----@field _next_id number
 ---@field _opening table|nil The task that's starting the server
----@field _pending table<number, fun(result: table|nil, err: table|nil)>
----@field _process table|nil
+---@field _process agentsdk.JsonRpc.Process
 ---@field _ready boolean
----@field _stderr string The last thing the server wrote to stderr
----@field _stdout string
 local Client = {}
 Client.__index = Client
 
@@ -51,16 +47,44 @@ Client.__index = Client
 ---@param opts { config: agentsdk.MCP.ServerConfig, name: string }
 ---@return agentsdk.MCP.Client
 function Client.new(opts)
-  return setmetatable({
+  local self = setmetatable({
     config = opts.config,
     name = opts.name,
     _legacy = false,
-    _next_id = 1,
-    _pending = {},
     _ready = false,
-    _stderr = "",
-    _stdout = "",
   }, Client)
+  self._process = json_rpc.new({
+    -- Dropping nulls means a missing field and an empty one read the same
+    decode = { luanil = { object = true } },
+    exit_timeout = EXIT_TIMEOUT,
+    log = {
+      received = function(message)
+        log.debug("mcp recv", self.name, message)
+      end,
+      sent = function(message)
+        log.debug("mcp send", self.name, message)
+      end,
+      stderr = function(data)
+        log.debug("mcp stderr", self.name, data)
+      end,
+      unreadable = function(line)
+        log.warn("mcp unreadable line", self.name, line)
+      end,
+    },
+    on_cancel = function(id)
+      -- A server can't be told to cancel until it's ready
+      if self._ready then
+        self._process:write({ method = "notifications/cancelled", params = self:_with_meta({ requestId = id }) })
+      end
+    end,
+    on_exit = function(exit)
+      return self:_on_exit(exit)
+    end,
+    on_message = function(message)
+      self:_on_message(message)
+    end,
+  })
+  return self
 end
 
 ---Add the server's name to an error, as a user can have several
@@ -71,19 +95,8 @@ function Client:_error(message)
 end
 
 --=============================================================================
--- JSON-RPC over the server's stdio
+-- Messages to and from the server
 --=============================================================================
-
----@param message table
----@return boolean
-function Client:_write(message)
-  if not self._process then
-    return false
-  end
-  message.jsonrpc = "2.0"
-  log.debug("mcp send", self.name, message)
-  return (pcall(self._process.write, self._process, vim.json.encode(message) .. "\n"))
-end
 
 ---@param params table
 ---@return table
@@ -100,90 +113,52 @@ function Client:_with_meta(params)
   })
 end
 
+---Say why a request to the server has no result
+---@param opts { failure: agentsdk.JsonRpc.Failure, method: string }
+---@return { code?: number, data?: any, message: string, timed_out?: boolean }
+function Client:_describe_failure(opts)
+  local failure, reply = opts.failure, opts.failure.reply
+  if failure.reason == "error_reply" then
+    local text = type(reply.message) == "string" and reply.message or "unknown error"
+    return { code = reply.code, data = reply.data, message = self:_error("said: " .. text) }
+  elseif failure.reason == "timeout" then
+    return { message = self:_error(("took too long to answer %s"):format(opts.method)), timed_out = true }
+  elseif failure.reason == "not_running" then
+    return { message = self:_error("isn't running") }
+  end
+  return { message = failure.message }
+end
+
 ---Send a request and wait for its reply, cancelling it if the task is closed
 ---@async
 ---@param opts { method: string, params?: table, timeout?: number }
 ---@return table|nil result, table|nil err
 function Client:_request(opts)
-  local method = opts.method
-  local function send()
-    return vim.async.await(function(callback)
-      local id = self._next_id
-      self._next_id = id + 1
-      self._pending[id] = callback
-      if not self:_write({ id = id, method = method, params = self:_with_meta(opts.params or {}) }) then
-        self._pending[id] = nil
-        vim.schedule(function()
-          callback(nil, { message = self:_error("isn't running") })
-        end)
-      end
-      return {
-        close = function(_, closed)
-          self._pending[id] = nil
-          -- A server can't be told to cancel until it's ready
-          if self._ready then
-            self:_write({ method = "notifications/cancelled", params = self:_with_meta({ requestId = id }) })
-          end
-          if closed then
-            closed()
-          end
-        end,
-      }
-    end)
+  local result, failure = self._process:request({
+    method = opts.method,
+    params = self:_with_meta(opts.params or {}),
+    timeout = opts.timeout,
+  })
+  if failure then
+    return nil, self:_describe_failure({ failure = failure, method = opts.method })
   end
-  if not opts.timeout then
-    return send()
-  end
-
-  local ok, result, err = async.timeout({ func = send, ms = opts.timeout })
-  if not ok then
-    return nil, { message = self:_error(("took too long to answer %s"):format(method)), timed_out = true }
-  end
-  return result, err
+  return type(result) == "table" and result or {}
 end
 
----@param line string
-function Client:_on_line(line)
-  -- Dropping nulls means a missing field and an empty one read the same
-  local ok, message = pcall(vim.json.decode, line, { luanil = { object = true } })
-  if not ok or type(message) ~= "table" then
-    return log.warn("mcp unreadable line", self.name, line)
-  end
-  log.debug("mcp recv", self.name, message)
-
-  if message.method then
-    if message.id == nil then
-      return
-    end
-    -- Only older servers ask the client for things, and an unanswered one could wait forever
-    if message.method == "ping" then
-      self:_write({ id = message.id, result = vim.empty_dict() })
-    else
-      self:_write({ id = message.id, error = { code = -32601, message = "Method not found: " .. message.method } })
-    end
+---Answer a request from the server, and ignore its notifications
+---@param message table
+function Client:_on_message(message)
+  if message.id == nil then
     return
   end
-
-  local callback = message.id and self._pending[message.id]
-  if callback then
-    self._pending[message.id] = nil
-    if message.error then
-      local text = type(message.error.message) == "string" and message.error.message or "unknown error"
-      callback(nil, { code = message.error.code, data = message.error.data, message = self:_error("said: " .. text) })
-    else
-      callback(type(message.result) == "table" and message.result or {}, nil)
-    end
-  end
-end
-
----@param data string
-function Client:_on_stdout(data)
-  local lines = vim.split(self._stdout .. data, "\n", { plain = true })
-  self._stdout = table.remove(lines)
-  for _, line in ipairs(lines) do
-    if vim.trim(line) ~= "" then
-      self:_on_line(line)
-    end
+  -- Only older servers ask the client for things, and an unanswered one could wait forever
+  if message.method == "ping" then
+    self._process:write({ id = message.id, result = vim.empty_dict() })
+  else
+    self._process:write({
+      id = message.id,
+      error = { code = -32601, message = "Method not found: " .. message.method },
+    })
   end
 end
 
@@ -220,61 +195,23 @@ function Client:_spawn()
   -- Raises if `close` was called while an `env` function blocked, as that function has nothing to await
   vim.async.checkpoint()
 
-  self._stdout, self._stderr = "", ""
-  local process
-  local ok, result = pcall(
-    vim.system,
-    self.config.command,
-    {
-      cwd = vim.fn.getcwd(),
-      env = env,
-      stdin = true,
-      stderr = function(_, data)
-        if data then
-          self._stderr = data
-          log.debug("mcp stderr", self.name, data)
-        end
-      end,
-      stdout = vim.schedule_wrap(function(_, data)
-        if data and process == self._process then
-          self:_on_stdout(data)
-        end
-      end),
-    },
-    vim.schedule_wrap(function(exit)
-      self:_on_exit({ code = exit.code, process = process })
-    end)
-  )
-  if not ok then
-    return false, self:_error(("couldn't start: %s"):format(result))
+  local started, start_err = self._process:start({ command = self.config.command, env = env })
+  if not started then
+    return false, self:_error(("couldn't start: %s"):format(start_err))
   end
-  process = result
-  self._process = process
   log.info("mcp server started", self.name)
   return true
 end
 
----Forget the process and fail everything waiting on it
----@param message string
-function Client:_reset(message)
-  local pending = self._pending
-  self._legacy, self._pending, self._process, self._ready = false, {}, nil, false
-  for _, callback in pairs(pending) do
-    callback(nil, { message = message })
-  end
-end
-
----@param opts { code: number, process: table }
-function Client:_on_exit(opts)
-  -- A closed server can exit after its replacement has started
-  if opts.process ~= self._process then
-    return
-  end
-  local last = vim.trim(self._stderr):match("([^\n]*)$")
-  local message = self:_error(("exited with code %d"):format(opts.code))
+---Say that the server exited, and expect a new one to be different
+---@param exit agentsdk.JsonRpc.Exit
+---@return string message
+function Client:_on_exit(exit)
+  local message = self:_error(("exited with code %d"):format(exit.code))
   -- Only logged, as the message can reach a model and stderr can hold a credential
-  log.warn(message, last)
-  self:_reset(message)
+  log.warn(message, exit.last_stderr)
+  self._legacy, self._ready = false, false
+  return message
 end
 
 --=============================================================================
@@ -308,7 +245,7 @@ function Client:_initialize(version)
   if not vim.tbl_contains(LEGACY, result.protocolVersion) then
     return false, self:_error(("uses MCP %s, which AgentSDK doesn't support"):format(tostring(result.protocolVersion)))
   end
-  self:_write({ method = "notifications/initialized" })
+  self._process:write({ method = "notifications/initialized" })
   return true
 end
 
@@ -325,7 +262,7 @@ function Client:_negotiate()
     versions = result.supportedVersions or {}
   elseif err.code == UNSUPPORTED_VERSION then
     versions = type(err.data) == "table" and err.data.supported or {}
-  elseif not self._process then
+  elseif not self._process:is_running() then
     return false, err.message
   else
     -- Older servers fail an unknown first request in different ways, or never answer it
@@ -366,7 +303,7 @@ function Client:_open()
         -- Raises if `close` stopped this start, as a later call can have begun another by now
         vim.async.checkpoint()
         -- The server can exit between its last reply and this task resuming
-        if success and not self._process then
+        if success and not self._process:is_running() then
           success, err = false, self:_error("stopped before it was ready")
         end
         self._opening = nil
@@ -469,19 +406,10 @@ end
 
 ---Stop the server, which starts again on the next call
 function Client:close()
-  local opening, process = self._opening, self._process
+  local opening = self._opening
   self._opening = nil
-  if process then
-    self:_reset(self:_error("was stopped"))
-    -- Closing stdin asks the server to exit, and only one that doesn't is killed
-    pcall(process.write, process, nil)
-    vim.defer_fn(function()
-      if not process:is_closing() then
-        -- Sends SIGTERM, then SIGKILL to a server that ignores it
-        process:close()
-      end
-    end, EXIT_TIMEOUT)
-  end
+  self._legacy, self._ready = false, false
+  self._process:stop(self:_error("was stopped"))
   if opening then
     opening:close()
   end

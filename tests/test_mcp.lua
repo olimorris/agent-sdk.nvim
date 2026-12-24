@@ -198,9 +198,9 @@ T["close while a credential is being read keeps the server from starting"] = fun
   eq(err, "the MCP server fake was stopped")
   -- Long enough for the credential to be read and a server to start
   vim.wait(1000, function()
-    return client._process ~= nil
+    return client._process:is_running()
   end)
-  eq(client._process, nil)
+  eq(client._process:is_running(), false)
 end
 
 T["a call after close starts the server, even while the old credential is still being read"] = function()
@@ -225,7 +225,7 @@ T["close while an env function is blocking keeps the server from starting"] = fu
   local result, err = call(client, "env")
   eq(result, nil)
   eq(err, "the MCP server fake was stopped")
-  eq(client._process, nil)
+  eq(client._process:is_running(), false)
 end
 
 T["a start that close stopped leaves the next one alone"] = function()
@@ -258,8 +258,8 @@ T["a server that dies just as it's ready is started again on the next call"] = f
   client._negotiate = function()
     client._negotiate = nil
     local success, err = client:_negotiate()
-    client._process:kill("sigkill")
-    while client._process do
+    client._process._handle:kill("sigkill")
+    while client._process:is_running() do
       vim.async.sleep(5)
     end
     return success, err
@@ -276,7 +276,7 @@ T["close kills a server that ignores both its stdin closing and SIGTERM"] = func
     command = { "sh", "-c", ("trap '' TERM; %s; while :; do sleep 0.1; done"):format(server) },
   })
   eq(call(client, "echo", { text = "hi" }).is_error, false)
-  local pid = client._process.pid
+  local pid = client._process._handle.pid
   MiniTest.finally(function()
     vim.uv.kill(pid, "sigkill")
   end)
