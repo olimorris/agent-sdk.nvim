@@ -659,6 +659,42 @@ T["closing the session stops the agent"] = function()
   eq(agent.job.killed, "sigterm")
 end
 
+---Close a session whose agent is a shell script, and check that the script ends
+---@param script string
+---@param timeout number
+---@return boolean
+local function ends_after_close(script, timeout)
+  Connection.system = vim.system
+  local pid_path = vim.fn.tempname()
+  local command = { "sh", "-c", script, "sh", pid_path }
+  local session = make(nil, acp({ commands = { default = command } }))
+  session:connect()
+
+  local pid
+  vim.wait(2000, function()
+    pid = vim.uv.fs_stat(pid_path) and tonumber(vim.fn.readfile(pid_path)[1])
+    return pid ~= nil
+  end)
+  assert(pid, "the agent didn't start")
+
+  session:close()
+  local has_ended = vim.wait(timeout, function()
+    return vim.uv.kill(pid, 0) ~= 0
+  end)
+  if not has_ended then
+    vim.uv.kill(pid, "sigkill")
+  end
+  return has_ended
+end
+
+T["closing the session kills an agent that ignores SIGTERM"] = function()
+  eq(ends_after_close([[trap '' TERM; echo $$ > "$1"; while :; do sleep 0.1; done]], 5000), true)
+end
+
+T["closing the session stops an agent that exits on SIGTERM straight away"] = function()
+  eq(ends_after_close([[echo $$ > "$1"; exec sleep 30]], 1000), true)
+end
+
 T["credentials in the adapter's MCP servers"] = MiniTest.new_set()
 
 T["credentials in the adapter's MCP servers"]["are filled in, in args and env"] = function()
