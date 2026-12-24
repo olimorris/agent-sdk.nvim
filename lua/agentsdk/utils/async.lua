@@ -56,23 +56,34 @@ function M.timeout(opts)
   return unpack(results, 1, table.maxn(results))
 end
 
+---Run `func` to the end, even if the task waiting for it is closed
+---@async
+---@param func async fun(): any
+---@return any ...
+local function run_to_end(func)
+  return vim.async.await(vim.async.run(func):detach())
+end
+
 ---@param path string
 ---@return string|nil text, string|nil err
 function M.read_file(path)
-  local err, fd = M.uv({ args = { path, "r", 438 }, func = vim.uv.fs_open })
-  if not fd then
-    return nil, err
-  end
-  local stat_err, stat = M.uv({ args = { fd }, func = vim.uv.fs_fstat })
-  local read_err, text
-  if stat then
-    read_err, text = M.uv({ args = { fd, stat.size, 0 }, func = vim.uv.fs_read })
-  end
-  M.uv({ args = { fd }, func = vim.uv.fs_close })
-  if not text then
-    return nil, stat_err or read_err
-  end
-  return text
+  -- Stopping partway would leave the file open
+  return run_to_end(function()
+    local err, fd = M.uv({ args = { path, "r", 438 }, func = vim.uv.fs_open })
+    if not fd then
+      return nil, err
+    end
+    local stat_err, stat = M.uv({ args = { fd }, func = vim.uv.fs_fstat })
+    local read_err, text
+    if stat then
+      read_err, text = M.uv({ args = { fd, stat.size, 0 }, func = vim.uv.fs_read })
+    end
+    M.uv({ args = { fd }, func = vim.uv.fs_close })
+    if not text then
+      return nil, stat_err or read_err
+    end
+    return text
+  end)
 end
 
 ---Write a file only the user can read, as request files hold API keys
@@ -80,13 +91,20 @@ end
 ---@return boolean ok, string|nil err
 function M.write_file(opts)
   local path, text = opts.path, opts.text
-  local err, fd = M.uv({ args = { path, "w", 384 }, func = vim.uv.fs_open })
-  if not fd then
-    return false, err
-  end
-  local write_err = M.uv({ args = { fd, text, 0 }, func = vim.uv.fs_write })
-  M.uv({ args = { fd }, func = vim.uv.fs_close })
-  return write_err == nil, write_err
+  -- Stopping partway would leave the file open
+  return run_to_end(function()
+    local err, fd = M.uv({ args = { path, "w", 384 }, func = vim.uv.fs_open })
+    if not fd then
+      return false, err
+    end
+    local write_err, written = M.uv({ args = { fd, text, 0 }, func = vim.uv.fs_write })
+    M.uv({ args = { fd }, func = vim.uv.fs_close })
+    -- A disk that fills up partway through gives a short write, not an error
+    if not write_err and written ~= #text then
+      write_err = ("only %d of %d bytes were written"):format(written, #text)
+    end
+    return write_err == nil, write_err
+  end)
 end
 
 ---Delete files in the background

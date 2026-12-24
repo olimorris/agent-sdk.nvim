@@ -299,6 +299,73 @@ T["a damaged file isn't listed, and resuming it is an error"] = function()
   eq(err.message, "AgentSDK: couldn't reopen the session: its file is damaged")
 end
 
+T["resuming a file whose messages can't be replayed is an error, not a resume that never ends"] = function()
+  store.save({ adapter = "claude", cwd = cwd, id = "ab", messages = { { role = "user", content = "Hi" } } })
+  store.flush()
+  vim.fn.writefile({ "{}", "[1]" }, files()[1])
+  local _, err = make():resume({ id = "ab" }):wait(1000)
+  eq(err.message, "AgentSDK: couldn't reopen the session: its file is damaged")
+end
+
+T["a session is listed while its file is still being written"] = function()
+  local claude = adapter()
+  store.save({ adapter = "claude", cwd = cwd, id = "ab", messages = { { role = "user", content = "Hi" } } })
+  local past = vim.async
+    .run(function()
+      return sdk.past_sessions(claude)
+    end)
+    :wait(1000)
+  eq(#past, 1)
+  eq({ past[1].id, past[1].title }, { "ab", "Hi" })
+end
+
+---Check that a second save, which fails, leaves only the first copy
+---@param write_partly fun(fs_write: function): function
+local function check_failed_save(write_partly)
+  local session = { adapter = "claude", cwd = cwd, id = "ab", messages = { { role = "user", content = "Hi" } } }
+  store.save(session)
+  store.flush()
+  local file = files()[1]
+  local saved = vim.fn.readfile(file)
+
+  local fs_write = vim.uv.fs_write
+  MiniTest.finally(function()
+    vim.uv.fs_write = fs_write
+  end)
+  vim.uv.fs_write = write_partly(fs_write)
+  session.messages = { { role = "user", content = "Lost" } }
+  store.save(session)
+  store.flush()
+
+  eq(files(), { file })
+  eq(vim.fn.readfile(file), saved)
+end
+
+T["a save cut short by a full disk keeps the last good copy, and nothing else"] = function()
+  check_failed_save(function(fs_write)
+    return function(fd, text, offset, callback)
+      return fs_write(fd, text:sub(1, 10), offset, callback)
+    end
+  end)
+end
+
+T["a save cut short as Neovim exits keeps the last good copy, and nothing else"] = function()
+  local finish_background_write
+  check_failed_save(function(fs_write)
+    return function(fd, text, offset, callback)
+      if callback then
+        -- Still going when `flush` gives up on it and writes the file itself
+        finish_background_write = function()
+          fs_write(fd, text, offset, callback)
+        end
+        return
+      end
+      return fs_write(fd, text:sub(1, 10), offset)
+    end
+  end)
+  finish_background_write()
+end
+
 T["a session's title is the one it's listed by, and comes back when it's resumed"] = function()
   answer(text_reply("Hello"))
   local session = make()

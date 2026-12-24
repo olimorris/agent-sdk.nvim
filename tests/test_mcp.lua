@@ -176,4 +176,115 @@ T["close fails a call in progress and lets the server exit by itself"] = functio
   eq(lines()[#lines()], "EOF")
 end
 
+---Start a call, and wait until its slow credential is being read
+local function call_while_reading()
+  local reading = vim.fn.tempname()
+  local client = connect({ env = { MCP_SECRET = ("cmd:touch %s; sleep 0.3; printf k"):format(reading) } })
+  local task = vim.async.run(function()
+    return client:call({ name = "env" })
+  end)
+  local started = vim.wait(5000, function()
+    return vim.uv.fs_stat(reading) ~= nil
+  end)
+  eq(started, true)
+  return client, task
+end
+
+T["close while a credential is being read keeps the server from starting"] = function()
+  local client, task = call_while_reading()
+  client:close()
+  local result, err = task:wait(5000)
+  eq(result, nil)
+  eq(err, "the MCP server fake was stopped")
+  -- Long enough for the credential to be read and a server to start
+  vim.wait(1000, function()
+    return client._process ~= nil
+  end)
+  eq(client._process, nil)
+end
+
+T["a call after close starts the server, even while the old credential is still being read"] = function()
+  local client, stopped = call_while_reading()
+  client:close()
+  eq(call(client, "env"), { content = "k", is_error = false })
+  local _, err = stopped:wait(5000)
+  eq(err, "the MCP server fake was stopped")
+  eq(#sent("server/discover"), 1)
+end
+
+T["close while an env function is blocking keeps the server from starting"] = function()
+  local client
+  client = connect({
+    env = {
+      MCP_SECRET = function()
+        client:close()
+        return "k"
+      end,
+    },
+  })
+  local result, err = call(client, "env")
+  eq(result, nil)
+  eq(err, "the MCP server fake was stopped")
+  eq(client._process, nil)
+end
+
+T["a start that close stopped leaves the next one alone"] = function()
+  local reads = 0
+  local client = connect({
+    env = {
+      MCP_SECRET = function()
+        reads = reads + 1
+        if reads == 1 then
+          vim.async.sleep(1000)
+        end
+        return "k"
+      end,
+    },
+  })
+  local stopped = vim.async.run(function()
+    return client:call({ name = "env" })
+  end)
+  vim.wait(1000, function()
+    return reads == 1
+  end)
+  client:close()
+  eq(call(client, "env"), { content = "k", is_error = false })
+  local _, err = stopped:wait(5000)
+  eq(err, "the MCP server fake was stopped")
+end
+
+T["a server that dies just as it's ready is started again on the next call"] = function()
+  local client = connect()
+  client._negotiate = function()
+    client._negotiate = nil
+    local success, err = client:_negotiate()
+    client._process:kill("sigkill")
+    while client._process do
+      vim.async.sleep(5)
+    end
+    return success, err
+  end
+  local result, err = call(client, "echo", { text = "hi" })
+  eq(result, nil)
+  eq(err, "the MCP server fake stopped before it was ready")
+  eq(call(client, "echo", { text = "back" }).is_error, false)
+end
+
+T["close kills a server that ignores both its stdin closing and SIGTERM"] = function()
+  local server = vim.fn.shellescape(vim.v.progpath) .. " --clean -l tests/fake_mcp.lua"
+  local client = connect({
+    command = { "sh", "-c", ("trap '' TERM; %s; while :; do sleep 0.1; done"):format(server) },
+  })
+  eq(call(client, "echo", { text = "hi" }).is_error, false)
+  local pid = client._process.pid
+  MiniTest.finally(function()
+    vim.uv.kill(pid, "sigkill")
+  end)
+  client:close()
+  local exited = vim.wait(8000, function()
+    return vim.uv.kill(pid, 0) ~= 0
+  end)
+  eq(exited, true)
+end
+
 return T
