@@ -145,8 +145,9 @@ function M.install()
         handle(vim.json.decode(line))
       end
     end
-    function job:kill(signal)
-      self.killed = signal
+    -- vim.system's close() sends SIGTERM first
+    function job:close()
+      self.killed = "sigterm"
     end
     agent.job = job
     return job

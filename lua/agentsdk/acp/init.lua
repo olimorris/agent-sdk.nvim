@@ -462,7 +462,8 @@ function Connection:close()
   local handle = self._process
   if handle then
     self:reset("the agent was stopped")
-    pcall(handle.kill, handle, "sigterm")
+    -- Sends SIGTERM, then SIGKILL 2 seconds later to an agent that ignores it
+    handle:close()
   end
 end
 
