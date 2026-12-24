@@ -567,9 +567,9 @@ end
 ---@param raw table
 ---@param session agentsdk.Session
 ---@param turn table
-local function end_http_request(raw, session, turn)
+local function handle_done(raw, session, turn)
   turn.cancel = nil
-  if turn.history:end_http_request(raw) then
+  if turn.history:end_reply_part(raw) then
     return finish(session, turn, nil, turn.history:build_reply())
   end
   flush(session, turn)
@@ -746,7 +746,7 @@ local function process(raw, session, turn)
 
   local kind = raw.type
   if kind == "done" then
-    return end_http_request(raw, session, turn)
+    return handle_done(raw, session, turn)
   elseif kind == "error" then
     return finish(session, turn, raw)
   elseif kind == "permission_request" then

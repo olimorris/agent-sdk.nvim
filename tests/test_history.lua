@@ -53,7 +53,7 @@ T["reply"]["gathers the text, reasoning, usage and tool calls"] = function()
   addition:add_tool_call({ type = "tool_call", id = "t1", title = "Read", kind = "read" })
   addition:add_text({ type = "text", text = "a" })
   addition:add_text({ type = "text", text = "b" })
-  eq(addition:end_http_request(DONE), true)
+  eq(addition:end_reply_part(DONE), true)
   eq(addition:build_reply(), {
     reasoning = "think more",
     text = "ab",
@@ -65,7 +65,7 @@ end
 T["reply"]["has no reasoning or usage when none came"] = function()
   local addition = new_prompt("http")
   addition:add_text({ type = "text", text = "x" })
-  eq(addition:end_http_request(DONE), true)
+  eq(addition:end_reply_part(DONE), true)
   eq(addition:build_reply(), { text = "x", tool_calls = {} })
   eq(addition.messages, { GO, { role = "llm", content = "x" } })
 end
@@ -75,7 +75,7 @@ T["reply"]["the adapter's own reasoning is kept in the history, but not in the r
   local addition = new_prompt("http")
   addition:add_reasoning({ type = "reasoning", text = "r" })
   addition:add_text({ type = "text", text = "hi" })
-  addition:end_http_request({ type = "done", reasoning = formed })
+  addition:end_reply_part({ type = "done", reasoning = formed })
   eq(addition.messages[2], { role = "llm", content = "hi", reasoning = formed })
   eq(addition:build_reply().reasoning, "r")
 end
@@ -84,7 +84,7 @@ T["reply"]["a call's opaque data is kept in the history alone"] = function()
   local addition = new_prompt("http")
   local event = vim.tbl_extend("force", tool_call("a"), { _data = { signature = "sig" } })
   local added = addition:add_tool_call(event)
-  addition:end_http_request(DONE)
+  addition:end_reply_part(DONE)
   eq(added.tool_call, { id = "a", name = "read_file", arguments = { path = "a" } })
   eq(addition:build_reply().tool_calls, { added.tool_call })
   eq(addition.messages[2].tools.calls[1]._data, { signature = "sig" })
@@ -106,14 +106,14 @@ T["usage is merged within an HTTP request and added up over several"] = function
   eq(addition:count_tokens(), nil)
   addition:add_usage({ type = "usage", input_tokens = 10, output_tokens = 2, service_tier = "standard" })
   local indexes = add_tool_calls(addition, { "a" })
-  addition:end_http_request(DONE)
+  addition:end_reply_part(DONE)
   addition:add_result({ content = "A", index = indexes.a })
   addition:take_results()
 
   addition:add_usage({ type = "usage", input_tokens = 30, output_tokens = 1, service_tier = "priority" })
   addition:add_usage({ type = "usage", output_tokens = 5 })
   eq(addition:count_tokens(), 35)
-  addition:end_http_request(DONE)
+  addition:end_reply_part(DONE)
   eq(addition:build_reply().usage, { input_tokens = 40, output_tokens = 7, service_tier = "priority" })
 end
 
@@ -122,7 +122,7 @@ T["tool results"] = MiniTest.new_set()
 T["tool results"]["wait for every call, and keep the order the calls came in"] = function()
   local addition = new_prompt("http")
   local indexes = add_tool_calls(addition, { "a", "b", "c" })
-  eq(addition:end_http_request(DONE), false)
+  eq(addition:end_reply_part(DONE), false)
 
   addition:add_result({ content = "C", index = indexes.c })
   addition:add_result({ content = "no such file", index = indexes.b, is_error = true })
@@ -148,8 +148,17 @@ T["tool results"]["wait for the reply to end when a call is answered before it d
   local indexes = add_tool_calls(addition, { "a" })
   addition:add_result({ content = "A", index = indexes.a })
   eq(addition:take_results(), nil)
-  eq(addition:end_http_request(DONE), false)
+  eq(addition:end_reply_part(DONE), false)
   eq(#addition:take_results(), 1)
+end
+
+T["tool results"]["there are none to send after a reply with no tool calls"] = function()
+  for _, transport in ipairs({ "http", "acp" }) do
+    local addition = new_prompt(transport)
+    addition:add_text({ type = "text", text = "x" })
+    addition:end_reply_part(DONE)
+    eq(addition:take_results(), nil)
+  end
 end
 
 T["tool results"]["each answer updates the reply and returns the update for the plugin"] = function()
@@ -174,7 +183,7 @@ T["tool results"]["over ACP, none are added to the history"] = function()
   local addition = new_prompt("acp")
   local indexes = add_tool_calls(addition, { "a" })
   addition:add_result({ content = "A", index = indexes.a })
-  eq(addition:end_http_request(DONE), true)
+  eq(addition:end_reply_part(DONE), true)
   eq(addition.messages, { GO, llm_message({ "a" }) })
 end
 
@@ -191,14 +200,14 @@ end
 over_http["with no calls answered, nothing is kept"] = function()
   local addition = new_prompt("http")
   add_tool_calls(addition, { "a", "b" })
-  addition:end_http_request(DONE)
+  addition:end_reply_part(DONE)
   eq(addition:fail(), NOTHING_KEPT)
 end
 
 over_http["with some calls answered, the rest get an error result"] = function()
   local addition = new_prompt("http")
   local indexes = add_tool_calls(addition, { "a", "b", "c" })
-  addition:end_http_request(DONE)
+  addition:end_reply_part(DONE)
   addition:add_result({ content = "B", index = indexes.b })
   eq(addition:fail(), {
     messages = {
@@ -215,7 +224,7 @@ end
 over_http["with every call answered but the results not taken, all are kept"] = function()
   local addition = new_prompt("http")
   local indexes = add_tool_calls(addition, { "a", "b" })
-  addition:end_http_request(DONE)
+  addition:end_reply_part(DONE)
   addition:add_result({ content = "A", index = indexes.a })
   addition:add_result({ content = "B", index = indexes.b })
   eq(addition:fail(), {
@@ -228,7 +237,7 @@ end
 local function after_finished_request()
   local addition = new_prompt("http")
   local indexes = add_tool_calls(addition, { "a" })
-  addition:end_http_request(DONE)
+  addition:end_reply_part(DONE)
   addition:add_result({ content = "A", index = indexes.a })
   addition:take_results()
   return addition
@@ -242,7 +251,7 @@ local FIRST_REQUEST_KEPT = {
 over_http["an earlier finished request stays when nobody answered the next one's calls"] = function()
   local addition = after_finished_request()
   add_tool_calls(addition, { "b" })
-  addition:end_http_request(DONE)
+  addition:end_reply_part(DONE)
   eq(addition:fail(), FIRST_REQUEST_KEPT)
 end
 
@@ -303,7 +312,7 @@ local LAST_REPLY = { text = "See you", tool_calls = {} }
 
 T["resume"]["rebuilds the conversation, and the reply holds only what followed the last prompt"] = function()
   local addition = replay()
-  eq(addition:end_http_request(DONE), true)
+  eq(addition:end_reply_part(DONE), true)
   local first_reply = llm_message({ "a" }, "It's short")
   first_reply.reasoning = { content = "hm" }
   eq(addition.messages, {
@@ -318,16 +327,24 @@ end
 T["resume"]["saved messages replace the rebuilt conversation, but not the reply"] = function()
   local saved = { { role = "user", content = "Thanks" }, { role = "llm", content = "See you", _data = { id = 1 } } }
   local addition = replay()
-  addition:end_http_request({ type = "done", messages = saved })
+  addition:end_reply_part({ type = "done", messages = saved })
   eq(addition.messages, saved)
   eq(addition:build_reply(), LAST_REPLY)
+end
+
+T["resume"]["a failure keeps nothing, even when a replayed tool call had finished"] = function()
+  local addition = history.new_resume()
+  addition:add_prompt({ type = "prompt", prompt = "Read a" })
+  add_tool_calls(addition, { "a" })
+  addition:update_tool_call({ type = "tool_update", id = "a", status = "completed" })
+  eq(addition:fail(), { messages = {} })
 end
 
 T["resume"]["a prompt with no reply adds no empty message"] = function()
   local addition = history.new_resume()
   addition:add_prompt({ type = "prompt", prompt = "Thanks" })
   addition:add_prompt({ type = "prompt", prompt = "Hello?" })
-  addition:end_http_request(DONE)
+  addition:end_reply_part(DONE)
   eq(addition.messages, { { role = "user", content = "Thanks" }, { role = "user", content = "Hello?" } })
   eq(addition:build_reply(), { text = "", tool_calls = {} })
 end
