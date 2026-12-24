@@ -32,7 +32,17 @@ Client.static.methods = {
 ---@return string path
 local function write_temp_file(suffix, text)
   local path = vim.fn.tempname() .. suffix
-  local ok, err = async.write_file({ path = path, text = text })
+  local writing = vim.async.run(async.write_file, { path = path, text = text }):detach()
+  local finished, ok, err = pcall(vim.async.await, writing)
+  if not finished or not ok then
+    -- A stopped write still runs to the end, and what it wrote can hold a credential
+    writing:on_complete(function()
+      async.remove({ path })
+    end)
+  end
+  if not finished then
+    error(ok, 0)
+  end
   if not ok then
     error(("AgentSDK: couldn't write the request to %s: %s"):format(path, err), 0)
   end

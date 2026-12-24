@@ -175,6 +175,72 @@ T["the body and headers files are deleted once the request ends"] = function()
   eq(vim.uv.fs_stat(fake.calls[1].headers_file), nil)
 end
 
+---Replace the headers file's write, and return a getter for its path
+---@param replacement fun(fs_write: function, fd: integer, text: string, offset: integer, callback: function)
+---@return fun(): string|nil
+local function replace_headers_write(replacement)
+  local fs_open, fs_write = vim.uv.fs_open, vim.uv.fs_write
+  MiniTest.finally(function()
+    vim.uv.fs_open, vim.uv.fs_write = fs_open, fs_write
+  end)
+  local headers_file
+  vim.uv.fs_open = function(path, ...)
+    if vim.endswith(path, ".headers") then
+      headers_file = path
+    end
+    return fs_open(path, ...)
+  end
+  vim.uv.fs_write = function(fd, text, offset, callback)
+    if text:find("dummy-key", 1, true) then
+      return replacement(fs_write, fd, text, offset, callback)
+    end
+    return fs_write(fd, text, offset, callback)
+  end
+  return function()
+    return headers_file
+  end
+end
+
+T["stopping a reply while its headers file is being written leaves no headers file"] = function()
+  local task
+  local written = false
+  local headers_file = replace_headers_write(function(fs_write, fd, text, offset, callback)
+    task:close()
+    fs_write(fd, text, offset, function(...)
+      written = true
+      callback(...)
+    end)
+  end)
+  task = make():prompt({ content = "hi" })
+  task:pwait(1000)
+  eq(
+    vim.wait(1000, function()
+      return written
+    end),
+    true
+  )
+  vim.wait(1000, function()
+    return vim.uv.fs_stat(headers_file()) == nil
+  end)
+
+  eq(vim.uv.fs_stat(headers_file()), nil)
+  eq(#fake.calls, 0)
+end
+
+T["a headers file that's cut short is deleted, and ends the prompt in an error"] = function()
+  local headers_file = replace_headers_write(function(fs_write, fd, text, offset, callback)
+    fs_write(fd, text:sub(1, 20), offset, callback)
+  end)
+  local _, err = make():prompt({ content = "hi" }):wait(1000)
+  vim.wait(1000, function()
+    return vim.uv.fs_stat(headers_file()) == nil
+  end)
+
+  eq(err.message:find("only 20 of", 1, true) ~= nil, true)
+  eq(vim.uv.fs_stat(headers_file()), nil)
+  eq(#fake.calls, 0)
+end
+
 T["an HTTP error body becomes one error with the provider's message"] = function()
   fake.on_call = function(call)
     fake_http.deliver(

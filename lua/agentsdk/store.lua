@@ -124,6 +124,7 @@ function M.flush()
     end
     if written ~= #text or not vim.uv.fs_rename(temp, path) then
       log.error("couldn't save the session", path)
+      vim.uv.fs_unlink(temp)
     end
     vim.uv.fs_unlink(temp_of(path))
   end
@@ -144,6 +145,9 @@ local function write(path)
       if unwritten[path] == text then
         if ok then
           err = async.uv({ args = { temp, path }, func = vim.uv.fs_rename })
+        end
+        if err then
+          async.uv({ args = { temp }, func = vim.uv.fs_unlink })
         end
         if unwritten[path] == text then
           unwritten[path] = nil
@@ -184,6 +188,13 @@ end
 -- Listing and resuming
 --=============================================================================
 
+---@param text string
+---@return table|nil
+local function parse_header(text)
+  local ok, header = pcall(vim.json.decode, text:match("^[^\n]*"))
+  return ok and type(header) == "table" and header or nil
+end
+
 ---@param path string
 ---@return table|nil
 local function read_header(path)
@@ -193,8 +204,7 @@ local function read_header(path)
   end
   local _, text = async.uv({ args = { fd, HEADER_BYTES, 0 }, func = vim.uv.fs_read })
   async.uv({ args = { fd }, func = vim.uv.fs_close })
-  local ok, header = pcall(vim.json.decode, (text or ""):match("^[^\n]*"))
-  return ok and type(header) == "table" and header or nil
+  return parse_header(text or "")
 end
 
 ---List the saved sessions for the current directory, newest first
@@ -203,13 +213,23 @@ end
 ---@return agentsdk.PastSession[]
 function M.past_sessions(adapter)
   local dir = directory({ adapter = adapter.name, cwd = vim.fn.getcwd() })
-  local sessions = {}
-  for name in vim.fs.dir(dir) do
-    local id = name:match("^(%x+)%.json$")
-    local header = id and read_header(vim.fs.joinpath(dir, name))
-    if header then
-      table.insert(sessions, { id = id, title = header.title, updated_at = header.updated_at })
+  local headers = {}
+  -- Before the folder is read, as a write can finish while it is
+  for path, text in pairs(unwritten) do
+    if vim.fs.dirname(path) == dir then
+      headers[vim.fs.basename(path)] = parse_header(text)
     end
+  end
+  for name in vim.fs.dir(dir) do
+    if name:match("^%x+%.json$") and not headers[name] then
+      headers[name] = read_header(vim.fs.joinpath(dir, name))
+    end
+  end
+
+  local sessions = {}
+  for name, header in pairs(headers) do
+    local id = name:match("^%x+")
+    table.insert(sessions, { id = id, title = header.title, updated_at = header.updated_at })
   end
   table.sort(sessions, function(a, b)
     local left, right = a.updated_at or "", b.updated_at or ""
@@ -276,12 +296,16 @@ function M.resume(opts)
     if not text then
       return fail(err or "it couldn't be read")
     end
-    local ok, messages = pcall(vim.json.decode, text:match("\n(.*)$"))
-    if not ok or type(messages) ~= "table" then
+    -- Nothing awaits this task, so an error the replay raised would leave the resume waiting forever
+    local ok, messages = pcall(function()
+      local saved = vim.json.decode(text:match("\n(.*)$"))
+      for _, message in ipairs(saved) do
+        replay({ emit = emit, message = message })
+      end
+      return saved
+    end)
+    if not ok then
       return fail("its file is damaged")
-    end
-    for _, message in ipairs(messages) do
-      replay({ emit = emit, message = message })
     end
     emit({ type = "done", messages = messages })
   end)

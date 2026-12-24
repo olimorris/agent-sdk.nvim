@@ -217,6 +217,8 @@ function Client:_spawn()
   if not env then
     return false, err
   end
+  -- Raises if `close` was called while an `env` function blocked, as that function has nothing to await
+  vim.async.checkpoint()
 
   self._stdout, self._stderr = "", ""
   local process
@@ -361,6 +363,12 @@ function Client:_open()
         if not ok then
           success, err = false, self:_error("couldn't start: " .. tostring(success))
         end
+        -- Raises if `close` stopped this start, as a later call can have begun another by now
+        vim.async.checkpoint()
+        -- The server can exit between its last reply and this task resuming
+        if success and not self._process then
+          success, err = false, self:_error("stopped before it was ready")
+        end
         self._opening = nil
         if success then
           self._ready = true
@@ -372,7 +380,12 @@ function Client:_open()
       -- Detached, so stopping one reply doesn't stop the server another is waiting for
       :detach()
   end
-  return vim.async.await(self._opening)
+  local finished, success, err = vim.async.pawait(self._opening)
+  if not finished then
+    -- Only `close` ends the task early
+    return false, self:_error("was stopped")
+  end
+  return success, err
 end
 
 --=============================================================================
@@ -456,18 +469,22 @@ end
 
 ---Stop the server, which starts again on the next call
 function Client:close()
-  local process = self._process
-  if not process then
-    return
+  local opening, process = self._opening, self._process
+  self._opening = nil
+  if process then
+    self:_reset(self:_error("was stopped"))
+    -- Closing stdin asks the server to exit, and only one that doesn't is killed
+    pcall(process.write, process, nil)
+    vim.defer_fn(function()
+      if not process:is_closing() then
+        -- Sends SIGTERM, then SIGKILL to a server that ignores it
+        process:close()
+      end
+    end, EXIT_TIMEOUT)
   end
-  self:_reset(self:_error("was stopped"))
-  -- Closing stdin asks the server to exit, and only one that doesn't is killed
-  pcall(process.write, process, nil)
-  vim.defer_fn(function()
-    if not process:is_closing() then
-      process:kill("sigterm")
-    end
-  end, EXIT_TIMEOUT)
+  if opening then
+    opening:close()
+  end
 end
 
 return Client
