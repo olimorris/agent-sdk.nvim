@@ -201,6 +201,32 @@ local function replace_headers_write(replacement)
   end
 end
 
+---List the request bodies in Neovim's temp folder
+---@return string[]
+local function body_files()
+  return vim.fn.glob(vim.fs.joinpath(vim.fs.dirname(vim.fn.tempname()), "*.json"), true, true)
+end
+
+T["stopping a reply while its headers file is being written leaves no body file"] = function()
+  local before = body_files()
+  local while_writing
+  local task
+  replace_headers_write(function(fs_write, fd, text, offset, callback)
+    while_writing = body_files()
+    task:close()
+    fs_write(fd, text, offset, callback)
+  end)
+  task = make():prompt({ content = "hi" })
+  task:pwait(1000)
+  vim.wait(1000, function()
+    return #body_files() == #before
+  end)
+
+  eq(#while_writing, #before + 1)
+  eq(body_files(), before)
+  eq(#fake.calls, 0)
+end
+
 T["stopping a reply while its headers file is being written leaves no headers file"] = function()
   local task
   local written = false

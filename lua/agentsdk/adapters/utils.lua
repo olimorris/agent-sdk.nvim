@@ -159,13 +159,12 @@ local function run_cmd(opts)
       end)
       -- Detached, so closing the prompt that started it doesn't cancel the others waiting on it
       :detach()
+    -- Cleared by the run itself, as every caller waiting on it can be closed first
+    cmd_running[key]:on_complete(function()
+      cmd_running[key] = nil
+    end)
   end
-  local running = cmd_running[key]
-  local output, err = vim.async.await(running)
-  if cmd_running[key] == running then
-    cmd_running[key] = nil
-  end
-  return output, err
+  return vim.async.await(cmd_running[key])
 end
 
 ---Drop the cached output of `cmd:` env values, so the next request reruns them

@@ -211,7 +211,13 @@ function Client:request(opts)
     log.trace("http body", Client.mask_credentials({ adapter = adapter, body = body }))
   end
   local body_file = write_temp_file(".json", body)
-  local raw, headers_file = Client.build_curl_args({ adapter = adapter, stream = adapter.opts and adapter.opts.stream })
+  local built, raw, headers_file =
+    pcall(Client.build_curl_args, { adapter = adapter, stream = adapter.opts and adapter.opts.stream })
+  if not built then
+    -- The reply was stopped, or the headers couldn't be written, so curl never gets the body
+    async.remove({ body_file })
+    error(raw, 0)
+  end
   local temp_files = { body_file, headers_file }
 
   -- Capture streaming errors for use in final callback

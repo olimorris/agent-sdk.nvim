@@ -198,13 +198,17 @@ end
 ---@param path string
 ---@return table|nil
 local function read_header(path)
-  local _, fd = async.uv({ args = { path, "r", 384 }, func = vim.uv.fs_open })
-  if not fd then
-    return nil
-  end
-  local _, text = async.uv({ args = { fd, HEADER_BYTES, 0 }, func = vim.uv.fs_read })
-  async.uv({ args = { fd }, func = vim.uv.fs_close })
-  return parse_header(text or "")
+  local reading = vim.async.run(function()
+    local _, fd = async.uv({ args = { path, "r", 384 }, func = vim.uv.fs_open })
+    if not fd then
+      return nil
+    end
+    local _, text = async.uv({ args = { fd, HEADER_BYTES, 0 }, func = vim.uv.fs_read })
+    async.uv({ args = { fd }, func = vim.uv.fs_close })
+    return parse_header(text or "")
+  end)
+  -- Detached, as stopping partway would leave the file open
+  return vim.async.await(reading:detach())
 end
 
 ---List the saved sessions for the current directory, newest first
