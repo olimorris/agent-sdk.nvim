@@ -204,10 +204,14 @@ T["an HTTP error status takes priority over a streamed error"] = function()
   eq(events, { { type = "error", message = "rate_limit: slow" } })
 end
 
-T["an HTTP error with a body that isn't JSON is shown with its status"] = function()
-  local events = read({ ending = { response = { status = 502, headers = {}, body = "Bad gateway" } } })
-  eq(events, { { type = "error", message = "[502 error: ]Bad gateway" } })
-end
+T["an HTTP error with no JSON to read is shown with its status"] = MiniTest.new_set({
+  parametrize = { { "Bad gateway", "502 error:Bad gateway" }, { "", "502 error: " } },
+}, {
+  function(body, message)
+    local events = read({ ending = { response = { status = 502, headers = {}, body = body } } })
+    eq(events, { { type = "error", message = message } })
+  end,
+})
 
 T["an error's message comes from parse_chat first"] = function()
   local body = '{"failed":"the adapter\'s own","error":{"message":"the body\'s"}}'

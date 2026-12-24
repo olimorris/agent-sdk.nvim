@@ -7,7 +7,7 @@ local adapters = require("agentsdk.adapters.http")
 ---@class agentsdk.HTTPResponseReader
 ---@field private adapter agentsdk.HTTPAdapter
 ---@field private emit fun(event: table)
----@field private error_body? string The last streamed line that held an error, without its SSE prefix
+---@field private streamed_error? string The last streamed line that held an error, without its SSE prefix
 ---@field private has_ended boolean Whether the closing `done` or `error` has been emitted
 ---@field private reasoning table[]
 ---@field private tools table[] The tool calls so far, which the adapter's parse_chat adds to
@@ -163,7 +163,7 @@ function Reader:read_line(line)
   local cleaned = adapter_utils.clean_streamed_data(line)
   if cleaned:match('^%s*{"error"') or cleaned:match('^%s*{"type"%s*:%s*"error"') then
     -- Held back, as an error status takes priority and isn't known until the request ends
-    self.error_body = cleaned
+    self.streamed_error = cleaned
     return
   end
   self:_parse(line)
@@ -186,10 +186,10 @@ function Reader:finish(ending)
     return
   end
   if response.status and response.status >= 400 then
-    return self:_fail({ message = ("[%d error: ]"):format(response.status), stderr = response })
+    return self:_fail({ message = ("%d error: "):format(response.status), stderr = response })
   end
-  if self.error_body then
-    return self:_fail({ message = "Request failed", stderr = self.error_body })
+  if self.streamed_error then
+    return self:_fail({ message = "Request failed", stderr = self.streamed_error })
   end
   self:_complete()
 end
