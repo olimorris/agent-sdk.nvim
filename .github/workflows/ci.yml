@@ -8,7 +8,7 @@ on:
       - main
 
 jobs:
-  test:
+  checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,8 +31,43 @@ jobs:
       - name: Check the contracts
         run: make check_contracts
 
+  test-neovim:
+    name: Neovim ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest version AgentSDK supports, and the newest there is
+        version: [v0.13.0, nightly]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Neovim
+        uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: ${{ matrix.version }}
+
+      - name: Show the Neovim version
+        run: nvim --version
+
       - name: Run tests
         run: make test
+
+  # Pull requests can't merge until a check named exactly `test` passes
+  test:
+    # Without this, a failed job above skips this one instead of failing it
+    if: always()
+    needs: [checks, test-neovim]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check that every job passed
+        env:
+          CHECKS: ${{ needs.checks.result }}
+          TEST_NEOVIM: ${{ needs.test-neovim.result }}
+        run: |
+          echo "checks: $CHECKS, test-neovim: $TEST_NEOVIM"
+          [ "$CHECKS" = success ] && [ "$TEST_NEOVIM" = success ]
 
   docs:
     runs-on: ubuntu-latest
