@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.3](https://github.com/olimorris/agentsdk.nvim/compare/v0.2.2...v0.2.3) (2026-12-25)
+
+
+### Bug Fixes
+
+* force an agent that ignores SIGTERM to quit when its session closes ([#125](https://github.com/olimorris/agentsdk.nvim/issues/125)) ([92bc8e7](https://github.com/olimorris/agentsdk.nvim/commit/92bc8e723d7cc504616b96e819bfd1f4c968cc06))
+* keep a handler's changes to a tool call out of the history ([#128](https://github.com/olimorris/agentsdk.nvim/issues/128)) ([181d158](https://github.com/olimorris/agentsdk.nvim/commit/181d1581121ffc1502bb9d9a8decbe107da79dda))
+* send an MCP server the arguments the model wrote ([#131](https://github.com/olimorris/agentsdk.nvim/issues/131)) ([5cdbf16](https://github.com/olimorris/agentsdk.nvim/commit/5cdbf160e5f0948bdac1c127fce7dc9c30a1719a))
+
 ## [0.2.2](https://github.com/olimorris/agentsdk.nvim/compare/v0.2.1...v0.2.2) (2026-12-24)
 
 
