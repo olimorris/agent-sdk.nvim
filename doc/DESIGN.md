@@ -149,7 +149,8 @@ Tool calls are passed straight through to the plugin's `on.request.tool_call` ha
 
 ## Adapters
 
-- Port CodeCompanion's clients and adapters, keeping its structure and names, and drop what the SDK doesn't need ([0027](adr/0027-transports-and-adapters-port-codecompanion.md))
+- Port CodeCompanion's clients and adapters, keeping its structure and names, and drop what the SDK doesn't need ([0027](adr/0027-transports-and-adapters-port-codecompanion.md)). The HTTP client is the exception
+- The HTTP client sends a request in `lua/agentsdk/http/sender.lua` and turns its response into events in `lua/agentsdk/http/response_reader.lua`. The sender alone creates and deletes a request's temporary files ([0041](adr/0041-the-http-client-sends-a-request-and-reads-its-response-in.md))
 - The ACP client follows CodeCompanion's flow with leaner code and its own names. Each file's header names the CodeCompanion file it came from
 - HTTP adapters use CodeCompanion's nested handlers (`lifecycle`, `request`, `response`, `tools`). Built-ins ship no `schema`: a default `model`, a `models` map with per-model flags, and plain `parameters`. A user can still add a `schema`
 - One adapter per API format, and every other provider extends one ([0026](adr/0026-one-adapter-per-api-format-plus-extensions.md))
