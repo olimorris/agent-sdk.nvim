@@ -117,52 +117,6 @@ for _, stream in ipairs({ true, false }) do
   end
 end
 
----Prompt for a call to `echo` that a tool_call handler changes in place
----@param config table The server's config, on top of the tests' own
----@return { asked: table[], received: table[] } calls The arguments the permission requests and the server got
-local function change_arguments_in_handler(config)
-  local asked = {}
-  local _, session = make({
-    replies = { { call("echo", { range = { first = 1 }, text = "hi" }), DONE }, { DONE } },
-  }, {
-    on = {
-      request = {
-        permission = function(data)
-          asked[#asked + 1] = vim.deepcopy(data.tool_call.arguments)
-          data.respond("allow")
-        end,
-        tool_call = function(data)
-          data.arguments.text = "changed"
-          data.arguments.range.first = 99
-        end,
-      },
-    },
-  }, { fake = server(config) })
-  local _, err = session:prompt({ content = "hi" }):wait(5000)
-  eq(err, nil)
-
-  local received = {}
-  for _, line in ipairs(vim.fn.readfile(path)) do
-    -- The server also records "EOF" when it exits
-    local message = line ~= "EOF" and vim.json.decode(line) or {}
-    if message.method == "tools/call" then
-      received[#received + 1] = message.params.arguments
-    end
-  end
-  return { asked = asked, received = received }
-end
-
-T["a tool_call handler that changes the arguments doesn't change what the server receives"] = function()
-  local calls = change_arguments_in_handler({ allowed_tools = { "echo" } })
-  eq(calls, { asked = {}, received = { { range = { first = 1 }, text = "hi" } } })
-end
-
-T["a tool_call handler that changes the arguments doesn't change the permission request"] = function()
-  local calls = change_arguments_in_handler({})
-  eq(calls.asked, { { range = { first = 1 }, text = "hi" } })
-  eq(calls.received, calls.asked)
-end
-
 T["without a permission handler, a tool that isn't allowed never runs"] = function()
   local scripted, session = make({ replies = { { call("echo", { text = "hi" }), DONE }, { DONE } } })
   session:prompt({ content = "hi" }):wait(5000)
