@@ -158,7 +158,8 @@ function HistoryAddition:add_tool_call(event)
   reply_part.tool_calls[index] = tool_call
   reply_part.call_data[index] = event._data
   table.insert(self.tool_calls, vim.deepcopy(tool_call))
-  return { index = index, tool_call = tool_call }
+  -- A copy, as a handler can change the arguments it's given
+  return { index = index, tool_call = vim.deepcopy(tool_call) }
 end
 
 ---Update a tool call in the reply
@@ -257,7 +258,12 @@ local function keep_answered_tool_calls(addition)
   local reply_part = addition.reply_part
   if reply_part.is_ended and reply_part.answered_count == 0 then
     table.remove(addition.messages)
-  elseif reply_part.is_ended then
+  elseif reply_part.answered_count > 0 then
+    if not reply_part.is_ended then
+      -- Without its text or reasoning, as the model would read half an answer as a complete one
+      local calls_only = vim.tbl_extend("force", reply_part, { reasoning = {}, text = {} })
+      table.insert(addition.messages, build_llm_message(calls_only))
+    end
     -- Providers reject a call with no result, so one the plugin never answered gets an error
     for index, tool_call in ipairs(reply_part.tool_calls) do
       table.insert(
