@@ -668,8 +668,10 @@ local function tool_call_event(raw, session, turn)
   end
 
   if mcp_tool then
+    -- A handler can change the arguments it's given, and the server must get the model's own
+    local tool_call = vim.deepcopy(added.tool_call)
     table.insert(turn.mcp_calls, function()
-      run_mcp_call({ answer = answer, call = added.tool_call, tool = mcp_tool }, session, turn)
+      run_mcp_call({ answer = answer, call = tool_call, tool = mcp_tool }, session, turn)
     end)
     return vim.tbl_extend("force", event, { needs_result = false, respond = ignore, fail = ignore })
   end
